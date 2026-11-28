@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="StudioLog">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="icon" type="image/svg+xml" href="icons/mark.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caladea:ital,wght@0,400;0,700;1,400&display=swap">
@@ -151,7 +152,7 @@
 
 <!-- Splash -->
 <div id="splash" class="fixed inset-0 flex flex-col items-center justify-center gap-4 z-50 bg-ink">
-  <img src="icons/icon-192.png" alt="" class="w-16 h-16 rounded-2xl">
+  <img src="icons/mark-dark.svg" alt="" class="w-16 h-16 rounded-2xl">
   <div class="lbl" id="splashMsg">Loading StudioLog…</div>
 </div>
 
@@ -159,7 +160,7 @@
 <div id="auth" class="hidden min-h-screen flex items-center justify-center px-5 py-10">
   <div class="w-full max-w-sm">
     <div class="flex items-center gap-3 mb-8">
-      <img src="icons/icon-192.png" alt="" class="w-12 h-12 rounded-xl">
+      <img src="icons/mark-dark.svg" alt="" class="w-12 h-12 rounded-xl">
       <div>
         <div class="text-2xl font-bold tracking-tight">StudioLog</div>
         <div class="lbl" style="letter-spacing:.2em">by mixbysameer</div>
@@ -190,7 +191,7 @@
   <header class="sticky top-0 z-30 border-b" style="border-color:var(--line);background:rgba(15,17,21,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding-top:var(--safe-t)">
     <div class="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <img src="icons/icon-192.png" alt="" class="w-8 h-8 rounded-lg">
+        <img src="icons/mark-dark.svg" alt="" class="w-8 h-8 rounded-lg">
         <div class="leading-tight">
           <div class="font-bold tracking-tight text-[15px]" id="viewTitle">StudioLog</div>
           <div class="text-[9.5px] font-semibold mute uppercase" style="letter-spacing:.2em" id="bizName">StudioLog</div>
@@ -247,7 +248,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
