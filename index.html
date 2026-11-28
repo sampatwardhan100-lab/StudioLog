@@ -159,12 +159,9 @@
 <!-- Auth -->
 <div id="auth" class="hidden min-h-screen flex items-center justify-center px-5 py-10">
   <div class="w-full max-w-sm">
-    <div class="flex items-center gap-3 mb-8">
-      <img src="icons/mark-dark.svg" alt="" class="w-12 h-12 rounded-xl">
-      <div>
-        <div class="text-2xl font-bold tracking-tight">StudioLog</div>
-        <div class="lbl" style="letter-spacing:.2em">by mixbysameer</div>
-      </div>
+    <div class="mb-8">
+      <img src="brand/studiolog-horizontal-dark.svg" alt="StudioLog" style="height:44px;width:auto;display:block">
+      <div class="lbl mt-3" style="letter-spacing:.2em">Sessions · Hours · Invoices</div>
     </div>
     <div id="authNotice" class="hidden card p-3 mb-4 text-sm"></div>
     <form id="authForm" class="card p-5 space-y-4" autocomplete="on">
@@ -248,7 +245,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.0.2';
+const APP_VERSION = '2.0.3';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */

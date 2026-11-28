@@ -1,6 +1,6 @@
 /* StudioLog service worker — app shell offline cache.
    Bump VERSION whenever you upload a new index.html so phones pick it up. */
-const VERSION = 'studiolog-v2.0.2';
+const VERSION = 'studiolog-v2.0.3';
 const SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const SHELL = [
   './icons/favicon-64.png',
   './icons/mark.svg',
   './icons/mark-dark.svg',
+  './brand/studiolog-horizontal-dark.svg',
   './js/invoice-engine.js',
   './fonts/SLSerif-Regular.ttf',
   './fonts/SLSerif-Bold.ttf',
