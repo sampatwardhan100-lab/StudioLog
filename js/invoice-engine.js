@@ -361,9 +361,12 @@ export function renderSVG(L, o = {}) {
     else if (op.t === 'rect') parts.push(`<rect x="${op.x}" y="${op.y}" width="${op.w}" height="${op.h}" rx="${op.r || 0}" fill="${op.fill || 'none'}" ${op.stroke ? `stroke="${op.stroke}" stroke-width="${op.lw || 1}"` : ''}/>`);
     else if (op.t === 'image') parts.push(`<image x="${op.x}" y="${op.y}" width="${op.w}" height="${op.h}" href="${op.data}" preserveAspectRatio="none"/>`);
   }
+  let grid = '';
+  if (o.grid > 0) { const g = o.grid; const v = [], hz = []; for (let x = 0; x <= L.w; x += g) v.push(`M${x.toFixed(1)} 0V${L.h}`); for (let y = 0; y <= L.h; y += g) hz.push(`M0 ${y.toFixed(1)}H${L.w}`);
+    grid = `<path d="${v.join('')}${hz.join('')}" stroke="#3b82f6" stroke-opacity=".12" stroke-width=".3" fill="none" pointer-events="none"/>`; }
   const hits = o.hit ? L.boxes.map((b) => `<rect class="hit${o.selected === b.id ? ' sel' : ''}" data-block="${b.id}" x="${b.x - 3}" y="${b.y}" width="${b.w + 6}" height="${Math.max(6, b.h)}" rx="2"/>`).join('') : '';
   const pageBreak = L.h > L.pageH ? `<line x1="0" y1="${L.pageH}" x2="${L.w}" y2="${L.pageH}" stroke="#ef4444" stroke-dasharray="4 3" stroke-width="0.8"/>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.w} ${L.h}" width="100%" style="display:block;background:#fff;font-kerning:none;font-variant-ligatures:none;text-rendering:geometricPrecision">${parts.join('')}${pageBreak}${hits}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.w} ${L.h}" width="100%" style="display:block;background:#fff;font-kerning:none;font-variant-ligatures:none;text-rendering:geometricPrecision">${grid}${parts.join('')}${pageBreak}${hits}</svg>`;
 }
 
 /* ============================== PDF writer ============================== */

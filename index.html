@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caladea:ital,wght@0,400;0,700;1,400&display=swap">
 <script src="https://cdn.tailwindcss.com"></script>
-<script>tailwind.config = { theme: { extend: { colors: { ink: '#0f1115', panel: '#151821', mute: '#8a90a0' } } } };</script>
+<script>if (window.tailwind) tailwind.config = { theme: { extend: { colors: { ink: '#0f1115', panel: '#151821', mute: '#8a90a0' } } } };</script>
 <style>
   :root{
     --bg:#0f1115; --panel:#151821; --panel2:#1b1f2a; --well:#0b0d11;
@@ -25,6 +25,7 @@
     --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   }
   .hidden{display:none!important}
+  button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
   @font-face{font-family:SLSerif;src:url(fonts/SLSerif-Regular.ttf) format('truetype');font-weight:400;font-style:normal;font-display:block}
   @font-face{font-family:SLSerif;src:url(fonts/SLSerif-Bold.ttf) format('truetype');font-weight:700;font-style:normal;font-display:block}
   @font-face{font-family:SLSerif;src:url(fonts/SLSerif-Italic.ttf) format('truetype');font-weight:400;font-style:italic;font-display:block}
@@ -246,7 +247,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -308,11 +309,18 @@ const DEFAULT_SETTINGS = {
   defaultNotes: '', defaultTerms: '', reminderText: '',
   template: { preset: 'classic' }, logo: null, onboarded: false
 };
+const LEGACY_FOOTERS = ['Thank you for working with mixbysameer.', 'Thank you for working with mixbysameer'];
+function cleanTemplate(t) {
+  if (!t) return t; t = JSON.parse(JSON.stringify(t));
+  (t.blocks || []).forEach((b) => { if (b.id === 'footer' && LEGACY_FOOTERS.includes(String(b.text || '').trim())) delete b.text; });
+  t.blocks = (t.blocks || []).filter((b) => Object.keys(b).length > 1);
+  return t;
+}
 const mergeSettings = (d = {}) => ({
   ...DEFAULT_SETTINGS, ...d,
   business: { ...DEFAULT_SETTINGS.business, ...(d.business || {}) },
   invoiceSeq: { ...(d.invoiceSeq || {}) }, quoteSeq: { ...(d.quoteSeq || {}) }, creditSeq: { ...(d.creditSeq || {}) },
-  template: d.template || (d.footer && d.footer !== DEFAULT_FOOTER ? { preset: 'classic', blocks: [{ id: 'footer', text: d.footer }] } : { preset: 'classic' })
+  template: cleanTemplate(d.template) || (d.footer && d.footer !== DEFAULT_FOOTER && !LEGACY_FOOTERS.includes(String(d.footer).trim()) ? { preset: 'classic', blocks: [{ id: 'footer', text: d.footer }] } : { preset: 'classic' })
 });
 const DEFAULT_FOOTER = 'In case of online transactions, please drop a mail to the given id after transfer.';
 
@@ -1700,7 +1708,7 @@ async function sharePDF(doc, mode = 'share') {
 async function mountPreview(el, docOrFn, opts = {}) {
   el.innerHTML = '<div class="p-6 text-center text-[12px] mute">Loading invoice fonts…</div>';
   await ensureFonts(); await document.fonts?.ready;
-  const draw = () => { const doc = typeof docOrFn === 'function' ? docOrFn() : docOrFn; const L = layoutDoc(doc, opts.tpl?.()); el.innerHTML = IE.renderSVG(L, { hit: opts.hit, selected: opts.selected?.() }); if (L.overflow) el.insertAdjacentHTML('beforeend', '<div class="text-[11px] text-center py-1" style="color:var(--rose)">Content runs past one page — it will continue on page 2.</div>'); return L; };
+  const draw = () => { const doc = typeof docOrFn === 'function' ? docOrFn() : docOrFn; const L = layoutDoc(doc, opts.tpl?.()); el.innerHTML = IE.renderSVG(L, { hit: opts.hit, selected: opts.selected?.(), grid: opts.grid?.() || 0 }); if (L.overflow) el.insertAdjacentHTML('beforeend', '<div class="text-[11px] text-center py-1" style="color:var(--rose)">Content runs past one page — it will continue on page 2.</div>'); return L; };
   el._draw = draw; return draw();
 }
 
@@ -2201,6 +2209,9 @@ function sampleDoc() {
 function openDesigner() {
   let tpl = IE.normalizeTemplate(clean(S.settings.template || { preset: 'classic' }));
   let sel = 'items'; let tab = 'blocks'; const doc = sampleDoc(); let dirty = false;
+  let step = +(localStorage.getItem('studiolog.gridStep') || 5); let showGrid = localStorage.getItem('studiolog.grid') !== '0';
+  const snap = (v) => (step > 0 ? Math.round(v / step) * step : Math.round(v * 10) / 10);
+  const nudge = (ddx, ddy) => { const b = blk(); if (!b) return; b.dx = snap((+b.dx || 0) + ddx * step); b.dy = snap((+b.dy || 0) + ddy * step); dirty = true; repaintPad(); };
   const w = openSheet(`<div id="dz"></div>`, { full: true });
   const root = $('#dz', w);
   const fontSel = (v, key) => `<select class="inp" style="height:36px;font-size:13px" data-p="${key}">${Object.entries(IE.FONT_FILES).map(([k, f]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${f.label}</option>`).join('')}</select>`;
@@ -2221,7 +2232,23 @@ function openDesigner() {
     const keys = Object.keys(b).filter((k) => !['id', 'cols'].includes(k));
     const order = ['on', 'gap', 'dx', 'dy', ...keys.filter((k) => !['on', 'gap', 'dx', 'dy'].includes(k))];
     const nums = order.filter((k) => (PROP[k] || [])[1] !== 'bool'), bools = order.filter((k) => (PROP[k] || [])[1] === 'bool');
-    return `<div class="card p-3 mt-3"><div class="flex items-center justify-between mb-2"><div class="font-semibold text-[14px]">${BLOCK_NAMES[b.id]}</div><button type="button" class="btn btn-sm btn-ghost" data-resetblk>Reset block</button></div>
+    return `<div class="card p-3"><div class="flex items-center justify-between mb-2"><div class="font-semibold text-[14px]">${BLOCK_NAMES[b.id]}</div><button type="button" class="btn btn-sm btn-ghost" data-resetblk>Reset block</button></div>
+      <div class="well p-3 mb-3">
+        <div class="flex items-center gap-3">
+          <div class="grid gap-1.5" style="grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px)">
+            <span></span><button type="button" class="btn btn-sm px-0" data-nudge="0,-1" aria-label="Up">↑</button><span></span>
+            <button type="button" class="btn btn-sm px-0" data-nudge="-1,0" aria-label="Left">←</button><button type="button" class="btn btn-sm px-0 text-[11px]" data-nudge0 aria-label="Reset position">⟲</button><button type="button" class="btn btn-sm px-0" data-nudge="1,0" aria-label="Right">→</button>
+            <span></span><button type="button" class="btn btn-sm px-0" data-nudge="0,1" aria-label="Down">↓</button><span></span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12px] mute mb-1.5">Move by (grid)</div>
+            <div class="flex flex-wrap gap-1.5">${[1, 2.5, 5, 10].map((v) => `<button type="button" class="chip ${step === v ? 'on' : ''}" data-step="${v}">${v} pt</button>`).join('')}</div>
+            <div class="text-[12px] mt-2 num" id="posTxt">x ${(+b.dx || 0) >= 0 ? '+' : ''}${+b.dx || 0} · y ${(+b.dy || 0) >= 0 ? '+' : ''}${+b.dy || 0} pt</div>
+          </div>
+        </div>
+        <label class="flex items-center justify-between gap-3 text-[13px] mt-2"><span>Show grid on preview</span><span class="switch"><input type="checkbox" data-grid ${showGrid ? 'checked' : ''}><span></span></span></label>
+        <div class="text-[11px] mute mt-1">Dragging also snaps to this grid. On a keyboard: arrow keys move, Shift = ×5.</div>
+      </div>
       <div class="grid grid-cols-2 gap-2">${nums.map((k) => field(b, k)).join('')}</div>
       ${bools.length ? `<div class="mt-2">${bools.map((k) => field(b, k)).join('')}</div>` : ''}
       ${b.cols ? `<div class="lbl mt-3 mb-1.5">Columns</div>${b.cols.map((c, i) => `<div class="well p-2 mb-1.5 grid gap-2 items-center" style="grid-template-columns:auto 1fr 70px 90px"><span class="switch"><input type="checkbox" data-col="${i}" data-ck="on" ${c.on ? 'checked' : ''}><span></span></span><input class="inp" style="height:34px;font-size:13px" data-col="${i}" data-ck="label" value="${esc(c.label)}"><input class="inp num" style="height:34px;font-size:13px" type="number" data-col="${i}" data-ck="w" value="${c.w}" title="width"><select class="inp" style="height:34px;font-size:12px" data-col="${i}" data-ck="align">${['left', 'center', 'right'].map((a) => `<option ${c.align === a ? 'selected' : ''}>${a}</option>`).join('')}</select></div>`).join('')}<div class="text-[11px] mute">Widths are relative — they're scaled to fit the page.</div>` : ''}
@@ -2235,8 +2262,10 @@ function openDesigner() {
         <div>
           <div class="seg mb-3">${[['blocks', 'Blocks'], ['page', 'Page & text'], ['labels', 'Labels'], ['logo', 'Logo']].map(([k, l]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
           ${tab === 'blocks' ? `
-            <div class="card overflow-hidden">${tpl.blocks.map((b, i) => `<div class="row" style="padding:8px 10px"><button type="button" class="flex-1 text-left text-[13.5px] ${sel === b.id ? 'font-semibold' : ''}" style="${sel === b.id ? 'color:var(--amber)' : ''}" data-sel="${b.id}">${BLOCK_NAMES[b.id]}</button><span class="text-[11px] mute">${b.on === 'auto' ? 'auto' : b.on ? '' : 'hidden'}</span><button type="button" class="btn btn-sm btn-ghost" data-mv="${i}" data-dir="-1" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn btn-sm btn-ghost" data-mv="${i}" data-dir="1" ${i < tpl.blocks.length - 1 ? '' : 'disabled'}>↓</button></div>`).join('')}</div>
-            ${blockPanel()}` : ''}
+            ${blockPanel()}
+            <div class="lbl mt-4 mb-2">All blocks — tap to select</div>
+            <div class="card overflow-hidden">${tpl.blocks.map((b, i) => `<div class="row" style="padding:8px 10px"><button type="button" class="flex-1 text-left text-[13.5px] ${sel === b.id ? 'font-semibold' : ''}" style="${sel === b.id ? 'color:var(--amber)' : ''}" data-sel="${b.id}">${BLOCK_NAMES[b.id]}</button><button type="button" class="btn btn-sm btn-ghost text-[11px]" data-eye="${b.id}" title="Show / hide" style="${b.on === false ? 'color:var(--rose)' : ''}">${b.on === 'auto' ? 'Auto' : b.on ? 'Shown' : 'Hidden'}</button><button type="button" class="btn btn-sm btn-ghost" data-mv="${i}" data-dir="-1" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn btn-sm btn-ghost" data-mv="${i}" data-dir="1" ${i < tpl.blocks.length - 1 ? '' : 'disabled'}>↓</button></div>`).join('')}</div>
+` : ''}
           ${tab === 'page' ? `<div class="card p-3 space-y-2">
             <div class="grid grid-cols-2 gap-2">
               <div><label class="fl">Start from preset</label><select class="inp" data-preset>${Object.entries(IE.PRESETS).map(([k, p]) => `<option value="${k}" ${tpl.preset === k ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
@@ -2259,9 +2288,12 @@ function openDesigner() {
           <div class="ed-actions"><button type="button" class="btn" data-reset>Reset all</button><button type="button" class="btn btn-amber flex-1" data-savetpl>Save design</button></div>
         </div>
       </div>`;
-    mountPreview($('#dzPrev', root), () => doc, { tpl: () => tpl, hit: true, selected: () => sel }).then(bindDrag);
+    mountPreview($('#dzPrev', root), () => doc, { tpl: () => tpl, hit: true, selected: () => sel, grid: () => (showGrid ? Math.max(step, 5) * (step < 5 ? 2 : 1) : 0) }).then(bindDrag);
   };
   const repaint = () => { const el = $('#dzPrev', root); if (el?._draw) { el._draw(); bindDrag(); } dirty = true; };
+  const repaintPad = () => { repaint(); const b = blk(); const pt = $('#posTxt', root); if (pt && b) pt.textContent = `x ${(+b.dx || 0) >= 0 ? '+' : ''}${+b.dx || 0} · y ${(+b.dy || 0) >= 0 ? '+' : ''}${+b.dy || 0} pt`; ['dx', 'dy'].forEach((k) => { const i = $(`[data-p="${k}"]`, root); if (i) i.value = b[k]; }); };
+  const onKey = (e) => { if (!document.body.contains(w)) { document.removeEventListener('keydown', onKey); return; } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!m) return; e.preventDefault(); const k = e.shiftKey ? 5 : 1; nudge(m[0] * k, m[1] * k); };
+  document.addEventListener('keydown', onKey);
   const blk = () => tpl.blocks.find((x) => x.id === sel);
   let dragging = null;
   const bindDrag = () => {
@@ -2272,7 +2304,7 @@ function openDesigner() {
       const ctm = svg.getScreenCTM(); const b = blk(); dragging = { x: e.clientX, y: e.clientY, dx: +b.dx || 0, dy: +b.dy || 0, k: 1 / ctm.a };
       svg.setPointerCapture(e.pointerId); e.preventDefault();
     };
-    svg.onpointermove = (e) => { if (!dragging) return; const b = blk(); b.dx = Math.round((dragging.dx + (e.clientX - dragging.x) * dragging.k) * 10) / 10; b.dy = Math.round((dragging.dy + (e.clientY - dragging.y) * dragging.k) * 10) / 10; requestAnimationFrame(repaint); };
+    svg.onpointermove = (e) => { if (!dragging) return; const b = blk(); b.dx = snap(dragging.dx + (e.clientX - dragging.x) * dragging.k); b.dy = snap(dragging.dy + (e.clientY - dragging.y) * dragging.k); requestAnimationFrame(repaint); };
     svg.onpointerup = () => { if (dragging) { dragging = null; draw(); } };
   };
   const setPath = (obj, path, val) => { const ks = path.split('.'); let o = obj; ks.slice(0, -1).forEach((k) => { o = o[k]; }); o[ks[ks.length - 1]] = val; };
@@ -2287,11 +2319,16 @@ function openDesigner() {
     const t = e.target;
     if (t.dataset.p !== undefined && (t.type === 'checkbox' || t.tagName === 'SELECT')) { const b = blk(); const [, type] = PROP[t.dataset.p] || []; b[t.dataset.p] = t.type === 'checkbox' ? t.checked : (type === 'on' || type === 'auto') ? (t.value === 'auto' ? 'auto' : t.value === 'true') : t.value; repaint(); }
     if (t.dataset.g && t.tagName === 'SELECT') { setPath(tpl, t.dataset.g, t.dataset.g === 'format.decimals' ? +t.value : t.value); repaint(); }
+    if (t.dataset.grid !== undefined) { showGrid = t.checked; localStorage.setItem('studiolog.grid', showGrid ? '1' : '0'); repaint(); return; }
     if (t.dataset.preset !== undefined) { tpl = IE.normalizeTemplate({ preset: t.value }); tpl.preset = t.value; draw(); dirty = true; }
     if (t.dataset.col && (t.type === 'checkbox' || t.tagName === 'SELECT')) { const c = blk().cols[+t.dataset.col]; c[t.dataset.ck] = t.type === 'checkbox' ? t.checked : t.value; repaint(); }
   });
   root.addEventListener('click', async (e) => {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.nudge) { const [a, c] = t.dataset.nudge.split(',').map(Number); nudge(a, c); return; }
+    if (t.dataset.nudge0 !== undefined) { const b = blk(); b.dx = 0; b.dy = 0; dirty = true; repaintPad(); return; }
+    if (t.dataset.step) { step = +t.dataset.step; localStorage.setItem('studiolog.gridStep', step); draw(); return; }
+    if (t.dataset.eye) { const b = tpl.blocks.find((x) => x.id === t.dataset.eye); b.on = b.on === false ? true : false; dirty = true; draw(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; draw(); }
     if (t.dataset.sel) { sel = t.dataset.sel; draw(); }
     if (t.dataset.mv) { const i = +t.dataset.mv, j = i + +t.dataset.dir; [tpl.blocks[i], tpl.blocks[j]] = [tpl.blocks[j], tpl.blocks[i]]; dirty = true; draw(); }

@@ -1,6 +1,6 @@
 /* StudioLog service worker — app shell offline cache.
    Bump VERSION whenever you upload a new index.html so phones pick it up. */
-const VERSION = 'studiolog-v2.0.0';
+const VERSION = 'studiolog-v2.0.1';
 const SHELL = [
   './',
   './index.html',
