@@ -416,7 +416,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.9.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -478,7 +478,7 @@ const DEFAULT_SETTINGS = {
   dueDays: 0, quoteValidDays: 15, lineMode: 'grouped',
   defaultNotes: '', defaultTerms: '', reminderText: '',
   template: { preset: 'classic' }, logo: null, onboarded: false,
-  packages: [], hiddenProjects: []
+  packages: [], hiddenProjects: [], templates: [], defaultTpl: 'mine'
 };
 const LEGACY_FOOTERS = ['Thank you for working with mixbysameer.', 'Thank you for working with mixbysameer'];
 function cleanTemplate(t) {
@@ -1443,6 +1443,246 @@ function maybeGuestImport() {
   });
 }
 
+
+/* ============================ invoice templates: library, import, export ============================ */
+const PRESET_KEYS = () => Object.keys(IE.PRESETS);
+const savedTpls = () => S.settings.templates || [];
+const defaultTplRef = () => S.settings.defaultTpl || 'mine';
+function tplByRef(ref) {
+  if (!ref || ref === 'mine') return S.settings.template || { preset: 'classic' };
+  if (ref.startsWith('preset:')) return { preset: ref.slice(7) };
+  const t = savedTpls().find((x) => x.id === ref); return t ? t.tpl : (S.settings.template || { preset: 'classic' });
+}
+function tplLabel(ref) {
+  if (!ref || ref === 'mine') return 'My design';
+  if (ref.startsWith('preset:')) return IE.PRESETS[ref.slice(7)]?.name || 'Preset';
+  return savedTpls().find((x) => x.id === ref)?.name || 'My design';
+}
+const tplFor = (doc) => tplByRef(doc?.tplRef || client(doc?.clientId)?.tplRef || defaultTplRef());
+const tplOptions = (cur, inherit) => `<option value="" ${!cur ? 'selected' : ''}>${esc(inherit)}</option><optgroup label="Yours"><option value="mine" ${cur === 'mine' ? 'selected' : ''}>My design</option>${savedTpls().map((t) => `<option value="${t.id}" ${cur === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup><optgroup label="Ready-made">${PRESET_KEYS().map((k) => `<option value="preset:${k}" ${cur === 'preset:' + k ? 'selected' : ''}>${esc(IE.PRESETS[k].name)}</option>`).join('')}</optgroup>`;
+function askText(title, label, value = '') {
+  return new Promise((res) => {
+    const w = openSheet(`${sheetHead(title)}<form id="askF" class="space-y-3"><div><label class="fl" for="askI">${esc(label)}</label><input class="inp" id="askI" value="${esc(value)}" required></div><div class="flex gap-2"><button type="button" class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1">OK</button></div></form>`);
+    const i = $('#askI', w); setTimeout(() => { i.focus(); i.select(); }, 250);
+    w.addEventListener('sheetclose', () => res(null));
+    $('#askF', w).onsubmit = (e) => { e.preventDefault(); const v = i.value.trim(); res(v || null); closeSheet(w); };
+  });
+}
+async function tplThumbs(root) {
+  await ensureFonts(); const doc = sampleDoc();
+  $$('[data-thumb]', root).forEach((el) => { try { el.innerHTML = IE.renderSVG(layoutDoc(doc, tplByRef(el.dataset.thumb))); } catch (e) { el.textContent = ''; } });
+}
+function openTemplates() {
+  const def = defaultTplRef();
+  const card = (ref, name, desc) => `<button type="button" class="card overflow-hidden text-left" data-tref="${ref}" style="${def === ref ? 'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)' : ''}">
+      <div data-thumb="${ref}" style="background:#fff;aspect-ratio:1/1.3;overflow:hidden;pointer-events:none"></div>
+      <div class="p-2.5"><div class="flex items-center gap-1.5"><span class="font-semibold text-[14px] truncate">${esc(name)}</span>${def === ref ? '<span class="pill pill-paid" style="font-size:12px">Default</span>' : ''}</div>${desc ? `<div class="text-[12px] mute mt-0.5 leading-snug">${esc(desc)}</div>` : ''}</div></button>`;
+  const w = openSheet(`${sheetHead('Invoice templates', 'Pick a default, edit any design, or bring in your own')}
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="btn btn-amber" data-tx="import">Import file…</button>
+      <button type="button" class="btn" data-tx="edit-default">Edit default</button>
+    </div>
+    <div class="text-[12px] mute mt-2">Import a template file someone shared, or your old invoice as Word (.docx), Excel (.xlsx), XML or HTML — StudioLog reads your details, logo, colours and labels and builds a template from it.</div>
+    <div class="lbl mt-5 mb-2">Yours</div>
+    <div class="grid grid-cols-2 gap-2.5" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${card('mine', 'My design', 'Your edited design')}${savedTpls().map((t) => card(t.id, t.name, t.source || '')).join('')}</div>
+    <div class="lbl mt-5 mb-2">Ready-made</div>
+    <div class="grid grid-cols-2 gap-2.5" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${PRESET_KEYS().map((k) => card('preset:' + k, IE.PRESETS[k].name, IE.PRESETS[k].desc)).join('')}</div>
+    <div class="text-[12px] mute mt-3">Clients can have their own design (edit the client), and any single invoice can too (Design, in the invoice editor).</div>`);
+  tplThumbs(w);
+  w.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tref],[data-tx]'); if (!b) return;
+    if (b.dataset.tx === 'import') return importTemplateFile(() => { closeSheet(w); openTemplates(); });
+    if (b.dataset.tx === 'edit-default') { closeSheet(w); return editTemplate(defaultTplRef()); }
+    if (b.dataset.tref) templateActions(b.dataset.tref, () => { closeSheet(w); openTemplates(); });
+  });
+}
+function editTemplate(ref) {
+  if (ref.startsWith('preset:')) {
+    const k = ref.slice(7); const id = newId(); const name = `${IE.PRESETS[k].name} (mine)`;
+    putSettings((st) => { st.templates = [...(st.templates || []), { id, name, tpl: { preset: k } }]; });
+    return openDesigner(id);
+  }
+  openDesigner(ref);
+}
+function templateActions(ref, refresh) {
+  const saved = savedTpls().find((x) => x.id === ref); const isPreset = ref.startsWith('preset:'); const name = tplLabel(ref);
+  const w = openSheet(`${sheetHead(esc(name), isPreset ? 'Ready-made template' : saved ? 'Your template' : 'Your edited design')}
+    <div id="tplBig" data-thumb="${ref}" style="background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:360px;margin:0 auto"></div>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <button class="btn btn-amber col-span-2" data-ta="default" ${defaultTplRef() === ref ? 'disabled' : ''}>${defaultTplRef() === ref ? 'This is your default' : 'Use as default'}</button>
+      <button class="btn" data-ta="edit">${isPreset ? 'Customise a copy' : 'Edit design'}</button>
+      <button class="btn" data-ta="dup">Duplicate</button>
+      <button class="btn" data-ta="pdf">Sample PDF</button>
+      <button class="btn" data-ta="export">Share template file</button>
+      ${saved ? '<button class="btn" data-ta="rename">Rename</button><button class="btn btn-danger" data-ta="del">Delete</button>' : ''}
+    </div>`);
+  tplThumbs(w);
+  w.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-ta]')?.dataset.ta; if (!a) return;
+    if (a === 'default') { putSettings((st) => { st.defaultTpl = ref; }); closeSheet(w); refresh(); toast(`<b>${esc(name)}</b> is now your default design.`); }
+    if (a === 'edit') { closeSheet(w); editTemplate(ref); }
+    if (a === 'dup') { const nn = await askText('Duplicate template', 'Name', `${name} copy`); if (!nn) return; putSettings((st) => { st.templates = [...(st.templates || []), { id: newId(), name: nn, tpl: clean(tplByRef(ref)) }]; }); closeSheet(w); refresh(); toast(`Made <b>${esc(nn)}</b>.`); }
+    if (a === 'pdf') { const d = { ...sampleDoc(), tplRef: ref }; const bytes = await docPDF(d, tplByRef(ref)); saveFile(`${name} sample.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf'); }
+    if (a === 'export') { const data = { app: 'StudioLog', kind: 'invoice-template', v: 1, name, exportedAt: new Date().toISOString(), template: clean(tplByRef(ref)) }; saveFile(`${name.replace(/[^\w -]+/g, '')}.studiolog-template.json`, JSON.stringify(data, null, 2), 'application/json'); }
+    if (a === 'rename') { const nn = await askText('Rename template', 'Name', name); if (!nn) return; putSettings((st) => { st.templates = st.templates.map((x) => (x.id === ref ? { ...x, name: nn } : x)); }); closeSheet(w); refresh(); }
+    if (a === 'del') {
+      const users = S.clients.filter((c) => c.tplRef === ref).length + S.invoices.filter((i) => i.tplRef === ref).length;
+      if (!(await confirmSheet('Delete template?', `<b>${esc(name)}</b> will be removed.${users ? ` ${users} client${users === 1 ? '' : 's'}/invoice${users === 1 ? '' : 's'} using it go back to the default design.` : ''}`, 'Delete', true))) return;
+      putSettings((st) => { st.templates = st.templates.filter((x) => x.id !== ref); if (st.defaultTpl === ref) st.defaultTpl = 'mine'; });
+      closeSheet(w); refresh(); toast('Template deleted.', { kind: 'info' });
+    }
+  });
+}
+
+/* ---------- import: template files, or an old invoice to learn from ---------- */
+function importTemplateFile(done) {
+  const inp = document.createElement('input'); inp.type = 'file';
+  inp.accept = '.json,.docx,.xlsx,.xml,.html,.htm,.txt,.csv,.pdf,application/json,text/xml,text/html';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; const ext = (f.name.split('.').pop() || '').toLowerCase();
+    try {
+      if (ext === 'json') {
+        const d = JSON.parse(await f.text());
+        if (d.kind === 'invoice-template' && d.template) { const id = newId(); putSettings((st) => { st.templates = [...(st.templates || []), { id, name: d.name || f.name, tpl: d.template, source: 'Imported template' }]; }); toast(`Added template <b>${esc(d.name || f.name)}</b>.`); return done?.(); }
+        throw new Error('That JSON isn’t a StudioLog template. (Backups go in Settings → Backup & data → Import JSON.)');
+      }
+      if (ext === 'pdf') throw new Error('PDFs can’t be read as a template. Open the invoice in Word, Google Docs or Sheets and save it as .docx or .xlsx, then import that.');
+      const info = await readInvoiceFile(f, ext);
+      reviewImportedInvoice(info, f.name, done);
+    } catch (err) { toast(esc(err.message || String(err)), { kind: 'err', timeout: 9000 }); }
+  };
+  inp.click();
+}
+/* pull text lines, colours, fonts, table headers and images out of a document */
+async function readInvoiceFile(file, ext) {
+  const out = { lines: [], colors: [], fonts: [], headers: [], images: [] };
+  const addLines = (txt) => String(txt).split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).forEach((x) => out.lines.push(x));
+  const collectColors = (xml) => { (xml.match(/(?:w:val|w:fill|w:color|rgb|Color|color|fill)\s*[=:]\s*"?#?([0-9A-Fa-f]{6,8})\b/g) || []).forEach((m) => { const h = m.match(/([0-9A-Fa-f]{6,8})\b/)[1]; out.colors.push('#' + h.slice(-6).toLowerCase()); }); };
+  const collectFonts = (xml) => { (xml.match(/(?:w:ascii|typeface|FontName|ss:FontName|font-family|<name val)\s*[=:]\s*"?'?([^"';>]+)/g) || []).forEach((m) => out.fonts.push(m.split(/[=:]/).pop().replace(/["'>\s]/g, ' ').trim())); };
+  const imageFrom = async (bytes, mime) => { if (!bytes || bytes.length < 200) return; out.images.push(URL.createObjectURL(new Blob([bytes], { type: mime }))); };
+  if (ext === 'docx') {
+    const z = await unzip(await file.arrayBuffer()); const xml = await z.text('word/document.xml'); if (!xml) throw new Error('That Word file looks empty.');
+    const d = xmlDoc(xml); const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const paraText = (p) => [...p.getElementsByTagNameNS(W, 't')].map((t) => t.textContent).join('');
+    const tbl = d.getElementsByTagNameNS(W, 'tbl')[0];
+    if (tbl) { const tr = tbl.getElementsByTagNameNS(W, 'tr')[0]; if (tr) out.headers = [...tr.getElementsByTagNameNS(W, 'tc')].map((c) => [...c.getElementsByTagNameNS(W, 'p')].map(paraText).join(' ').trim()); }
+    [...d.getElementsByTagNameNS(W, 'p')].forEach((p) => addLines(paraText(p)));
+    for (const part of ['word/header1.xml', 'word/footer1.xml']) { const t = await z.text(part); if (t) { const hd = xmlDoc(t); [...hd.getElementsByTagNameNS(W, 'p')].forEach((p) => (part.includes('header') ? out.lines.unshift(paraText(p).trim()) : addLines(paraText(p)))); collectColors(t); } }
+    out.lines = out.lines.filter(Boolean);
+    collectColors(xml); collectFonts(xml); const sty = await z.text('word/styles.xml'); if (sty) collectFonts(sty);
+    for (const n of z.names().filter((n) => /^word\/media\/.+\.(png|jpe?g)$/i.test(n))) await imageFrom(await z.bytes(n), /png$/i.test(n) ? 'image/png' : 'image/jpeg');
+  } else if (ext === 'xlsx') {
+    const buf = await file.arrayBuffer(); const rows = await readXlsx(buf);
+    (Array.isArray(rows) ? rows : []).forEach((r) => { const cells = (Array.isArray(r) ? r : Object.values(r || {})).map((c) => String(c ?? '').trim()).filter(Boolean); if (!cells.length) return; out.lines.push(cells.join('  ')); if (!out.headers.length && cells.length >= 3 && cells.some((c) => /desc|particular|job|service|item/i.test(c)) && cells.some((c) => /amount|total|value/i.test(c))) out.headers = cells; });
+    const z = await unzip(buf); const sty = await z.text('xl/styles.xml'); if (sty) { const used = sty.replace(/<colors>[\s\S]*?<\/colors>/g, ''); collectColors(used); collectFonts(used); } // skip Excel's built-in palette
+    for (const n of z.names().filter((n) => /^xl\/media\/.+\.(png|jpe?g)$/i.test(n))) await imageFrom(await z.bytes(n), /png$/i.test(n) ? 'image/png' : 'image/jpeg');
+  } else if (ext === 'html' || ext === 'htm') {
+    const html = await file.text(); const d = new DOMParser().parseFromString(html, 'text/html');
+    const th = d.querySelector('table tr'); if (th) out.headers = [...th.children].map((c) => c.textContent.trim());
+    d.querySelectorAll('script,style').forEach((x) => x.remove());
+    d.querySelectorAll('br').forEach((x) => x.replaceWith('\n')); d.querySelectorAll('p,div,tr,li,h1,h2,h3,h4,td,th').forEach((x) => x.append('\n'));
+    addLines(d.body.textContent); collectColors(html); collectFonts(html);
+    d.querySelectorAll('img[src^="data:image/"]').forEach((im) => out.images.push(im.src));
+  } else if (ext === 'xml') {
+    const xml = await file.text(); const d = xmlDoc(xml);
+    if (/urn:schemas-microsoft-com:office:spreadsheet/.test(xml)) {
+      [...d.getElementsByTagName('*')].filter((n) => n.localName === 'Row').forEach((r) => { const cells = [...r.getElementsByTagName('*')].filter((n) => n.localName === 'Data').map((x) => x.textContent.trim()).filter(Boolean); if (cells.length) { out.lines.push(cells.join('  ')); if (!out.headers.length && cells.length >= 3 && cells.some((c) => /desc|particular|job/i.test(c))) out.headers = cells; } });
+    } else {
+      const ps = [...d.getElementsByTagName('*')].filter((n) => n.localName === 'p');
+      if (ps.length) ps.forEach((p) => addLines([...p.getElementsByTagName('*')].filter((n) => n.localName === 't').map((t) => t.textContent).join('')));
+      else addLines(xml.replace(/<\/(p|div|tr|row|line|item|para)>/gi, '\n').replace(/<[^>]+>/g, ' '));
+    }
+    collectColors(xml); collectFonts(xml);
+  } else {
+    addLines(await file.text());
+  }
+  if (!out.lines.length) throw new Error('Couldn’t find any text in that file.');
+  return out;
+}
+/* guess business details, labels and style from the lines */
+function guessInvoice(info) {
+  const L = info.lines; const all = L.join('\n');
+  const email = (all.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/) || [])[0] || '';
+  const phone = ((all.match(/(?:\+91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/) || [])[0] || '').replace(/[\s-]/g, '');
+  const gstins = [...new Set(all.toUpperCase().match(/\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/g) || [])];
+  const pans = [...new Set((all.toUpperCase().match(/\b[A-Z]{5}\d{4}[A-Z]\b/g) || []).filter((p) => !gstins.some((g) => g.includes(p))))];
+  const isLabel = (x) => /\b(tax\s+)?invoice\b|\bbill\b|\bquotation\b|\bdate\b|^to\b|^sr\.?|^s\.?\s?no|description|amount/i.test(x);
+  const ownerIdx = L.findIndex((x) => x.length > 2 && x.length < 60 && !isLabel(x) && !/@|\d{5,}/.test(x));
+  const owner = ownerIdx >= 0 ? L[ownerIdx] : '';
+  const contactIdx = L.findIndex((x, i) => i > ownerIdx && (/@/.test(x) || /\b\d{10}\b/.test(x.replace(/[\s-]/g, ''))));
+  const addr = ownerIdx >= 0 ? L.slice(ownerIdx + 1, contactIdx > ownerIdx ? Math.min(contactIdx + 1, ownerIdx + 4) : ownerIdx + 3)
+    .map((x) => x.replace(/\s*(?:e-?mail|ph(?:one)?|mob(?:ile)?|tel)\s*[:.].*$/i, '').trim()).filter((x) => x && !isLabel(x) && !/@/.test(x) && x.length > 6) : [];
+  const BANK = /\b(bank|branch|a\/?c\b|acc(?:ount)?\b|ifsc|micr|swift|upi|g\s?pay|paytm|phonepe|beneficiary|holder)\b/i;
+  const bi = L.findIndex((x) => BANK.test(x)); const payment = [];
+  if (bi >= 0) for (let i = bi; i < L.length && payment.length < 7; i++) { const x = L[i]; if (/thank|in case|please|regards|signature/i.test(x) && payment.length) break; if (BANK.test(x) || /\bpan\b|\bname\b|-\s*\d{6}\b|\d{9,}/i.test(x) || i === bi) payment.push(x); else if (payment.length) break; }
+  const footer = [...L].reverse().find((x) => /thank|in case|please|regards|transfer|e\.?\s?&\s?o\.?\s?e/i.test(x) && x.length < 160) || '';
+  const lab = {}; const find = (rx) => (L.find((x) => rx.test(x)) || '').match(rx)?.[0];
+  const toL = find(/^(bill(?:ed)?\s+to|to)\b\s*[,:]?/i); if (toL) lab.to = toL.trim().replace(/\s+/g, ' ');
+  const noL = find(/^(invoice|bill)\s*(no\.?|number|#)\s*:?/i); if (noL) lab.invoiceNo = noL.trim();
+  const cols = {};
+  (info.headers || []).forEach((h) => { const t = h.trim(); if (!t) return;
+    if (/^(sr\.?|s\.?\s?no|#|no\.?)\b/i.test(t)) cols.sr = t; else if (/desc|particular|job|service|item|detail/i.test(t)) cols.desc = t; else if (/sac|hsn/i.test(t)) cols.sac = t;
+    else if (/qty|quantity|hours?|hrs|duration|time|days?/i.test(t)) cols.qty = t; else if (/rate|price|unit/i.test(t)) cols.rate = t; else if (/amount|total|value/i.test(t)) cols.amount = t; });
+  // accent colour: most common saturated colour
+  const sat = (h) => { const n = parseInt(h.slice(1), 16); const r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx < 40 ? 0 : (mx - mn) / mx; };
+  const LINKS = ['#0000ff', '#0563c1', '#1155cc', '#954f72', '#0000ee', '#551a8b']; const counts = {}; info.colors.forEach((c) => { if (sat(c) > 0.25 && !LINKS.includes(c)) counts[c] = (counts[c] || 0) + 1; });
+  const accent = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  const fontsTxt = info.fonts.join(' ').toLowerCase();
+  const family = /times|cambria|georgia|garamond|book antiqua|caladea|palatino|baskerville|didot|\bserif\b(?!-)/.test(fontsTxt.replace(/sans-serif/g, '')) ? 'serif' : /calibri|carlito/.test(fontsTxt) ? 'calibri' : 'sans';
+  return { owner, address: addr.join('\n'), email, phone, gstin: gstins[0] || '', pan: pans[0] || '', payment: payment.join('\n'), footer, labels: lab, cols, accent, family, logo: info.images[0] || '' };
+}
+function reviewImportedInvoice(info, fname, done) {
+  const g = guessInvoice(info); const b = S.settings.business || {};
+  const base0 = g.family === 'serif' ? 'classic' : g.accent ? 'bold' : 'modern';
+  const fields = [['owner', 'Your name / heading', g.owner, b.owner], ['address', 'Address', g.address, b.address], ['email', 'Email', g.email, b.email], ['phone', 'Phone', g.phone, b.phone], ['gstin', 'Your GSTIN', g.gstin, b.gstin], ['pan', 'Your PAN', g.pan, b.pan], ['payment', 'Bank / payment block', g.payment, b.payment]].filter(([, , v]) => v);
+  const found = [g.labels.to && `“${g.labels.to}” label`, g.labels.invoiceNo && `“${g.labels.invoiceNo}” label`, Object.keys(g.cols).length && `${Object.keys(g.cols).length} column names`, g.footer && 'footer line', g.accent && 'accent colour', g.family !== 'sans' && 'font style', g.logo && 'logo'].filter(Boolean);
+  const w = openSheet(`${sheetHead('Make a template from your invoice', esc(fname))}
+    <div class="text-[14px] mb-3">${found.length ? `Found: ${found.join(' · ')}.` : 'Read the text — check the details below.'}</div>
+    <form id="impF" class="space-y-3">
+      <div><label class="fl">Template name</label><input class="inp" name="name" value="${esc(fname.replace(/\.[^.]+$/, ''))}" required></div>
+      <div><label class="fl">Start from layout</label><div class="grid gap-2" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">${PRESET_KEYS().map((k) => `<label class="card overflow-hidden" style="cursor:pointer"><input type="radio" name="base" value="${k}" ${k === base0 ? 'checked' : ''} class="sr-only peer" style="position:absolute;opacity:0"><div data-thumb="preset:${k}" style="background:#fff;aspect-ratio:1/1.3;overflow:hidden;pointer-events:none"></div><div class="text-[12px] font-semibold p-1.5 text-center" data-bl="${k}">${esc(IE.PRESETS[k].name)}</div></label>`).join('')}</div></div>
+      ${g.accent ? `<div class="flex items-center gap-3"><label class="flex items-center gap-2 text-[15px]" style="min-height:44px"><input type="checkbox" name="useAccent" checked style="width:20px;height:20px;accent-color:var(--accent)"> Use your colour</label><input type="color" name="accent" value="${g.accent}" style="width:44px;height:36px;border:none;background:none"></div>` : ''}
+      ${g.logo ? `<label class="flex items-center gap-3" style="min-height:56px"><input type="checkbox" name="useLogo" ${S.settings.logo?.data ? '' : 'checked'} style="width:20px;height:20px;accent-color:var(--accent)"><img src="${g.logo}" alt="Logo found in the file" style="max-height:48px;max-width:140px;background:#fff;border-radius:4px;padding:4px"><span class="text-[15px]">Use this logo</span></label>` : ''}
+      ${fields.length ? `<div class="lbl mt-2">Your details found in the file</div><div class="text-[12px] mute -mt-1">Tick the ones to copy into Settings → Business profile.</div>
+      ${fields.map(([k, l, v, cur]) => `<div class="well p-2.5"><label class="flex items-center gap-2 text-[13px] font-semibold mb-1.5"><input type="checkbox" name="use_${k}" ${!cur ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> ${esc(l)}${cur ? ' <span class="mute font-normal">(you already have one)</span>' : ''}</label>${k === 'address' || k === 'payment' ? `<textarea class="inp" rows="${Math.min(6, v.split('\n').length + 1)}" name="v_${k}">${esc(v)}</textarea>` : `<input class="inp" name="v_${k}" value="${esc(v)}">`}</div>`).join('')}` : ''}
+      ${g.footer ? `<div><label class="fl">Footer line</label><input class="inp" name="footer" value="${esc(g.footer)}"></div>` : ''}
+      <div class="flex gap-2 pt-2"><button type="button" class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1">Create template</button></div>
+    </form>`);
+  tplThumbs(w);
+  const mark = () => $$('input[name=base]', w).forEach((r) => { const c = r.closest('.card'); c.style.borderColor = r.checked ? 'var(--accent)' : ''; c.style.boxShadow = r.checked ? '0 0 0 1px var(--accent)' : ''; });
+  w.addEventListener('change', mark); mark();
+  $('#impF', w).onsubmit = async (ev) => {
+    ev.preventDefault(); const f = ev.target; const base = f.base.value; const acc = f.useAccent?.checked ? f.accent.value : '';
+    const tpl = { preset: base, text: { family: g.family }, labels: { ...g.labels }, blocks: [] };
+    const blk = (id, o) => tpl.blocks.push({ id, ...o });
+    if (acc) {
+      blk('rule1', { color: acc, on: true });
+      if (base === 'bold') blk('brand', { band: acc });
+      else blk('brand', { nameColor: base === 'minimal' ? '#1f2328' : acc });
+      blk('items', { ...(base === 'bold' ? { headFill: acc } : { headColor: acc }), cols: Object.entries(g.cols).map(([key, label]) => ({ key, label, on: true })) });
+    } else if (Object.keys(g.cols).length) blk('items', { cols: Object.entries(g.cols).map(([key, label]) => ({ key, label, on: true })) });
+    if (f.footer?.value.trim()) blk('footer', { text: f.footer.value.trim(), on: true });
+    if (f.useLogo?.checked && g.logo) blk('brand', { ...(tpl.blocks.find((x) => x.id === 'brand') || {}), logo: 'left', logoW: 70 });
+    // merge duplicate brand entries
+    const merged = {}; tpl.blocks.forEach((x) => { merged[x.id] = { ...(merged[x.id] || {}), ...x }; });
+    tpl.blocks = IE.PRESETS[base].blocks.map((bb) => merged[bb.id] || { id: bb.id }); // keep the layout's block order
+    const id = newId(); const name = f.name.value.trim() || 'My imported template';
+    const logo = f.useLogo?.checked && g.logo ? await imageToLogo(g.logo) : null;
+    putSettings((st) => {
+      st.templates = [...(st.templates || []), { id, name, tpl, source: `From ${fname}` }];
+      const bz = { ...(st.business || {}) }; let changed = false;
+      ['owner', 'address', 'email', 'phone', 'gstin', 'pan', 'payment'].forEach((k) => { if (f[`use_${k}`]?.checked && f[`v_${k}`]) { bz[k] = f[`v_${k}`].value.trim(); changed = true; } });
+      if (changed) st.business = bz; if (logo) st.logo = logo;
+    });
+    closeSheet(w);
+    toast(`Created template <b>${esc(name)}</b>.`, { timeout: 8000, actions: [{ label: 'Make default', fn: () => putSettings((st) => { st.defaultTpl = id; }) }, { label: 'Edit', fn: () => openDesigner(id) }] });
+    done?.();
+  };
+}
+function imageToLogo(src) {
+  return new Promise((res) => { const img = new Image(); img.onload = () => { const max = 600; const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); res({ data: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height }); }; img.onerror = () => res(null); img.src = src; });
+}
+
 /* ------------------------------ rendering ------------------------------ */
 let rafId = 0;
 function scheduleRender() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => render()); }
@@ -1987,6 +2227,7 @@ function openClientModal(c) {
       <div><label class="fl">Billing address (printed under “To,”)</label><textarea class="inp" name="billing" rows="3" placeholder="Company / building, street, city - PIN">${esc(c.billing)}</textarea></div>
       <div class="grid grid-cols-2 gap-2"><div><label class="fl">Client GST No</label><input class="inp num" name="gstin" value="${esc(c.gstin || '')}" placeholder="27XXXXX1234X1ZX" autocapitalize="characters"></div><div><label class="fl">Client PAN</label><input class="inp num" name="pan" value="${esc(c.pan || '')}" placeholder="XXXXX1234X" autocapitalize="characters"></div></div>
       <div><label class="fl">State (sets CGST/SGST vs IGST)</label><select class="inp" name="state">${stateOpts(c.state || stateFromGstin(c.gstin))}</select></div>
+      <div><label class="fl">Invoice design for this client</label><select class="inp" name="tplRef">${tplOptions(c.tplRef || '', `Default (${tplLabel(defaultTplRef())})`)}</select></div>
       <div><label class="fl">Notes</label><textarea class="inp" name="notes" rows="2">${esc(c.notes)}</textarea></div>
       ${retainerFields(c)}
       <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide this client</span><span class="block text-[13px] mute">Left out of Board totals and moved to “Hidden” in Clients</span></span><span class="switch"><input type="checkbox" name="hidden" ${c.hidden ? 'checked' : ''}><span></span></span></label>
@@ -2006,7 +2247,7 @@ function openClientModal(c) {
   f.onsubmit = (ev) => {
     ev.preventDefault();
     const name = f.name.value.trim(); if (!name) return;
-    const obj = { ...c, id: c.id || newId(), name, aliases: f.aliases.value.split(',').map((x) => x.trim()).filter(Boolean), rate: toNum(f.rate.value) || 800, phone: f.phone.value.trim(), billing: f.billing.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(), state: f.state.value || stateFromGstin(f.gstin.value), email: f.email.value.trim(), notes: f.notes.value.trim(), hidden: f.hidden.checked || undefined, retainer: readRetainer(f, c) };
+    const obj = { ...c, id: c.id || newId(), name, aliases: f.aliases.value.split(',').map((x) => x.trim()).filter(Boolean), rate: toNum(f.rate.value) || 800, phone: f.phone.value.trim(), billing: f.billing.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(), state: f.state.value || stateFromGstin(f.gstin.value), email: f.email.value.trim(), notes: f.notes.value.trim(), hidden: f.hidden.checked || undefined, retainer: readRetainer(f, c), tplRef: f.tplRef.value || undefined };
     commit([{ col: 'clients', obj }]); closeSheet(w); toast(isNew ? `Added ${esc(name)}.` : 'Saved.', { timeout: 2500 });
     if (obj.retainer?.on && !c.retainer?.on) { const r = obj.retainer; const t = new Date(); const nx = new Date(t.getFullYear(), t.getMonth() + 1, r.day); const m = r.billFor === 'this' ? nx : new Date(nx.getFullYear(), nx.getMonth() - 1, 1);
       toast(`Retainer on. First draft: <b>${fmtDate(isoDate(nx), true)}</b> for ${MONTHS_LONG[m.getMonth()]} — ${inr(r.amount)}.`, { timeout: 7000 }); }
@@ -2058,8 +2299,11 @@ async function unzip(buf) {
     const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
     files[name] = { method, raw: u.subarray(start, start + csize) };
   }
+  const raw = async (f) => (f.method === 8 ? new Uint8Array(await new Response(new Blob([f.raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : f.raw);
   return {
     has: (name) => !!files[name],
+    names: () => Object.keys(files),
+    async bytes(name) { const f = files[name]; return f ? raw(f) : null; },
     async text(name) {
       const f = files[name]; if (!f) return null; let data = f.raw;
       if (f.method === 8) {
@@ -2672,10 +2916,10 @@ const bizProfile = () => ({ ...S.settings.business, logo: S.settings.logo || nul
 /* ---------- fonts / PDF / preview ---------- */
 let FONTS = null, FONTS_P = null;
 const ensureFonts = () => FONTS_P || (FONTS_P = IE.loadFonts(async (f) => new Uint8Array(await (await fetch('fonts/' + f)).arrayBuffer())).then((x) => (FONTS = x)));
-function layoutDoc(doc, tpl) { tpl = tpl || S.settings.template; return IE.layoutInvoice(doc, tpl, bizProfile(), FONTS, engineHelpers(IE.normalizeTemplate(tpl))); }
+function layoutDoc(doc, tpl) { tpl = tpl || tplFor(doc); return IE.layoutInvoice(doc, tpl, bizProfile(), FONTS, engineHelpers(IE.normalizeTemplate(tpl))); }
 async function docPDF(doc, tpl) {
   await ensureFonts(); const L = layoutDoc(doc, tpl);
-  return IE.renderPDF(IE.paginate(L, tpl || S.settings.template), FONTS, { title: `${doc.number} ${doc.client?.name || ''}`, author: S.settings.business?.owner || '' });
+  return IE.renderPDF(IE.paginate(L, tpl || tplFor(doc)), FONTS, { title: `${doc.number} ${doc.client?.name || ''}`, author: S.settings.business?.owner || '' });
 }
 const docFileBase = (doc) => `${String(doc.number || DOC_LABEL[doc.docType]).replace(/\//g, '-')} ${doc.client?.name || ''}`.replace(/[\\:*?"<>|]/g, '').trim();
 async function sharePDF(doc, mode = 'share') {
@@ -2814,6 +3058,8 @@ function openDocEditor(o = {}) {
         <label class="flex items-center justify-between gap-3"><span class="text-sm font-medium">Round total to nearest rupee</span><span class="switch"><input type="checkbox" data-round ${d.roundOff ? 'checked' : ''}><span></span></span></label>
       </div>
 
+      <div class="lbl mt-5 mb-2">Design</div>
+      <select class="inp" data-f="tplRef" aria-label="Invoice design">${tplOptions(d.tplRef || '', `Client / default (${tplLabel(client(d.clientId)?.tplRef || defaultTplRef())})`)}</select>
       <div class="lbl mt-5 mb-2">Notes & terms</div>
       <div class="space-y-2"><textarea class="inp" rows="2" data-f="notes" placeholder="Notes (printed)">${esc(d.notes || '')}</textarea><textarea class="inp" rows="2" data-f="terms" placeholder="Terms (printed)">${esc(d.terms || '')}</textarea></div>
 
@@ -3183,7 +3429,7 @@ function caPack() {
 
 /* ---------- Template designer ---------- */
 const BLOCK_NAMES = { brand: 'Header — your name & contact', rule1: 'Accent line', title: 'Document title (TAX INVOICE…)', meta: 'Invoice no. & date', billTo: 'Client block (“To,”)', rule2: 'Divider line', items: 'Items table', words: 'Amount in words', tds: 'TDS note', project: 'Project details', signature: 'Signature name', bank: 'Bank / payment block', notes: 'Notes & terms', rule3: 'Bottom line', footer: 'Footer note' };
-const PROP = { on: ['Show', 'on'], gap: ['Space above', 'num'], dx: ['Nudge left/right', 'num'], dy: ['Nudge up/down', 'num'], align: ['Alignment', 'sel:left,center,right'], nameFamily: ['Name font', 'font'], nameSize: ['Name size', 'num'], nameColor: ['Name colour', 'color'], nameGap: ['Space under name', 'num'], infoFamily: ['Contact font', 'font'], infoSize: ['Contact size', 'num'], infoLineH: ['Contact line spacing', 'num'], showAddress: ['Show address', 'bool'], showContact: ['Show email / phone / GSTIN', 'bool'], emailColor: ['Email colour', 'color'], logo: ['Logo', 'sel:none,left,center,right'], logoW: ['Logo width', 'num'], color: ['Colour', 'color'], width: ['Thickness', 'num'], inset: ['Inset from edges', 'num'], family: ['Font', 'font'], size: ['Text size', 'num'], bold: ['Bold', 'bool'], italic: ['Italic', 'bool'], showDue: ['Due date', 'auto'], dueLabel: ['Due date label', 'text'], showAddressLabel: ['“Address” label', 'bool'], showGstin: ['GST No line', 'bool'], showPan: ['PAN line', 'bool'], showState: ['State / place of supply', 'auto'], gapBeforeTax: ['Space before GST/PAN', 'num'], minAddrLines: ['Reserve address lines', 'num'], headH: ['Header row height', 'num'], rowH: ['Row height', 'num'], totalH: ['Total row height', 'num'], border: ['Border thickness', 'num'], borderColor: ['Border colour', 'color'], headFill: ['Header shading', 'color'], headBold: ['Bold header', 'bool'], descItalic: ['Italic descriptions', 'bool'], padX: ['Cell padding', 'num'], totalLabel: ['Total label', 'text'], showTotalQty: ['Total hours in TOTAL row', 'bool'], showTaxRows: ['GST rows in table', 'bool'], text: ['Text', 'text'], title: ['Heading', 'text'], labelW: ['Label column width', 'num'], showName: ['Name row', 'bool'], showFrom: ['Date (from) row', 'bool'], showTo: ['Date (to) row', 'bool'], position: ['Position', 'sel:amountCol,left,right'], titleSize: ['First line size', 'num'], titleBold: ['First line bold', 'bool'], lineSize: ['Other lines size', 'num'], lineH: ['Line spacing', 'num'], firstGap: ['Gap after first line', 'num'] };
+const PROP = { on: ['Show', 'on'], gap: ['Space above', 'num'], dx: ['Nudge left/right', 'num'], dy: ['Nudge up/down', 'num'], align: ['Alignment', 'sel:left,center,right'], nameFamily: ['Name font', 'font'], nameSize: ['Name size', 'num'], nameColor: ['Name colour', 'color'], nameGap: ['Space under name', 'num'], infoFamily: ['Contact font', 'font'], infoSize: ['Contact size', 'num'], infoLineH: ['Contact line spacing', 'num'], showAddress: ['Show address', 'bool'], showContact: ['Show email / phone / GSTIN', 'bool'], emailColor: ['Email colour', 'color'], logo: ['Logo', 'sel:none,left,center,right'], logoW: ['Logo width', 'num'], color: ['Colour', 'color'], width: ['Thickness', 'num'], inset: ['Inset from edges', 'num'], family: ['Font', 'font'], size: ['Text size', 'num'], bold: ['Bold', 'bool'], italic: ['Italic', 'bool'], showDue: ['Due date', 'auto'], dueLabel: ['Due date label', 'text'], showAddressLabel: ['“Address” label', 'bool'], showGstin: ['GST No line', 'bool'], showPan: ['PAN line', 'bool'], showState: ['State / place of supply', 'auto'], gapBeforeTax: ['Space before GST/PAN', 'num'], minAddrLines: ['Reserve address lines', 'num'], headH: ['Header row height', 'num'], rowH: ['Row height', 'num'], totalH: ['Total row height', 'num'], border: ['Border thickness', 'num'], borderColor: ['Border colour', 'color'], headFill: ['Header shading', 'color'], headBold: ['Bold header', 'bool'], descItalic: ['Italic descriptions', 'bool'], padX: ['Cell padding', 'num'], totalLabel: ['Total label', 'text'], showTotalQty: ['Total hours in TOTAL row', 'bool'], showTaxRows: ['GST rows in table', 'bool'], text: ['Text', 'text'], title: ['Heading', 'text'], labelW: ['Label column width', 'num'], showName: ['Name row', 'bool'], showFrom: ['Date (from) row', 'bool'], showTo: ['Date (to) row', 'bool'], position: ['Position', 'sel:amountCol,left,right'], titleSize: ['First line size', 'num'], titleBold: ['First line bold', 'bool'], lineSize: ['Other lines size', 'num'], lineH: ['Line spacing', 'num'], firstGap: ['Gap after first line', 'num'], band: ['Header band colour (blank = none)', 'color'], bandPad: ['Band padding below', 'num'], infoColor: ['Contact text colour', 'color'], headColor: ['Header text colour', 'color'], grid: ['Table lines', 'sel:full,rows,none'], zebra: ['Stripe every other row', 'color'] };
 function sampleDoc() {
   const last = [...S.invoices].filter((i) => (i.docType || 'invoice') === 'invoice').sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
   if (last) return normalizeDoc(last);
@@ -3191,8 +3437,10 @@ function sampleDoc() {
     lines: [{ id: 'a', kind: 'service', desc: `${S.settings.chargeLabel || 'Sound Engineer Charges'} @Rs. 800`, qty: 7.5, unit: 'hrs', rate: 800, amount: 6000 }], projectName: 'Album recording', dateFrom: todayISO(), dateTo: '', taxMode: 'none', gstRate: 18, payments: [] };
   d.totals = computeTotals(d); return d;
 }
-function openDesigner() {
-  let tpl = IE.normalizeTemplate(clean(S.settings.template || { preset: 'classic' }));
+function openDesigner(ref = 'mine') {
+  if (ref.startsWith('preset:')) ref = 'mine';
+  let tpl = IE.normalizeTemplate(clean(tplByRef(ref) || { preset: 'classic' }));
+  const tplName = tplLabel(ref);
   let sel = 'items'; let tab = 'blocks'; const doc = sampleDoc(); let dirty = false;
   let step = +(localStorage.getItem('studiolog.gridStep') || 5); let showGrid = localStorage.getItem('studiolog.grid') !== '0';
   const snap = (v) => (step > 0 ? Math.round(v / step) * step : Math.round(v * 10) / 10);
@@ -3241,7 +3489,7 @@ function openDesigner() {
   };
   const draw = () => {
     root.innerHTML = `
-      <div class="flex items-start justify-between gap-3 mb-3"><div><div class="text-[17px] font-bold tracking-tight">Invoice design</div><div class="text-[12px] mute">Tap a part of the page to edit it · drag it to move · changes apply to every PDF</div></div><button class="btn btn-ghost btn-sm" data-close>Close</button></div>
+      <div class="flex items-start justify-between gap-3 mb-3"><div><div class="text-[17px] font-bold tracking-tight">Invoice design · ${esc(tplName)}</div><div class="text-[12px] mute">Tap a part of the page to edit it · drag it to move · changes apply to every PDF</div></div><button class="btn btn-ghost btn-sm" data-close>Close</button></div>
       <div class="ed-grid">
         <div class="ed-prev order-first"><div id="dzPrev" class="dz-prev" style="border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.35);touch-action:none"></div><div class="text-[12px] mute mt-1.5 text-center">Preview uses your latest invoice. Exactly matches the PDF.</div></div>
         <div>
@@ -3270,7 +3518,7 @@ function openDesigner() {
           ${tab === 'logo' ? `<div class="card p-3 space-y-3">${S.settings.logo?.data ? `<img src="${S.settings.logo.data}" style="max-height:80px;background:#fff;border-radius:6px;padding:6px">` : '<div class="text-sm mute">No logo yet.</div>'}
             <div class="flex gap-2"><button type="button" class="btn flex-1" data-logo>Upload logo (PNG / JPG)</button>${S.settings.logo?.data ? '<button type="button" class="btn btn-danger" data-logodel>Remove</button>' : ''}</div>
             <div class="text-[12px] mute">Then choose its position under Blocks → Header → Logo.</div></div>` : ''}
-          <div class="ed-actions"><button type="button" class="btn" data-reset>Reset all</button><button type="button" class="btn btn-amber flex-1" data-savetpl>Save design</button></div>
+          <div class="ed-actions"><button type="button" class="btn" data-reset>Reset all</button><button type="button" class="btn" data-saveas>Save as new…</button><button type="button" class="btn btn-amber flex-1" data-savetpl>Save</button></div>
         </div>
       </div>`;
     mountPreview($('#dzPrev', root), () => doc, { tpl: () => tpl, hit: true, selected: () => sel, grid: () => (showGrid ? Math.max(step, 5) * (step < 5 ? 2 : 1) : 0) }).then(bindDrag);
@@ -3321,7 +3569,8 @@ function openDesigner() {
     if (t.dataset.reset !== undefined) { if (await confirmSheet('Reset design?', 'Go back to the preset’s original layout.', 'Reset', true)) { tpl = IE.normalizeTemplate({ preset: tpl.preset || 'classic' }); dirty = true; draw(); } }
     if (t.dataset.logo !== undefined) pickLogo(() => draw());
     if (t.dataset.logodel !== undefined) { putSettings((st) => { st.logo = null; }); draw(); }
-    if (t.dataset.savetpl !== undefined) { const save = clean(tpl); putSettings((st) => { st.template = save; }); dirty = false; closeSheet(w); toast('Invoice design saved.'); }
+    if (t.dataset.savetpl !== undefined) { const save = clean(tpl); putSettings((st) => { if (ref === 'mine') st.template = save; else st.templates = (st.templates || []).map((x) => (x.id === ref ? { ...x, tpl: save } : x)); }); dirty = false; closeSheet(w); toast(`Saved <b>${esc(tplName)}</b>.`); }
+    if (t.dataset.saveas !== undefined) { const name = await askText('Save as a new template', 'Template name', `${tplName} copy`); if (!name) return; const id = newId(); const save = clean(tpl); putSettings((st) => { st.templates = [...(st.templates || []), { id, name, tpl: save }]; }); dirty = false; closeSheet(w); toast(`Saved as <b>${esc(name)}</b>.`, { actions: [{ label: 'Make default', fn: () => putSettings((st) => { st.defaultTpl = id; }) }] }); }
   });
   w.addEventListener('click', async (e) => { if (dirty && (e.target === w || e.target.closest('[data-close]'))) { e.stopImmediatePropagation(); e.preventDefault(); if (await confirmSheet('Discard design changes?', 'You have unsaved changes to the invoice design.', 'Discard', true)) { dirty = false; closeSheet(w); } } }, true);
   draw();
@@ -3353,7 +3602,7 @@ function openOnboarding() {
       ${step === 3 ? `<div class="grid grid-cols-2 gap-2"><div><label class="fl">Invoice prefix</label><input class="inp num" data-s="invoicePrefix" value="${esc(st0.invoicePrefix || 'SP')}"></div><div><label class="fl">Next number (FY ${fyOf(todayISO())})</label><input class="inp num" type="number" data-seq0 value="${+((st0.invoiceSeq || {})[fyOf(todayISO())]) || 1}"></div>
         <div><label class="fl">Standard rate ₹/hr</label><input class="inp num" type="number" data-s="standardRate" value="${st0.standardRate || 800}"></div><div><label class="fl">Payment terms (days)</label><input class="inp num" type="number" data-s="dueDays" value="${st0.dueDays ?? 0}"></div></div>
         <div class="text-[12px] mute">Numbers look like <span class="num" style="color:var(--text)">${esc(st0.invoicePrefix || 'SP')}/${fyOf(todayISO())}/${String(+((st0.invoiceSeq || {})[fyOf(todayISO())]) || 1).padStart(3, '0')}</span> and restart each April.</div>` : ''}
-      ${step === 4 ? `<div class="grid grid-cols-2 gap-2">${Object.entries(IE.PRESETS).map(([k, p]) => `<button type="button" class="card p-3 text-left ${((st0.template || {}).preset || 'classic') === k ? 'ring' : ''}" data-pre="${k}" style="${((st0.template || {}).preset || 'classic') === k ? 'border-color:var(--amber)' : ''}"><div class="font-semibold text-sm">${p.name}</div><div class="text-[12px] mute mt-1">${k === 'classic' ? 'Bordered table, serif headings, US Letter' : 'Clean sans, A4, rate & SAC columns'}</div></button>`).join('')}</div>
+      ${step === 4 ? `<div class="grid grid-cols-2 gap-2">${Object.entries(IE.PRESETS).map(([k, p]) => `<button type="button" class="card p-3 text-left ${((st0.template || {}).preset || 'classic') === k ? 'ring' : ''}" data-pre="${k}" style="${((st0.template || {}).preset || 'classic') === k ? 'border-color:var(--amber)' : ''}"><div class="font-semibold text-sm">${p.name}</div><div class="text-[12px] mute mt-1">${esc(p.desc || '')}</div></button>`).join('')}</div>
         <button type="button" class="btn w-full" data-logo>${st0.logo?.data ? 'Change logo' : 'Add a logo (optional)'}</button><div class="text-[12px] mute">You can fine-tune every detail later in Settings → Invoice design.</div>` : ''}
       </div>
       <div class="flex gap-2 mt-5">${step ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn btn-amber flex-1" data-next>${step === steps.length - 1 ? 'Finish' : 'Next'}</button></div>`;
@@ -3394,7 +3643,7 @@ VIEWS.settings = function () {
     </section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Packages</div><div class="text-[14px]">${packages().length ? packages().map((p) => esc(p.name)).join(', ') : 'None yet'}</div><div class="text-[12px] mute mt-0.5">Group entries (e.g. old data) and keep them out of Board totals</div></div><button class="btn btn-sm" data-act="packages">Manage</button></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Profile</div><div class="flex items-center gap-2 font-semibold"><span style="width:10px;height:10px;border-radius:50%;background:${activeProfile().color}"></span>${esc(activeProfile().name)}</div><div class="text-[12px] mute mt-0.5">${profilesList().length} profile${profilesList().length === 1 ? '' : 's'} · everything below is for this profile only</div></div><button class="btn btn-sm" data-act="profiles">Manage</button></div></section>
-    <button class="btn btn-amber w-full mt-3" data-act="designer">Invoice design — edit every detail of the PDF</button>
+    <button class="btn btn-amber w-full mt-3" data-act="templates">Invoice templates — choose, edit, import</button>
     ${sec('Business profile (prints on invoices)', `${field('business.owner', 'Your name (header)', b.owner)}${field('business.name', 'Business / brand', b.name)}<div><label class="fl">Address</label><textarea class="inp" rows="2" data-setting="business.address">${esc(b.address || '')}</textarea></div><div class="grid grid-cols-2 gap-2">${field('business.phone', 'Phone', b.phone, 'tel')}${field('business.email', 'Email', b.email, 'email')}</div>
       <div><label class="fl">Bank / payment block (first line prints bold)</label><textarea class="inp" rows="6" data-setting="business.payment">${esc(b.payment || '')}</textarea></div>`, true)}
     ${sec('GST & tax', `${sw('business.gstRegistered', 'GST-registered', b.gstRegistered, 'Enables GST on invoices and the TAX INVOICE title')}
@@ -3526,6 +3775,7 @@ const ACTIONS = {
   go: (d) => go(d.v),
   goSettingsDemo: () => go('settings'),
   linkGoogle: () => linkGoogle(),
+  templates: () => openTemplates(),
   remindDoc: (d) => remindNow(d.id),
   backupNow: () => backupNow(),
   backupLater: () => { localStorage.setItem(bkKey('snooze'), isoDate(addDays(new Date(), 7))); render(true); },
