@@ -96,13 +96,13 @@ export const CLASSIC_TEMPLATE = {
   text: { family: 'sans', size: 8.22, color: '#000000', lineH: 9.5, indent: 2.5 },
   format: { date: 'ordinal', currency: '₹ ', decimals: 2, numberStyle: 'spaced' },
   blocks: [
-    { id: 'brand', on: true, gap: 55.46, nameGap: 4.6, dx: 0, dy: 0, align: 'center', nameFamily: 'serif', nameSize: 24.67, nameColor: '#000000', infoFamily: 'serif', infoSize: 7.4, infoLineH: 13.3, showAddress: true, showContact: true, emailColor: '#1155cc', logo: 'none', logoW: 70 },
+    { id: 'brand', on: true, gap: 55.46, nameGap: 4.6, dx: 0, dy: 0, align: 'center', nameFamily: 'serif', nameSize: 24.67, nameColor: '#000000', infoFamily: 'serif', infoSize: 7.4, infoLineH: 13.3, showAddress: true, showContact: true, emailColor: '#1155cc', logo: 'none', logoW: 70, band: '', bandPad: 18, infoColor: '' },
     { id: 'rule1', on: true, gap: 14.55, dx: 0, dy: 0, color: '#9fc5e8', width: 1.27, inset: 0 },
-    { id: 'title', on: 'auto', gap: 10, dx: 0, dy: 0, align: 'center', family: 'sans', size: 9.5, bold: true },
+    { id: 'title', on: 'auto', gap: 10, dx: 0, dy: 0, align: 'center', family: 'sans', size: 9.5, bold: true, color: '' },
     { id: 'meta', on: true, gap: 14.89, dx: 0, dy: 0, showDue: 'auto', dueLabel: 'Due Date:' },
     { id: 'billTo', on: true, gap: 16.72, dx: 0, dy: 0, showAddressLabel: true, showGstin: true, showPan: true, showState: 'auto', gapBeforeTax: 34.3, minAddrLines: 2 },
     { id: 'rule2', on: true, gap: 15.46, dx: 0, dy: 0, color: '#000000', width: 0.63, inset: 0 },
-    { id: 'items', on: true, gap: 25.85, dx: 0, dy: 0, family: 'serif', size: 9.87, headH: 30.4, rowH: 29.7, totalH: 31.7, border: 0.63, borderColor: '#000000', headFill: '', headBold: true, descItalic: true, padX: 2.3,
+    { id: 'items', on: true, gap: 25.85, dx: 0, dy: 0, family: 'serif', size: 9.87, headH: 30.4, rowH: 29.7, totalH: 31.7, border: 0.63, borderColor: '#000000', headFill: '', headColor: '', headBold: true, descItalic: true, padX: 2.3, grid: 'full', zebra: '',
       cols: [
         { key: 'sr', on: true, w: 63.9, label: 'Sr. No.', align: 'center' },
         { key: 'desc', on: true, w: 255.6, label: 'Job Description', align: 'left' },
@@ -136,7 +136,75 @@ export const MODERN_TEMPLATE = (() => {
   Object.assign(b('footer'), { family: 'calibri', size: 8.5, italic: false });
   return t;
 })();
-export const PRESETS = { classic: CLASSIC_TEMPLATE, modern: MODERN_TEMPLATE };
+const variant = (base, name, fn) => { const t = deep(base); t.name = name; const b = (id) => t.blocks.find((x) => x.id === id); fn(t, b); return t; };
+const fitCols = (t, b, widths) => { const W = (PAGE_SIZES[t.page.size] || PAGE_SIZES.a4)[0] - t.page.ml - t.page.mr; const cols = b('items').cols; Object.entries(widths).forEach(([k, w]) => { const c = cols.find((x) => x.key === k); c.on = w > 0; if (w > 0) c.w = w; }); const used = cols.filter((c) => c.on && c.key !== 'desc').reduce((a, c) => a + +c.w, 0); cols.find((c) => c.key === 'desc').w = W - used; };
+/* Minimal — lots of white space, no table lines except under the header and around the total */
+export const MINIMAL_TEMPLATE = variant(MODERN_TEMPLATE, 'Minimal', (t, b) => {
+  t.text = { family: 'sans', size: 9, color: '#1f2328', lineH: 12.5, indent: 0 };
+  Object.assign(b('brand'), { gap: 48, align: 'left', nameFamily: 'sans', nameSize: 20, infoFamily: 'sans', infoSize: 8, infoLineH: 11.5, emailColor: '#1f2328', infoColor: '#57606a' });
+  Object.assign(b('rule1'), { on: false });
+  Object.assign(b('title'), { on: true, align: 'right', family: 'sans', size: 18, bold: false, gap: -22, color: '#8c959f' });
+  Object.assign(b('rule2'), { color: '#d0d7de', width: 0.5 });
+  Object.assign(b('items'), { family: 'sans', size: 9, headH: 22, rowH: 24, totalH: 26, headFill: '', headColor: '#57606a', border: 0.6, borderColor: '#1f2328', grid: 'none', descItalic: false });
+  fitCols(t, b, { sr: 0, sac: 0, qty: 60, rate: 72, amount: 96 });
+  Object.assign(b('bank'), { family: 'sans', titleSize: 9, lineSize: 8, lineH: 11.5 });
+  Object.assign(b('rule3'), { color: '#d0d7de', width: 0.5 });
+  Object.assign(b('footer'), { family: 'sans', size: 8, italic: false, align: 'left' });
+});
+/* Bold — dark header band with your name in white, coloured table header */
+export const BOLD_TEMPLATE = variant(MODERN_TEMPLATE, 'Bold', (t, b) => {
+  t.text = { family: 'sans', size: 9.2, color: '#111827', lineH: 12.5, indent: 0 };
+  Object.assign(b('brand'), { gap: 30, band: '#14284b', bandPad: 22, align: 'left', nameFamily: 'sans', nameSize: 24, nameColor: '#ffffff', infoFamily: 'sans', infoSize: 8.5, infoLineH: 12, infoColor: '#dbe4f3', emailColor: '#ffd27a' });
+  Object.assign(b('rule1'), { on: false });
+  Object.assign(b('title'), { on: true, align: 'left', family: 'sans', size: 14, gap: 22, color: '#14284b' });
+  Object.assign(b('items'), { family: 'sans', size: 9.2, headH: 24, rowH: 23, totalH: 26, headFill: '#14284b', headColor: '#ffffff', border: 0.5, borderColor: '#cbd2dd', grid: 'rows', zebra: '#f4f6fa', descItalic: false });
+  Object.assign(b('rule2'), { on: false }); Object.assign(b('rule3'), { color: '#c49a4a', width: 1.5 });
+  Object.assign(b('bank'), { family: 'sans' }); Object.assign(b('footer'), { family: 'sans', size: 8.5, italic: false });
+});
+/* Elegant — serif, centred, thin gold rules */
+export const ELEGANT_TEMPLATE = variant(CLASSIC_TEMPLATE, 'Elegant', (t, b) => {
+  t.page = { ...t.page, size: 'a4', ml: 56, mr: 56 };
+  t.text = { family: 'serif', size: 9, color: '#2b2b2b', lineH: 12.5, indent: 0 };
+  Object.assign(b('brand'), { gap: 50, nameFamily: 'serif', nameSize: 26, nameColor: '#2b2b2b', infoFamily: 'serif', infoSize: 8, infoLineH: 12, emailColor: '#8a6d3b' });
+  Object.assign(b('rule1'), { color: '#c49a4a', width: 0.8, inset: 120 });
+  Object.assign(b('title'), { on: true, family: 'serif', size: 11, color: '#8a6d3b' });
+  Object.assign(b('rule2'), { color: '#c49a4a', width: 0.5 });
+  Object.assign(b('items'), { family: 'serif', size: 9.5, headH: 24, rowH: 24, totalH: 26, border: 0.5, borderColor: '#c49a4a', grid: 'rows', headColor: '#8a6d3b', descItalic: true });
+  fitCols(t, b, { sr: 36, sac: 0, qty: 60, rate: 0, amount: 100 });
+  Object.assign(b('rule3'), { color: '#c49a4a', width: 0.5, inset: 120 });
+});
+/* Compact — fits long invoices on one page */
+export const COMPACT_TEMPLATE = variant(MODERN_TEMPLATE, 'Compact', (t, b) => {
+  t.page = { ...t.page, ml: 32, mr: 32 }; t.text = { family: 'sans', size: 8, color: '#111111', lineH: 10.5, indent: 0 };
+  Object.assign(b('brand'), { gap: 28, nameFamily: 'sans', nameSize: 17, infoFamily: 'sans', infoSize: 7.5, infoLineH: 10 });
+  Object.assign(b('rule1'), { color: '#111111', width: 1, gap: 8 });
+  Object.assign(b('title'), { family: 'sans', size: 10, gap: 8 });
+  ['meta', 'billTo', 'rule2', 'words', 'project', 'bank', 'notes', 'rule3', 'footer'].forEach((id) => { const x = b(id); x.gap = Math.round((+x.gap || 0) * 0.55); });
+  Object.assign(b('billTo'), { gapBeforeTax: 18, minAddrLines: 0 });
+  Object.assign(b('items'), { family: 'sans', size: 8, headH: 18, rowH: 16, totalH: 19, headFill: '#eeeeee', border: 0.5, borderColor: '#999999', descItalic: false, grid: 'full' });
+  fitCols(t, b, { sr: 26, sac: 46, qty: 46, rate: 60, amount: 80 });
+  Object.assign(b('bank'), { family: 'sans', titleSize: 8.5, lineSize: 7.5, lineH: 10 }); Object.assign(b('footer'), { family: 'sans', size: 7.5, italic: false });
+});
+/* GST Tax Invoice — formal, every tax column, state shown */
+export const GST_TEMPLATE = variant(MODERN_TEMPLATE, 'GST Tax Invoice', (t, b) => {
+  t.text = { family: 'sans', size: 8.8, color: '#000000', lineH: 12, indent: 2 };
+  Object.assign(b('brand'), { align: 'center', nameFamily: 'sans', nameSize: 20, infoFamily: 'sans', infoSize: 8, infoLineH: 11.5 });
+  Object.assign(b('rule1'), { color: '#000000', width: 1 });
+  Object.assign(b('title'), { on: true, align: 'center', family: 'sans', size: 12, bold: true });
+  Object.assign(b('billTo'), { showState: true, showGstin: true, showPan: true });
+  Object.assign(b('items'), { family: 'sans', size: 8.8, headH: 26, rowH: 22, totalH: 24, headFill: '#e5e7eb', border: 0.7, borderColor: '#000000', grid: 'full', descItalic: false, showTotalQty: true });
+  fitCols(t, b, { sr: 30, sac: 54, qty: 52, rate: 64, amount: 90 });
+  b('items').cols.find((c) => c.key === 'amount').label = 'Taxable value';
+  Object.assign(b('signature'), { text: 'For {business} · Authorised signatory', position: 'right' });
+});
+CLASSIC_TEMPLATE.desc = 'Bordered table, serif headings — your original layout';
+MODERN_TEMPLATE.desc = 'Clean sans, A4, rate & SAC columns';
+MINIMAL_TEMPLATE.desc = 'Lots of white space, light lines';
+BOLD_TEMPLATE.desc = 'Navy header band, striped rows';
+ELEGANT_TEMPLATE.desc = 'Serif, centred, thin gold rules';
+COMPACT_TEMPLATE.desc = 'Small and tight — long invoices on one page';
+GST_TEMPLATE.desc = 'Formal tax invoice: SAC, rate, state, signatory';
+export const PRESETS = { classic: CLASSIC_TEMPLATE, modern: MODERN_TEMPLATE, minimal: MINIMAL_TEMPLATE, bold: BOLD_TEMPLATE, elegant: ELEGANT_TEMPLATE, compact: COMPACT_TEMPLATE, gst: GST_TEMPLATE };
 export function normalizeTemplate(t) {
   const base = deep(PRESETS[t?.preset] || CLASSIC_TEMPLATE);
   if (!t) return { ...base, preset: 'classic' };
@@ -195,7 +263,7 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
     let hgt = 0;
     switch (b.id) {
       case 'brand': {
-        let yy = Y0; let logoH = 0;
+        let yy = Y0; let logoH = 0; const bandAt = ops.length;
         if (b.logo !== 'none' && biz.logo?.data) {
           const lw = +b.logoW || 70; const lh = lw * (biz.logo.h / biz.logo.w);
           const lx = b.logo === 'right' ? X0 + CW - lw : b.logo === 'center' ? X0 + (CW - lw) / 2 : X0;
@@ -214,22 +282,23 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
         }
         const inf = F(b.infoFamily, false, false); const is = +b.infoSize;
         info.forEach((ln, i) => {
-          if (ln.s && !ln.parts) put(ln.s, X0, yy, { family: b.infoFamily, size: is, align: b.align, w: CW });
+          if (ln.s && !ln.parts) put(ln.s, X0, yy, { family: b.infoFamily, size: is, align: b.align, w: CW, color: b.infoColor || undefined });
           else {
             const full = ln.parts.map((p) => p.pre + p.s).join(''); const fw = textWidth(inf, full, is);
             let x = b.align === 'center' ? X0 + (CW - fw) / 2 : b.align === 'right' ? X0 + CW - fw : X0;
-            ln.parts.forEach((p) => { x += put(p.pre, x, yy, { family: b.infoFamily, size: is }); x += put(p.s, x, yy, { family: b.infoFamily, size: is, color: p.link ? b.emailColor : undefined, underline: p.link }); });
+            ln.parts.forEach((p) => { x += put(p.pre, x, yy, { family: b.infoFamily, size: is, color: b.infoColor || undefined }); x += put(p.s, x, yy, { family: b.infoFamily, size: is, color: p.link ? b.emailColor : (b.infoColor || undefined), underline: p.link }); });
           }
           yy += +b.infoLineH;
         });
         hgt = Math.max(yy - Y0 - (info.length ? +b.infoLineH - (asc(inf) + dsc(inf)) * is : 0), logoH);
+        if (b.band) { const pad = +b.bandPad || 0; hgt += pad; ops.splice(bandAt, 0, { t: 'rect', x: 0, y: 0, w: PW, h: Y0 + hgt, fill: b.band }); }
         break;
       }
       case 'rule1': case 'rule2': case 'rule3': {
         ops.push({ t: 'line', x1: X0 + (+b.inset || 0), y1: Y0, x2: X0 + CW - (+b.inset || 0), y2: Y0, w: +b.width, color: b.color }); hgt = +b.width; break;
       }
       case 'title': {
-        const f = F(b.family, b.bold, false); put(titleText, X0, Y0, { family: b.family, bold: b.bold, size: b.size, align: b.align, w: CW }); hgt = (asc(f) + dsc(f)) * b.size; break;
+        const f = F(b.family, b.bold, false); put(titleText, X0, Y0, { family: b.family, bold: b.bold, size: b.size, align: b.align, w: CW, color: b.color || undefined }); hgt = (asc(f) + dsc(f)) * b.size; break;
       }
       case 'meta': {
         const fB = F(T.family, true, false); let w = put(noLabel + ' ', tx, Y0, { bold: true }); put(h.number(doc.number), tx + w, Y0, {});
@@ -273,20 +342,24 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
             const linesTxt = c.key === 'desc' ? wrapText(ff, val, S, maxW) : [String(val)];
             const blockH = (linesTxt.length - 1) * S * 1.15 + (asc(ff) + dsc(ff)) * S;
             let ty = yy + (rh - blockH) / 2;
-            linesTxt.forEach((ln) => { put(ln, X0 - ML + c.x + b.padX, ty, { family: b.family, bold, italic: ital, size: S, align: o.alignAll || c.align, w: maxW }); ty += S * 1.15; });
+            linesTxt.forEach((ln) => { put(ln, X0 - ML + c.x + b.padX, ty, { family: b.family, bold, italic: ital, size: S, align: o.alignAll || c.align, w: maxW, color: o.color }); ty += S * 1.15; });
           });
         };
         const rowHeight = (cells, base, o = {}) => { const dc = colX.find((c) => c.key === 'desc'); if (!dc || !cells.desc) return base; const n = wrapText(f(false, o.italicDesc), cells.desc, S, dc.w - b.padX * 2).length; return Math.max(base, (n - 1) * S * 1.15 + S * 1.6 + 8); };
         const hdr = {}; colX.forEach((c) => { hdr[c.key] = c.label; });
         const lines = [];
-        const hh = +b.headH; drawRow(hdr, hh, { bold: b.headBold, fill: b.headFill, alignAll: 'center' }); lines.push(yy); yy += hh;
-        rows.forEach((r) => { const rh = rowHeight(r, +b.rowH, { italicDesc: b.descItalic }); drawRow(r, rh, { italicDesc: b.descItalic && r.kind !== 'tax' }); lines.push(yy); yy += rh; });
+        const hh = +b.headH; drawRow(hdr, hh, { bold: b.headBold, fill: b.headFill, alignAll: 'center', color: b.headColor || undefined }); lines.push(yy); yy += hh;
+        rows.forEach((r, ri) => { const rh = rowHeight(r, +b.rowH, { italicDesc: b.descItalic }); drawRow(r, rh, { italicDesc: b.descItalic && r.kind !== 'tax', fill: b.zebra && ri % 2 === 1 ? b.zebra : '' }); lines.push(yy); yy += rh; });
         const tot = { desc: b.totalLabel, amount: h.money(doc.totals.total) }; if (b.showTotalQty && doc.totals.hours) tot.qty = h.qty(doc.totals.hours);
         drawRow(tot, +b.totalH, { boldKeys: ['desc', 'amount'] }); lines.push(yy); yy += +b.totalH; lines.push(yy);
         // grid
-        lines.forEach((ly) => ops.push({ t: 'line', x1: X0, y1: ly, x2: X0 + CW, y2: ly, w: lw, color: bc }));
-        const xs = [X0, ...colX.map((c) => X0 - ML + c.x + c.w)];
-        xs.forEach((lx) => ops.push({ t: 'line', x1: lx, y1: top, x2: lx, y2: yy, w: lw, color: bc }));
+        // grid: full (every line), rows (horizontal only), none (just under the header and around the total)
+        const grid = b.grid || 'full';
+        if (lw > 0) {
+          const hl = grid === 'none' ? [lines[1], lines[lines.length - 2], lines[lines.length - 1]] : lines;
+          hl.forEach((ly) => ops.push({ t: 'line', x1: X0, y1: ly, x2: X0 + CW, y2: ly, w: lw, color: bc }));
+          if (grid === 'full') { const xs = [X0, ...colX.map((c) => X0 - ML + c.x + c.w)]; xs.forEach((lx) => ops.push({ t: 'line', x1: lx, y1: top, x2: lx, y2: yy, w: lw, color: bc })); }
+        }
         hgt = yy - top; break;
       }
       case 'words': {

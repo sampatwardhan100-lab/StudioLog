@@ -144,6 +144,10 @@
   .swbg{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:24px;background:var(--success);color:var(--on-success);font-weight:700;font-size:15px}
   #betaBar{display:block;text-align:center;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.04em;padding:calc(4px + var(--safe-t)) 12px 4px;background:var(--accent);color:var(--on-accent);text-decoration:none}
   #betaBar~#app #appHeader{padding-top:0!important}
+  #bizName,#syncChip{white-space:nowrap}
+  #bizName{max-width:58vw;overflow:hidden}
+  #demoBar{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;line-height:18px;padding:6px 12px;background:var(--accent-soft);color:var(--accent-ink);border-bottom:1px solid var(--border)}
+  #demoBar button{min-height:32px;padding:0 12px;border-radius:var(--radius-pill);background:var(--accent);color:var(--on-accent);font-weight:700;font-size:13px}
   .mini{display:inline-flex;align-items:center;font-size:12px;line-height:16px;font-weight:600;padding:1px 8px;border-radius:var(--radius-pill);background:var(--surface-2);color:var(--ink-muted);border:1px solid var(--border)}
   .row-out .tag,.row-out .num{opacity:.6}
   .selbox{width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--border-strong);display:grid;place-items:center}
@@ -165,6 +169,30 @@
   .empty{text-align:center;padding:32px 20px}
   .empty .ei{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 12px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink)}
 
+  /* ================= wider screens: use the room ================= */
+  .wrap{max-width:672px;margin-left:auto;margin-right:auto}
+  .cols>div>:first-child{margin-top:0}
+  .pw{position:relative}.pw .inp{padding-right:52px}
+  .pw-eye{position:absolute;right:0;top:0;width:48px;height:48px;display:grid;place-items:center;color:var(--ink-muted);border-radius:var(--radius-sm)}
+  .pw-eye[aria-pressed=true]{color:var(--accent-ink)}
+  @media (min-width:900px){
+    .wrap{max-width:880px} .wrap-dock{max-width:720px}
+    #view[data-view=settings]{column-count:2;column-gap:16px}
+    #view[data-view=settings]>*{break-inside:avoid;display:block}
+    #view[data-view=settings]>.ltitle{column-span:all}
+    .rows2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .rows2>*{border-bottom:1px solid var(--border)!important}
+    .rows2>:nth-child(odd){border-right:1px solid var(--border)}
+  }
+  @media (min-width:1100px){
+    .wrap{max-width:1180px}
+    .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+    .cols.cols-side{grid-template-columns:340px minmax(0,1fr)}
+    .cols-side>.side{position:sticky;top:calc(var(--app-bar-height) + var(--safe-t) + 12px)}
+    #view[data-view=reports]{column-count:2;column-gap:16px}
+    #view[data-view=reports]>*{break-inside:avoid}
+    #view[data-view=reports]>.ltitle,#view[data-view=reports]>:nth-child(2),#view[data-view=reports]>:nth-child(3),#view[data-view=reports]>:nth-child(4){column-span:all}
+  }
   /* ================= app bar ================= */
   #appHeader{background:var(--surface);border-bottom:1px solid transparent;transition:border-color var(--dur-base)}
   body.collapsed #appHeader{border-bottom-color:var(--border)}
@@ -299,19 +327,27 @@
     <div id="authNotice" class="hidden card p-3 mb-4 text-sm"></div>
     <form id="authForm" class="card p-5 space-y-4" autocomplete="on">
       <div><label class="fl" for="aEmail">Email</label><input id="aEmail" class="inp" type="email" autocomplete="username" required></div>
-      <div><label class="fl" for="aPass">Password</label><input id="aPass" class="inp" type="password" autocomplete="current-password" minlength="6" required></div>
+      <div><label class="fl" for="aPass">Password</label><div class="pw"><input id="aPass" class="inp" type="password" autocomplete="current-password" minlength="6" required><button type="button" class="pw-eye" data-pw aria-label="Show password" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
       <label class="flex items-center justify-between text-sm">
         <span>Remember me on this device</span>
         <span class="switch"><input id="aRemember" type="checkbox" checked><span></span></span>
       </label>
       <button class="btn btn-amber w-full" type="submit" id="aSignIn">Sign in</button>
+      <div class="flex items-center gap-3 text-[13px] mute"><span class="flex-1" style="height:1px;background:var(--border)"></span>or<span class="flex-1" style="height:1px;background:var(--border)"></span></div>
+      <button class="btn w-full" type="button" id="aGoogle">Continue with Google</button>
       <div class="flex gap-2">
         <button class="btn flex-1" type="button" id="aSignUp">Create account</button>
         <button class="btn btn-ghost flex-1" type="button" id="aReset">Forgot password</button>
       </div>
       <div id="authErr" class="text-sm hidden" style="color:var(--rose)"></div>
     </form>
-    <button id="aLocal" class="btn btn-ghost w-full mt-4 text-sm mute">Use offline on this device only (no sync)</button>
+    <div class="card p-4 mt-4 space-y-2">
+      <div class="text-[15px] font-semibold">New here?</div>
+      <button id="aDemo" class="btn btn-amber w-full" type="button">Try the demo</button>
+      <div class="text-[13px] mute">A sample studio with clients, sessions and invoices. Explore everything — nothing is saved.</div>
+      <button id="aLocal" class="btn w-full mt-2" type="button">Continue as guest</button>
+      <div class="text-[13px] mute">Use StudioLog without an account. Your data stays on this device; create an account later and it comes with you.</div>
+    </div>
     <p class="text-xs mute mt-6 leading-relaxed">Signed-in data lives in your Firestore account and is cached on the device for offline use. The cloud copy always wins on sign-in.</p>
   </div>
 </div>
@@ -319,7 +355,7 @@
 <!-- App -->
 <div id="app" class="hidden">
   <header id="appHeader" class="sticky top-0 z-30" style="border-top:2px solid transparent;padding-top:var(--safe-t)">
-    <div class="max-w-2xl mx-auto pl-4 pr-2 flex items-center justify-between" style="height:var(--app-bar-height)">
+    <div class="wrap pl-4 pr-2 flex items-center justify-between" style="height:var(--app-bar-height)">
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="icons/mark-dark.svg" alt="" class="w-8 h-8 rounded-lg flex-none theme-dark-only"><img src="icons/mark.svg" alt="" class="w-8 h-8 rounded-lg flex-none theme-light-only">
         <div class="leading-tight min-w-0">
@@ -327,14 +363,17 @@
           <button class="hit8 relative text-[12px] font-semibold mute flex items-center gap-1.5" style="min-height:28px;letter-spacing:.06em;text-transform:uppercase" id="bizName" data-act="profiles" aria-label="Switch profile">StudioLog</button>
         </div>
       </div>
-      <button id="syncChip" class="flex items-center gap-2 text-[13px] font-semibold mute px-3 rounded-full" style="min-height:var(--tap)" data-act="go" data-v="settings" aria-label="Sync status — open settings"></button>
+      <div class="flex items-center gap-1 flex-none">
+        <button class="iconbtn" data-act="search" aria-label="Search everything" title="Search (/ or ⌘K)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button id="syncChip" class="flex items-center gap-2 text-[13px] font-semibold mute px-3 rounded-full" style="min-height:var(--tap)" data-act="go" data-v="settings" aria-label="Sync status — open settings"></button>
+      </div>
     </div>
     <div id="offline" class="hidden" role="status"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l22 22M16.7 11.1A10.9 10.9 0 0119 12.6M5 12.6a10.9 10.9 0 015.2-2.5M10.7 5A16 16 0 0122.6 9M1.4 9a16 16 0 014.3-2.7M8.5 16.1a5 5 0 017 0M12 20h.01"/></svg><span><b>Offline</b> — changes are saved here and sync when you’re back online.</span></div>
   </header>
-  <main id="view" class="max-w-2xl mx-auto px-4 pt-3" style="padding-bottom:calc(170px + var(--safe-b))"></main>
+  <main id="view" class="wrap px-4 pt-3" style="padding-bottom:calc(170px + var(--safe-b))"></main>
 
   <div id="dock">
-    <div class="max-w-2xl mx-auto">
+    <div class="wrap wrap-dock">
       <div id="preview" class="hint"></div>
       <form id="quick" class="flex items-center gap-2 px-3 pt-2 pb-1" autocomplete="off">
         <button type="button" class="btn px-0 text-xl" style="width:48px;border-radius:24px" data-act="newEntry" aria-label="Add entry manually">+</button>
@@ -348,6 +387,7 @@
         <button class="navb" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Ledger</button>
         <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span>Invoices</button>
         <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span>Clients</button>
+        <button class="navb rail-only" data-act="nav" data-v="files"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></span>Files</button>
         <button class="navb rail-only" data-act="nav" data-v="reports"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg></span>Reports</button>
         <button class="navb rail-only" data-act="nav" data-v="settings"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>Settings</button>
         <button class="navb more-only" data-act="more" data-v="more"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>More</button>
@@ -380,7 +420,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.5.2';
+const APP_VERSION = '2.11.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -442,7 +482,7 @@ const DEFAULT_SETTINGS = {
   dueDays: 0, quoteValidDays: 15, lineMode: 'grouped',
   defaultNotes: '', defaultTerms: '', reminderText: '',
   template: { preset: 'classic' }, logo: null, onboarded: false,
-  packages: [], hiddenProjects: []
+  packages: [], hiddenProjects: [], templates: [], defaultTpl: 'mine'
 };
 const LEGACY_FOOTERS = ['Thank you for working with mixbysameer.', 'Thank you for working with mixbysameer'];
 function cleanTemplate(t) {
@@ -653,7 +693,7 @@ const S = {
   synced: { clients: false, entries: false, invoices: false, settings: false },
   pending: false, unsubs: [],
   board: { range: localStorage.getItem('studiolog.boardRange') || 'month', by: 'client', all: false, from: '', to: '' }, sel: null,
-  view: ['dash', 'ledger', 'invoices', 'clients', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
+  view: ['dash', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
   filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' },
   invFilter: 'all'
 };
@@ -790,8 +830,8 @@ function rateFor(c, task) {
 
 
 /* ============================ Mobile Core helpers ============================ */
-const VIEW_TITLES = { dash: 'Board', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', reports: 'Reports', settings: 'Settings' };
-const MORE_VIEWS = ['reports', 'settings'];
+const VIEW_TITLES = { dash: 'Board', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
+const MORE_VIEWS = ['files', 'reports', 'settings'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const LS_THEME = 'studiolog.theme', LS_SWIPED = 'studiolog.swipeHint';
 /* theme: system / light / dark */
@@ -827,6 +867,7 @@ function openMore() {
   const item = (act, v, icon, label, sub) => `<button class="row" data-act="${act}" ${v ? `data-v="${v}"` : ''}><span class="tag" style="--tc:var(--accent)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span><span class="flex-1 min-w-0"><span class="block font-semibold">${label}</span><span class="block text-[14px] mute">${sub}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mute" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
   const w = openSheet(`${sheetHead('More')}
     <div class="card overflow-hidden">
+      ${item('go', 'files', '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', 'Files', 'Old PDFs, receipts and contracts — all in one place')}
       ${item('go', 'reports', '<path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>', 'Reports', 'Billed vs received, GST, TDS, CA pack')}
       ${item('go', 'settings', '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', 'Settings', 'Business details, invoice design, backup')}
       ${item('packages', '', '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>', 'Packages', packages().length ? `${packages().length} · kept-apart groups like old data` : 'Keep old or side work apart')}
@@ -935,7 +976,10 @@ function boardOverview(k) {
       ${kpi('Unbilled', inr(k.unAmt), `${k.unCount} item${k.unCount === 1 ? '' : 's'} · <span class="num">${hrs(k.unHrs)}</span>`, 'var(--amber)')}
       ${kpi('Pending invoices', inr(k.pending), `${k.pendingCount} awaiting payment`, 'var(--sky)')}
     </section>
+    ${followUps()}
+    ${backupNudge()}
     ${out.length ? `<button class="w-full text-left text-[13px] mute mt-2 px-1 flex items-center gap-1.5" style="min-height:40px" data-act="packages"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/></svg><span>Not counted: <b class="num">${out.length}</b> entries · <span class="num">${inr(sum(out, (e) => e.amount))}</span> kept apart or hidden — manage</span></button>` : ''}
+<!--split-->
     <div class="flex items-center justify-between mt-5 mb-2 gap-2">
       <div class="lbl px-1">Totals by</div>
       <div class="seg" style="width:200px">${[['client', 'Client'], ['project', 'Project']].map(([v, l]) => `<button class="${B.by === v ? 'on' : ''}" data-act="bBy" data-v="${v}" style="min-height:36px">${l}</button>`).join('')}</div>
@@ -1161,7 +1205,7 @@ function quickExamples() {
   const top = [...S.clients].filter((c) => !c.hidden).sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0));
   const nm = (c) => (c?.aliases?.[0] || c?.name || '').trim();
   const a = nm(top[0]) || 'Asha', b = nm(top[1]) || 'Blue Room', c = nm(top[2]) || a;
-  return [`Today ${a} 3h vocal recording`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
+  return [`Today ${a} 3h mix`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
 }
 async function resendVerify() {
   try { await fb.A.sendEmailVerification(fb.auth.currentUser); toast('Link sent — check your inbox (and spam).', { kind: 'info' }); }
@@ -1178,6 +1222,7 @@ async function exportEverything() {
     out.profiles.push(prof);
   }
   saveFile(`studiolog-full-backup-${todayISO()}.json`, JSON.stringify(out, null, 2), 'application/json');
+  profilesList().forEach((p) => localStorage.setItem(`studiolog.backup.last.${p.id}`, todayISO()));
 }
 async function deleteAccount() {
   if (S.mode !== 'cloud' || !fb?.auth?.currentUser) return;
@@ -1186,7 +1231,7 @@ async function deleteAccount() {
     <div class="text-[15px] leading-relaxed">This permanently deletes your login and <b>all your data</b>${n > 1 ? ` in all ${n} profiles` : ''}: clients, entries, invoices and settings. It can’t be undone.</div>
     <button class="btn w-full mt-4" data-x="backup">Download a full backup first</button>
     <form id="delForm" class="space-y-3 mt-5">
-      <div><label class="fl" for="delPass">Your password</label><input class="inp" id="delPass" type="password" name="pass" autocomplete="current-password" required></div>
+      <div ${hasPassword() ? '' : 'class="hidden"'}><label class="fl" for="delPass">Your password</label><div class="pw"><input class="inp" id="delPass" type="password" name="pass" autocomplete="current-password" ${hasPassword() ? 'required' : ''}><button type="button" class="pw-eye" data-pw aria-label="Show password" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
       <div><label class="fl" for="delConfirm">Type DELETE to confirm</label><input class="inp" id="delConfirm" name="confirm" autocapitalize="characters" autocomplete="off" spellcheck="false" required></div>
       <button class="btn btn-danger w-full">Delete my account and data</button>
     </form>`);
@@ -1197,10 +1242,11 @@ async function deleteAccount() {
     const btn = f.querySelector('button'); btn.disabled = true; btn.innerHTML = '<span class="mc-spin"></span> Deleting…';
     try {
       const user = fb.auth.currentUser; const { F, A, db } = fb;
-      await A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email, f.pass.value));
+      if (hasPassword()) await A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email, f.pass.value));
+      else await A.reauthenticateWithPopup(user, new A.GoogleAuthProvider());
       const paths = await cloudPaths(); stopCloud();
       for (const p of paths) {
-        for (const col of ['clients', 'entries', 'invoices']) {
+        for (const col of ['clients', 'entries', 'invoices', 'files', 'fileChunks']) {
           const docs = (await F.getDocs(F.collection(db, ...p.base, col))).docs;
           for (let i = 0; i < docs.length; i += 400) { const b = F.writeBatch(db); docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
         }
@@ -1217,6 +1263,758 @@ async function deleteAccount() {
   };
 }
 
+
+/* ============================ follow-ups, retainers, backup nudge ============================ */
+const daysSince = (iso) => (iso ? Math.round((fromISO(todayISO()) - fromISO(iso)) / 864e5) : 0);
+const agoTxt = (n) => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`);
+/* unpaid invoices, oldest first — includes kept-apart packages, because money owed is money owed */
+function followUps() {
+  const docs = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5)
+    .sort((a, b) => (a.dueDate || a.date || '').localeCompare(b.dueDate || b.date || ''));
+  const drafts = allDocs('invoice').filter((d) => d.status === 'draft' && rawDoc(d.id)?.retainer);
+  if (!docs.length && !drafts.length) return '';
+  const row = (d) => {
+    const late = d.dueDate ? daysSince(d.dueDate) : daysSince(d.date); const r = rawDoc(d.id)?.remindedAt;
+    return `<div class="row" style="gap:10px">
+      <button class="flex-1 min-w-0 text-left" data-act="openInvoice" data-id="${d.id}" style="min-height:44px">
+        <span class="flex items-baseline justify-between gap-2"><span class="font-semibold truncate">${esc(d.client.name)}</span><span class="num font-semibold flex-none">${inr(d.totals.outstanding)}</span></span>
+        <span class="block text-[12px] mute truncate mt-0.5"><span class="num">${esc(d.number)}</span> · <span style="color:${late > 30 ? 'var(--danger)' : late > 0 ? 'var(--warning)' : 'inherit'}">${d.dueDate && late > 0 ? `${late} days overdue` : `sent ${agoTxt(daysSince(d.date))}`}</span>${r ? ` · reminded ${agoTxt(daysSince(r))}` : ''}</span>
+      </button>
+      <button class="btn btn-sm" data-act="remindDoc" data-id="${d.id}" aria-label="Send ${esc(d.client.name)} a reminder on WhatsApp">Remind</button>
+    </div>`;
+  };
+  return `
+    <div class="flex items-end justify-between mt-5 mb-2 px-1"><div class="lbl">To follow up</div>${docs.length ? `<div class="text-[12px] mute"><span class="num">${inr(sum(docs, (d) => d.totals.outstanding))}</span> unpaid</div>` : ''}</div>
+    ${drafts.map((d) => `<button class="card w-full text-left px-4 py-3 mb-2 flex items-center gap-3" data-act="openInvoice" data-id="${d.id}" style="border-color:var(--accent)"><span class="ei" style="display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg></span><span class="flex-1 min-w-0"><span class="block font-semibold">Retainer ready · ${esc(d.client.name)}</span><span class="block text-[13px] mute">${esc(d.lines[0]?.desc || '')} · <span class="num">${inr(d.totals.total)}</span> — check and issue</span></span></button>`).join('')}
+    ${docs.length ? `<div class="card overflow-hidden">${docs.slice(0, 5).map(row).join('')}</div>${docs.length > 5 ? `<button class="btn btn-ghost btn-sm mt-1" data-act="allUnpaid">All ${docs.length} unpaid →</button>` : ''}` : ''}`;
+}
+function remindNow(id) {
+  const d = allDocs('invoice').find((x) => x.id === id); if (!d) return;
+  window.open(waLink(d, reminderText(d)), '_blank');
+  const r = rawDoc(id); if (r) commit([{ col: 'invoices', obj: { ...r, remindedAt: todayISO() } }]);
+  toast(`Reminder opened in WhatsApp for <b>${esc(d.client.name)}</b>.`, { timeout: 4000 });
+}
+
+/* monthly retainers: drafted automatically for you to check and issue */
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function retainerFields(c) {
+  const r = c.retainer || {}; const on = !!r.on;
+  return `<div class="well px-3 py-3">
+    <label class="flex items-center justify-between gap-3"><span><span class="block text-[15px] font-medium">Monthly retainer</span><span class="block text-[13px] mute">Draft an invoice for a fixed amount every month</span></span><span class="switch"><input type="checkbox" name="retOn" ${on ? 'checked' : ''}><span></span></span></label>
+    <div id="retBox" class="space-y-3 mt-3 ${on ? '' : 'hidden'}">
+      <div class="grid grid-cols-2 gap-2"><div><label class="fl">Amount ₹</label><input class="inp num" name="retAmt" type="number" inputmode="decimal" value="${esc(r.amount || '')}" placeholder="50000"></div><div><label class="fl">Draft on day</label><input class="inp num" name="retDay" type="number" inputmode="numeric" min="1" max="28" value="${esc(r.day || 1)}"></div></div>
+      <div><label class="fl">Line on the invoice</label><input class="inp" name="retLabel" value="${esc(r.label || 'Retainer')}" placeholder="Retainer"><div class="text-[12px] mute mt-1">Prints as “${esc(MONTHS_LONG[new Date().getMonth()])} ${esc(r.label || 'Retainer')}”.</div></div>
+      <div><label class="fl">Bill for</label><select class="inp" name="retFor"><option value="prev" ${r.billFor !== 'this' ? 'selected' : ''}>The month just ended (e.g. on 1 Dec, bill November)</option><option value="this" ${r.billFor === 'this' ? 'selected' : ''}>The current month (in advance)</option></select></div>
+    </div></div>`;
+}
+function readRetainer(f, c) {
+  if (!f.retOn.checked) return c.retainer ? { ...c.retainer, on: false } : undefined;
+  const amt = toNum(f.retAmt.value); if (!(amt > 0)) return c.retainer ? { ...c.retainer, on: false } : undefined;
+  return { on: true, amount: amt, day: Math.min(28, Math.max(1, Math.round(toNum(f.retDay.value) || 1))), label: f.retLabel.value.trim() || 'Retainer', billFor: f.retFor.value, last: c.retainer?.last || todayISO().slice(0, 7) }; // first automatic draft: next due day
+}
+let retChecked = '';
+function runRetainers(force) {
+  const ready = S.mode === 'local' || S.mode === 'demo' || (S.mode === 'cloud' && S.synced.clients && S.synced.invoices && S.synced.settings);
+  if (!ready) return;
+  const t = new Date(); const ym = isoDate(t).slice(0, 7); const key = `${S.profile}:${ym}:${t.getDate()}`;
+  if (retChecked === key && !force) return; retChecked = key;
+  const made = [];
+  S.clients.filter((c) => c.retainer?.on && !c.hidden).forEach((c) => {
+    const r = c.retainer; if (r.last === ym || t.getDate() < (r.day || 1)) return;
+    const id = `ret_${c.id}_${ym}`; if (S.invoices.some((i) => i.id === id)) { commit([{ col: 'clients', obj: { ...c, retainer: { ...r, last: ym } } }]); return; }
+    const m = r.billFor === 'this' ? new Date(t.getFullYear(), t.getMonth(), 1) : new Date(t.getFullYear(), t.getMonth() - 1, 1);
+    const mEnd = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+    const doc = newDocDraft({ type: 'invoice', clientId: c.id });
+    Object.assign(doc, { id, retainer: true, projectName: `${MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}`, dateFrom: isoDate(m), dateTo: isoDate(mEnd),
+      lines: [{ id: newId(), kind: 'flat', desc: `${MONTHS_LONG[m.getMonth()]} ${r.label || 'Retainer'}`, sac: S.settings.business?.sac || '', qty: 1, unit: '', rate: r.amount, amount: r.amount, entryIds: [] }] });
+    saveDocRaw(doc, [{ col: 'clients', obj: { ...c, retainer: { ...r, last: ym } } }]);
+    made.push(doc);
+  });
+  if (made.length && S.mode !== 'demo') toast(`${made.length === 1 ? `Retainer invoice drafted for <b>${esc(client(made[0].clientId)?.name || '')}</b>` : `${made.length} retainer invoices drafted`} — check and issue.`, { timeout: 9000, actions: [{ label: 'Open', fn: () => openDocView(made[0].id) }] });
+}
+
+/* backup nudge: every two weeks, snooze for a week */
+const bkKey = (k) => `studiolog.backup.${k}.${S.profile}`;
+function backupNudge() {
+  if (S.mode === 'demo') return '';
+  if (S.entries.length + S.invoices.length < 10) return '';
+  const last = localStorage.getItem(bkKey('last')); const snooze = localStorage.getItem(bkKey('snooze'));
+  if ((last && daysSince(last) < 14) || (snooze && snooze > todayISO())) return '';
+  return `<div class="card px-4 py-3 mt-3 flex items-center gap-3">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--warning);flex:none" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+    <span class="flex-1 min-w-0 text-[14px] leading-snug"><b>Back up your data</b><span class="block mute">${last ? `Last backup ${agoTxt(daysSince(last))}` : 'No backup saved from this device yet'}</span></span>
+    <button class="btn btn-sm btn-amber" data-act="backupNow">Back up</button><button class="btn btn-sm btn-ghost" data-act="backupLater">Later</button>
+  </div>`;
+}
+async function backupNow() {
+  try { if (S.mode === 'cloud') await exportEverything(); else exportJSON(); toast('Backup saved. Keep it somewhere safe, like Files or Drive.', { timeout: 5000 }); render(true); }
+  catch (err) { toast('Backup failed: ' + esc(err.message), { kind: 'err' }); }
+}
+
+
+/* ============================ sign-in: show password, Google ============================ */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pw]'); if (!b) return;
+  const inp = b.parentElement.querySelector('input'); const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  b.innerHTML = show ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0112 5c6.4 0 10 7 10 7a17.7 17.7 0 01-3.2 4.1M6.6 6.6A17.5 17.5 0 002 12s3.6 7 10 7a10 10 0 005.4-1.6M9.9 9.9a3 3 0 004.2 4.2"/></svg>' : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  inp.focus({ preventScroll: true });
+});
+const providers = () => (fb?.auth?.currentUser?.providerData || []).map((p) => p.providerId);
+const hasPassword = () => providers().includes('password');
+const googleProvider = () => { const p = new fb.A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
+const GOOGLE_OFF = 'Google sign-in isn’t switched on yet: Firebase → Authentication → Sign-in method → Google → Enable.';
+async function googleSignIn() {
+  if (!fb) { authError('Still connecting — try again in a moment.'); return; }
+  authError(''); const btn = $('#aGoogle'); btn.disabled = true;
+  try { await withPersistence(); await fb.A.signInWithPopup(fb.auth, googleProvider()); }
+  catch (err) {
+    if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') { try { await fb.A.signInWithRedirect(fb.auth, googleProvider()); return; } catch (e2) { err = e2; } }
+    if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(err.code)) authError(err.code === 'auth/operation-not-allowed' ? GOOGLE_OFF : AUTH_MSG[err.code] || err.message);
+  } finally { btn.disabled = false; }
+}
+async function linkGoogle() {
+  try { await fb.A.linkWithPopup(fb.auth.currentUser, googleProvider()); toast('Google linked — you can now sign in either way.'); render(true); }
+  catch (err) { if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(err.code)) toast(esc(err.code === 'auth/operation-not-allowed' ? GOOGLE_OFF : AUTH_MSG[err.code] || err.message), { kind: 'err', timeout: 9000 }); }
+}
+function signInMethods() {
+  const p = providers(); if (!p.length) return '';
+  const names = p.map((x) => ({ password: 'Email & password', 'google.com': 'Google' }[x] || x));
+  return `<div class="text-[13px] mute mt-2">Sign-in: ${names.join(' · ')}</div>${p.includes('google.com') ? '' : '<button class="btn btn-sm mt-2" data-act="linkGoogle">Link Google</button>'}`;
+}
+
+
+/* ============================ demo mode & guest → account ============================ */
+const DEMO_SETTINGS = {
+  onboarded: true, invoicePrefix: 'DS', standardRate: 800, dueDays: 7,
+  business: { owner: 'Alex Mehta', name: 'Demo Sound Studio', address: '12 Example Road, Andheri West\nMumbai 400053', email: 'hello@example.com', phone: '98XXXXXX00', state: '27', sac: '999611',
+    payment: 'Bank: Demo Bank · A/c 000000000000 · IFSC DEMO0000001\nUPI: demo@upi' }
+};
+function buildDemoRich() {
+  const d = buildDemo(); const t = new Date(); const day = (n) => isoDate(addDays(t, -n));
+  const [asha, band, kabir, pod, blue] = d.clients;
+  const E = (c, n, o) => ({ id: newId(), clientId: c.id, date: day(n), status: 'Settled', invoiceId: null, settledAt: day(Math.max(0, n - 5)), project: '', task: 'Sound Engineering', hours: 0, rate: 0, amount: 0, description: '', demo: true, ...o });
+  const S_ = (c, n, project, task, h, rate = c.rate) => E(c, n, { type: 'session', project, task, hours: h, rate, amount: h * rate });
+  // five months of settled history so periods, comparisons and reports have something to show
+  for (let m = 1; m <= 5; m++) {
+    const b = m * 30;
+    d.entries.push(S_(asha, b + 2, 'Monsoon EP', 'Recording', 6), S_(asha, b + 9, 'Monsoon EP', 'Mixing', 4 + (m % 3)), S_(kabir, b + 14, 'Film score demos', 'Editing', 3 + m),
+      S_(band, b + 20, 'Paper Kites', 'Drum Dubs', 5), E(pod, b + 6, { type: 'flat', description: `Episodes ${m * 4}-${m * 4 + 3} edit package`, amount: 6000, task: 'Editing' }));
+  }
+  // a gig saved for later, waiting for a client and rate
+  d.entries.push({ id: newId(), clientId: '', date: day(1), status: 'Later', invoiceId: null, settledAt: null, type: 'session', project: 'City Jazz Night (soundcheck+show)', task: 'Live Sound', hours: 7, rate: 0, amount: 0, description: 'Soundcheck 3pm–6pm · Show 8pm–12am', demo: true });
+  // a monthly retainer, so the Board shows a ready-to-issue draft
+  blue.retainer = { on: true, amount: 30000, day: 1, label: 'Retainer', billFor: 'prev', last: isoDate(new Date(t.getFullYear(), t.getMonth() - 1, 1)).slice(0, 7) };
+  blue.billing = 'Blue Room Collective, 4 Demo Lane, Bandra West, Mumbai 400050'; asha.phone = ''; asha.billing = 'Asha Rao, Mumbai';
+  return d;
+}
+function startDemo() {
+  stopCloud();
+  Object.assign(S, { mode: 'demo', uid: null, email: null, profiles: [], profile: 'main', board: { ...S.board, range: 'month' }, filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' } });
+  S.settings = mergeSettings(DEMO_SETTINGS);
+  const d = buildDemoRich(); S.clients = d.clients; S.entries = d.entries; S.invoices = d.invoices;
+  if (!$('#demoBar')) {
+    const b = document.createElement('div'); b.id = 'demoBar';
+    b.innerHTML = '<span><b>DEMO</b> · nothing is saved</span><button data-act="exitDemo">Create free account</button>';
+    $('#appHeader').prepend(b);
+  }
+  show('app'); go('dash'); render(true);
+  toast('Welcome! Try the bar below, e.g. <b>Today Asha 3h mix</b> — or tap around. Nothing here is saved.', { kind: 'info', timeout: 9000 });
+}
+function exitDemo() {
+  $('#demoBar')?.remove();
+  S.clients = []; S.entries = []; S.invoices = []; S.settings = mergeSettings();
+  while ($('#sheets').lastElementChild) { const t = $('#sheets').lastElementChild; t._popped = true; closeSheet(t); }
+  showAuth();
+}
+/* guest data comes along when a guest creates an account or signs in */
+let guestAsked = false;
+function maybeGuestImport() {
+  if (guestAsked || S.mode !== 'cloud' || !(S.synced.clients && S.synced.entries && S.synced.invoices && S.synced.settings)) return;
+  guestAsked = true;
+  let g = null; try { g = JSON.parse(localStorage.getItem(LS.local) || 'null'); } catch {}
+  if (!g || localStorage.getItem('studiolog.guestMoved') === S.uid) return;
+  const real = (a) => (a || []).filter((x) => !x.demo);
+  const cs = real(g.clients), es = real(g.entries), ds = real(g.invoices);
+  if (!cs.length && !es.length && !ds.length) return;
+  const have = new Set([...S.clients, ...S.entries, ...S.invoices].map((x) => x.id));
+  confirmSheet('Bring your guest data?', `This device has <b>${es.length}</b> entries, <b>${cs.length}</b> clients and <b>${ds.length}</b> invoices from guest mode. Add them to <b>${esc(activeProfile().name)}</b> in your account?`, 'Add to my account').then((ok) => {
+    localStorage.setItem('studiolog.guestMoved', S.uid);
+    if (!ok) return;
+    const ops = [...cs.map((obj) => ({ col: 'clients', obj })), ...es.map((obj) => ({ col: 'entries', obj })), ...ds.map((obj) => ({ col: 'invoices', obj }))].filter((o) => !have.has(o.obj.id));
+    const b = S.settings.business || {};
+    if (!S.settings.onboarded && !b.owner && !b.name && g.settings) ops.push({ settings: { ...g.settings, onboarded: true } });
+    commit(ops); toast(`Added your guest data — ${es.length} entries, ${cs.length} clients, ${ds.length} invoices.`);
+  });
+}
+
+
+/* ============================ invoice templates: library, import, export ============================ */
+const PRESET_KEYS = () => Object.keys(IE.PRESETS);
+const savedTpls = () => S.settings.templates || [];
+const defaultTplRef = () => S.settings.defaultTpl || 'mine';
+function tplByRef(ref) {
+  if (!ref || ref === 'mine') return S.settings.template || { preset: 'classic' };
+  if (ref.startsWith('preset:')) return { preset: ref.slice(7) };
+  const t = savedTpls().find((x) => x.id === ref); return t ? t.tpl : (S.settings.template || { preset: 'classic' });
+}
+function tplLabel(ref) {
+  if (!ref || ref === 'mine') return 'My design';
+  if (ref.startsWith('preset:')) return IE.PRESETS[ref.slice(7)]?.name || 'Preset';
+  return savedTpls().find((x) => x.id === ref)?.name || 'My design';
+}
+const tplFor = (doc) => tplByRef(doc?.tplRef || client(doc?.clientId)?.tplRef || defaultTplRef());
+const tplOptions = (cur, inherit) => `<option value="" ${!cur ? 'selected' : ''}>${esc(inherit)}</option><optgroup label="Yours"><option value="mine" ${cur === 'mine' ? 'selected' : ''}>My design</option>${savedTpls().map((t) => `<option value="${t.id}" ${cur === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup><optgroup label="Ready-made">${PRESET_KEYS().map((k) => `<option value="preset:${k}" ${cur === 'preset:' + k ? 'selected' : ''}>${esc(IE.PRESETS[k].name)}</option>`).join('')}</optgroup>`;
+function askText(title, label, value = '') {
+  return new Promise((res) => {
+    const w = openSheet(`${sheetHead(title)}<form id="askF" class="space-y-3"><div><label class="fl" for="askI">${esc(label)}</label><input class="inp" id="askI" value="${esc(value)}" required></div><div class="flex gap-2"><button type="button" class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1">OK</button></div></form>`);
+    const i = $('#askI', w); setTimeout(() => { i.focus(); i.select(); }, 250);
+    w.addEventListener('sheetclose', () => res(null));
+    $('#askF', w).onsubmit = (e) => { e.preventDefault(); const v = i.value.trim(); res(v || null); closeSheet(w); };
+  });
+}
+async function tplThumbs(root) {
+  await ensureFonts(); const doc = sampleDoc();
+  $$('[data-thumb]', root).forEach((el) => { try { el.innerHTML = IE.renderSVG(layoutDoc(doc, tplByRef(el.dataset.thumb))); } catch (e) { el.textContent = ''; } });
+}
+function openTemplates() {
+  const def = defaultTplRef();
+  const card = (ref, name, desc) => `<button type="button" class="card overflow-hidden text-left" data-tref="${ref}" style="${def === ref ? 'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)' : ''}">
+      <div data-thumb="${ref}" style="background:#fff;aspect-ratio:1/1.3;overflow:hidden;pointer-events:none"></div>
+      <div class="p-2.5"><div class="flex items-center gap-1.5"><span class="font-semibold text-[14px] truncate">${esc(name)}</span>${def === ref ? '<span class="pill pill-paid" style="font-size:12px">Default</span>' : ''}</div>${desc ? `<div class="text-[12px] mute mt-0.5 leading-snug">${esc(desc)}</div>` : ''}</div></button>`;
+  const w = openSheet(`${sheetHead('Invoice templates', 'Pick a default, edit any design, or bring in your own')}
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="btn btn-amber" data-tx="import">Import file…</button>
+      <button type="button" class="btn" data-tx="edit-default">Edit default</button>
+    </div>
+    <div class="text-[12px] mute mt-2">Import a template file someone shared, or your old invoice as Word (.docx), Excel (.xlsx), XML or HTML — StudioLog reads your details, logo, colours and labels and builds a template from it.</div>
+    <div class="lbl mt-5 mb-2">Yours</div>
+    <div class="grid grid-cols-2 gap-2.5" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${card('mine', 'My design', 'Your edited design')}${savedTpls().map((t) => card(t.id, t.name, t.source || '')).join('')}</div>
+    <div class="lbl mt-5 mb-2">Ready-made</div>
+    <div class="grid grid-cols-2 gap-2.5" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${PRESET_KEYS().map((k) => card('preset:' + k, IE.PRESETS[k].name, IE.PRESETS[k].desc)).join('')}</div>
+    <div class="text-[12px] mute mt-3">Clients can have their own design (edit the client), and any single invoice can too (Design, in the invoice editor).</div>`);
+  tplThumbs(w);
+  w.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tref],[data-tx]'); if (!b) return;
+    if (b.dataset.tx === 'import') return importTemplateFile(() => { closeSheet(w); openTemplates(); });
+    if (b.dataset.tx === 'edit-default') { closeSheet(w); return editTemplate(defaultTplRef()); }
+    if (b.dataset.tref) templateActions(b.dataset.tref, () => { closeSheet(w); openTemplates(); });
+  });
+}
+function editTemplate(ref) {
+  if (ref.startsWith('preset:')) {
+    const k = ref.slice(7); const id = newId(); const name = `${IE.PRESETS[k].name} (mine)`;
+    putSettings((st) => { st.templates = [...(st.templates || []), { id, name, tpl: { preset: k } }]; });
+    return openDesigner(id);
+  }
+  openDesigner(ref);
+}
+function templateActions(ref, refresh) {
+  const saved = savedTpls().find((x) => x.id === ref); const isPreset = ref.startsWith('preset:'); const name = tplLabel(ref);
+  const w = openSheet(`${sheetHead(esc(name), isPreset ? 'Ready-made template' : saved ? 'Your template' : 'Your edited design')}
+    <div id="tplBig" data-thumb="${ref}" style="background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:360px;margin:0 auto"></div>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <button class="btn btn-amber col-span-2" data-ta="default" ${defaultTplRef() === ref ? 'disabled' : ''}>${defaultTplRef() === ref ? 'This is your default' : 'Use as default'}</button>
+      <button class="btn" data-ta="edit">${isPreset ? 'Customise a copy' : 'Edit design'}</button>
+      <button class="btn" data-ta="dup">Duplicate</button>
+      <button class="btn" data-ta="pdf">Sample PDF</button>
+      <button class="btn" data-ta="export">Share template file</button>
+      ${saved ? '<button class="btn" data-ta="rename">Rename</button><button class="btn btn-danger" data-ta="del">Delete</button>' : ''}
+    </div>`);
+  tplThumbs(w);
+  w.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-ta]')?.dataset.ta; if (!a) return;
+    if (a === 'default') { putSettings((st) => { st.defaultTpl = ref; }); closeSheet(w); refresh(); toast(`<b>${esc(name)}</b> is now your default design.`); }
+    if (a === 'edit') { closeSheet(w); editTemplate(ref); }
+    if (a === 'dup') { const nn = await askText('Duplicate template', 'Name', `${name} copy`); if (!nn) return; putSettings((st) => { st.templates = [...(st.templates || []), { id: newId(), name: nn, tpl: clean(tplByRef(ref)) }]; }); closeSheet(w); refresh(); toast(`Made <b>${esc(nn)}</b>.`); }
+    if (a === 'pdf') { const d = { ...sampleDoc(), tplRef: ref }; const bytes = await docPDF(d, tplByRef(ref)); saveFile(`${name} sample.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf'); }
+    if (a === 'export') { const data = { app: 'StudioLog', kind: 'invoice-template', v: 1, name, exportedAt: new Date().toISOString(), template: clean(tplByRef(ref)) }; saveFile(`${name.replace(/[^\w -]+/g, '')}.studiolog-template.json`, JSON.stringify(data, null, 2), 'application/json'); }
+    if (a === 'rename') { const nn = await askText('Rename template', 'Name', name); if (!nn) return; putSettings((st) => { st.templates = st.templates.map((x) => (x.id === ref ? { ...x, name: nn } : x)); }); closeSheet(w); refresh(); }
+    if (a === 'del') {
+      const users = S.clients.filter((c) => c.tplRef === ref).length + S.invoices.filter((i) => i.tplRef === ref).length;
+      if (!(await confirmSheet('Delete template?', `<b>${esc(name)}</b> will be removed.${users ? ` ${users} client${users === 1 ? '' : 's'}/invoice${users === 1 ? '' : 's'} using it go back to the default design.` : ''}`, 'Delete', true))) return;
+      putSettings((st) => { st.templates = st.templates.filter((x) => x.id !== ref); if (st.defaultTpl === ref) st.defaultTpl = 'mine'; });
+      closeSheet(w); refresh(); toast('Template deleted.', { kind: 'info' });
+    }
+  });
+}
+
+/* ---------- import: template files, or an old invoice to learn from ---------- */
+function importTemplateFile(done) {
+  const inp = document.createElement('input'); inp.type = 'file';
+  inp.accept = '.json,.docx,.xlsx,.xml,.html,.htm,.txt,.csv,.pdf,application/json,text/xml,text/html';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; const ext = (f.name.split('.').pop() || '').toLowerCase();
+    try {
+      if (ext === 'json') {
+        const d = JSON.parse(await f.text());
+        if (d.kind === 'invoice-template' && d.template) { const id = newId(); putSettings((st) => { st.templates = [...(st.templates || []), { id, name: d.name || f.name, tpl: d.template, source: 'Imported template' }]; }); toast(`Added template <b>${esc(d.name || f.name)}</b>.`); return done?.(); }
+        throw new Error('That JSON isn’t a StudioLog template. (Backups go in Settings → Backup & data → Import JSON.)');
+      }
+      if (ext === 'pdf') throw new Error('PDFs can’t be read as a template. Open the invoice in Word, Google Docs or Sheets and save it as .docx or .xlsx, then import that.');
+      const info = await readInvoiceFile(f, ext);
+      reviewImportedInvoice(info, f.name, done);
+    } catch (err) { toast(esc(err.message || String(err)), { kind: 'err', timeout: 9000 }); }
+  };
+  inp.click();
+}
+/* pull text lines, colours, fonts, table headers and images out of a document */
+async function readInvoiceFile(file, ext) {
+  const out = { lines: [], colors: [], fonts: [], headers: [], images: [] };
+  const addLines = (txt) => String(txt).split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).forEach((x) => out.lines.push(x));
+  const collectColors = (xml) => { (xml.match(/(?:w:val|w:fill|w:color|rgb|Color|color|fill)\s*[=:]\s*"?#?([0-9A-Fa-f]{6,8})\b/g) || []).forEach((m) => { const h = m.match(/([0-9A-Fa-f]{6,8})\b/)[1]; out.colors.push('#' + h.slice(-6).toLowerCase()); }); };
+  const collectFonts = (xml) => { (xml.match(/(?:w:ascii|typeface|FontName|ss:FontName|font-family|<name val)\s*[=:]\s*"?'?([^"';>]+)/g) || []).forEach((m) => out.fonts.push(m.split(/[=:]/).pop().replace(/["'>\s]/g, ' ').trim())); };
+  const imageFrom = async (bytes, mime) => { if (!bytes || bytes.length < 200) return; out.images.push(URL.createObjectURL(new Blob([bytes], { type: mime }))); };
+  if (ext === 'docx') {
+    const z = await unzip(await file.arrayBuffer()); const xml = await z.text('word/document.xml'); if (!xml) throw new Error('That Word file looks empty.');
+    const d = xmlDoc(xml); const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const paraText = (p) => [...p.getElementsByTagNameNS(W, 't')].map((t) => t.textContent).join('');
+    const tbl = d.getElementsByTagNameNS(W, 'tbl')[0];
+    if (tbl) { const tr = tbl.getElementsByTagNameNS(W, 'tr')[0]; if (tr) out.headers = [...tr.getElementsByTagNameNS(W, 'tc')].map((c) => [...c.getElementsByTagNameNS(W, 'p')].map(paraText).join(' ').trim()); }
+    [...d.getElementsByTagNameNS(W, 'p')].forEach((p) => addLines(paraText(p)));
+    for (const part of ['word/header1.xml', 'word/footer1.xml']) { const t = await z.text(part); if (t) { const hd = xmlDoc(t); [...hd.getElementsByTagNameNS(W, 'p')].forEach((p) => (part.includes('header') ? out.lines.unshift(paraText(p).trim()) : addLines(paraText(p)))); collectColors(t); } }
+    out.lines = out.lines.filter(Boolean);
+    collectColors(xml); collectFonts(xml); const sty = await z.text('word/styles.xml'); if (sty) collectFonts(sty);
+    for (const n of z.names().filter((n) => /^word\/media\/.+\.(png|jpe?g)$/i.test(n))) await imageFrom(await z.bytes(n), /png$/i.test(n) ? 'image/png' : 'image/jpeg');
+  } else if (ext === 'xlsx') {
+    const buf = await file.arrayBuffer(); const rows = await readXlsx(buf);
+    (Array.isArray(rows) ? rows : []).forEach((r) => { const cells = (Array.isArray(r) ? r : Object.values(r || {})).map((c) => String(c ?? '').trim()).filter(Boolean); if (!cells.length) return; out.lines.push(cells.join('  ')); if (!out.headers.length && cells.length >= 3 && cells.some((c) => /desc|particular|job|service|item/i.test(c)) && cells.some((c) => /amount|total|value/i.test(c))) out.headers = cells; });
+    const z = await unzip(buf); const sty = await z.text('xl/styles.xml'); if (sty) { const used = sty.replace(/<colors>[\s\S]*?<\/colors>/g, ''); collectColors(used); collectFonts(used); } // skip Excel's built-in palette
+    for (const n of z.names().filter((n) => /^xl\/media\/.+\.(png|jpe?g)$/i.test(n))) await imageFrom(await z.bytes(n), /png$/i.test(n) ? 'image/png' : 'image/jpeg');
+  } else if (ext === 'html' || ext === 'htm') {
+    const html = await file.text(); const d = new DOMParser().parseFromString(html, 'text/html');
+    const th = d.querySelector('table tr'); if (th) out.headers = [...th.children].map((c) => c.textContent.trim());
+    d.querySelectorAll('script,style').forEach((x) => x.remove());
+    d.querySelectorAll('br').forEach((x) => x.replaceWith('\n')); d.querySelectorAll('p,div,tr,li,h1,h2,h3,h4,td,th').forEach((x) => x.append('\n'));
+    addLines(d.body.textContent); collectColors(html); collectFonts(html);
+    d.querySelectorAll('img[src^="data:image/"]').forEach((im) => out.images.push(im.src));
+  } else if (ext === 'xml') {
+    const xml = await file.text(); const d = xmlDoc(xml);
+    if (/urn:schemas-microsoft-com:office:spreadsheet/.test(xml)) {
+      [...d.getElementsByTagName('*')].filter((n) => n.localName === 'Row').forEach((r) => { const cells = [...r.getElementsByTagName('*')].filter((n) => n.localName === 'Data').map((x) => x.textContent.trim()).filter(Boolean); if (cells.length) { out.lines.push(cells.join('  ')); if (!out.headers.length && cells.length >= 3 && cells.some((c) => /desc|particular|job/i.test(c))) out.headers = cells; } });
+    } else {
+      const ps = [...d.getElementsByTagName('*')].filter((n) => n.localName === 'p');
+      if (ps.length) ps.forEach((p) => addLines([...p.getElementsByTagName('*')].filter((n) => n.localName === 't').map((t) => t.textContent).join('')));
+      else addLines(xml.replace(/<\/(p|div|tr|row|line|item|para)>/gi, '\n').replace(/<[^>]+>/g, ' '));
+    }
+    collectColors(xml); collectFonts(xml);
+  } else {
+    addLines(await file.text());
+  }
+  if (!out.lines.length) throw new Error('Couldn’t find any text in that file.');
+  return out;
+}
+/* guess business details, labels and style from the lines */
+function guessInvoice(info) {
+  const L = info.lines; const all = L.join('\n');
+  const email = (all.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/) || [])[0] || '';
+  const phone = ((all.match(/(?:\+91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/) || [])[0] || '').replace(/[\s-]/g, '');
+  const gstins = [...new Set(all.toUpperCase().match(/\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/g) || [])];
+  const pans = [...new Set((all.toUpperCase().match(/\b[A-Z]{5}\d{4}[A-Z]\b/g) || []).filter((p) => !gstins.some((g) => g.includes(p))))];
+  const isLabel = (x) => /\b(tax\s+)?invoice\b|\bbill\b|\bquotation\b|\bdate\b|^to\b|^sr\.?|^s\.?\s?no|description|amount/i.test(x);
+  const ownerIdx = L.findIndex((x) => x.length > 2 && x.length < 60 && !isLabel(x) && !/@|\d{5,}/.test(x));
+  const owner = ownerIdx >= 0 ? L[ownerIdx] : '';
+  const contactIdx = L.findIndex((x, i) => i > ownerIdx && (/@/.test(x) || /\b\d{10}\b/.test(x.replace(/[\s-]/g, ''))));
+  const addr = ownerIdx >= 0 ? L.slice(ownerIdx + 1, contactIdx > ownerIdx ? Math.min(contactIdx + 1, ownerIdx + 4) : ownerIdx + 3)
+    .map((x) => x.replace(/\s*(?:e-?mail|ph(?:one)?|mob(?:ile)?|tel)\s*[:.].*$/i, '').trim()).filter((x) => x && !isLabel(x) && !/@/.test(x) && x.length > 6) : [];
+  const BANK = /\b(bank|branch|a\/?c\b|acc(?:ount)?\b|ifsc|micr|swift|upi|g\s?pay|paytm|phonepe|beneficiary|holder)\b/i;
+  const bi = L.findIndex((x) => BANK.test(x)); const payment = [];
+  if (bi >= 0) for (let i = bi; i < L.length && payment.length < 7; i++) { const x = L[i]; if (/thank|in case|please|regards|signature/i.test(x) && payment.length) break; if (BANK.test(x) || /\bpan\b|\bname\b|-\s*\d{6}\b|\d{9,}/i.test(x) || i === bi) payment.push(x); else if (payment.length) break; }
+  const footer = [...L].reverse().find((x) => /thank|in case|please|regards|transfer|e\.?\s?&\s?o\.?\s?e/i.test(x) && x.length < 160) || '';
+  const lab = {}; const find = (rx) => (L.find((x) => rx.test(x)) || '').match(rx)?.[0];
+  const toL = find(/^(bill(?:ed)?\s+to|to)\b\s*[,:]?/i); if (toL) lab.to = toL.trim().replace(/\s+/g, ' ');
+  const noL = find(/^(invoice|bill)\s*(no\.?|number|#)\s*:?/i); if (noL) lab.invoiceNo = noL.trim();
+  const cols = {};
+  (info.headers || []).forEach((h) => { const t = h.trim(); if (!t) return;
+    if (/^(sr\.?|s\.?\s?no|#|no\.?)\b/i.test(t)) cols.sr = t; else if (/desc|particular|job|service|item|detail/i.test(t)) cols.desc = t; else if (/sac|hsn/i.test(t)) cols.sac = t;
+    else if (/qty|quantity|hours?|hrs|duration|time|days?/i.test(t)) cols.qty = t; else if (/rate|price|unit/i.test(t)) cols.rate = t; else if (/amount|total|value/i.test(t)) cols.amount = t; });
+  // accent colour: most common saturated colour
+  const sat = (h) => { const n = parseInt(h.slice(1), 16); const r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx < 40 ? 0 : (mx - mn) / mx; };
+  const LINKS = ['#0000ff', '#0563c1', '#1155cc', '#954f72', '#0000ee', '#551a8b']; const counts = {}; info.colors.forEach((c) => { if (sat(c) > 0.25 && !LINKS.includes(c)) counts[c] = (counts[c] || 0) + 1; });
+  const accent = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  const fontsTxt = info.fonts.join(' ').toLowerCase();
+  const family = /times|cambria|georgia|garamond|book antiqua|caladea|palatino|baskerville|didot|\bserif\b(?!-)/.test(fontsTxt.replace(/sans-serif/g, '')) ? 'serif' : /calibri|carlito/.test(fontsTxt) ? 'calibri' : 'sans';
+  return { owner, address: addr.join('\n'), email, phone, gstin: gstins[0] || '', pan: pans[0] || '', payment: payment.join('\n'), footer, labels: lab, cols, accent, family, logo: info.images[0] || '' };
+}
+function reviewImportedInvoice(info, fname, done) {
+  const g = guessInvoice(info); const b = S.settings.business || {};
+  const base0 = g.family === 'serif' ? 'classic' : g.accent ? 'bold' : 'modern';
+  const fields = [['owner', 'Your name / heading', g.owner, b.owner], ['address', 'Address', g.address, b.address], ['email', 'Email', g.email, b.email], ['phone', 'Phone', g.phone, b.phone], ['gstin', 'Your GSTIN', g.gstin, b.gstin], ['pan', 'Your PAN', g.pan, b.pan], ['payment', 'Bank / payment block', g.payment, b.payment]].filter(([, , v]) => v);
+  const found = [g.labels.to && `“${g.labels.to}” label`, g.labels.invoiceNo && `“${g.labels.invoiceNo}” label`, Object.keys(g.cols).length && `${Object.keys(g.cols).length} column names`, g.footer && 'footer line', g.accent && 'accent colour', g.family !== 'sans' && 'font style', g.logo && 'logo'].filter(Boolean);
+  const w = openSheet(`${sheetHead('Make a template from your invoice', esc(fname))}
+    <div class="text-[14px] mb-3">${found.length ? `Found: ${found.join(' · ')}.` : 'Read the text — check the details below.'}</div>
+    <form id="impF" class="space-y-3">
+      <div><label class="fl">Template name</label><input class="inp" name="name" value="${esc(fname.replace(/\.[^.]+$/, ''))}" required></div>
+      <div><label class="fl">Start from layout</label><div class="grid gap-2" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">${PRESET_KEYS().map((k) => `<label class="card overflow-hidden" style="cursor:pointer"><input type="radio" name="base" value="${k}" ${k === base0 ? 'checked' : ''} class="sr-only peer" style="position:absolute;opacity:0"><div data-thumb="preset:${k}" style="background:#fff;aspect-ratio:1/1.3;overflow:hidden;pointer-events:none"></div><div class="text-[12px] font-semibold p-1.5 text-center" data-bl="${k}">${esc(IE.PRESETS[k].name)}</div></label>`).join('')}</div></div>
+      ${g.accent ? `<div class="flex items-center gap-3"><label class="flex items-center gap-2 text-[15px]" style="min-height:44px"><input type="checkbox" name="useAccent" checked style="width:20px;height:20px;accent-color:var(--accent)"> Use your colour</label><input type="color" name="accent" value="${g.accent}" style="width:44px;height:36px;border:none;background:none"></div>` : ''}
+      ${g.logo ? `<label class="flex items-center gap-3" style="min-height:56px"><input type="checkbox" name="useLogo" ${S.settings.logo?.data ? '' : 'checked'} style="width:20px;height:20px;accent-color:var(--accent)"><img src="${g.logo}" alt="Logo found in the file" style="max-height:48px;max-width:140px;background:#fff;border-radius:4px;padding:4px"><span class="text-[15px]">Use this logo</span></label>` : ''}
+      ${fields.length ? `<div class="lbl mt-2">Your details found in the file</div><div class="text-[12px] mute -mt-1">Tick the ones to copy into Settings → Business profile.</div>
+      ${fields.map(([k, l, v, cur]) => `<div class="well p-2.5"><label class="flex items-center gap-2 text-[13px] font-semibold mb-1.5"><input type="checkbox" name="use_${k}" ${!cur ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent)"> ${esc(l)}${cur ? ' <span class="mute font-normal">(you already have one)</span>' : ''}</label>${k === 'address' || k === 'payment' ? `<textarea class="inp" rows="${Math.min(6, v.split('\n').length + 1)}" name="v_${k}">${esc(v)}</textarea>` : `<input class="inp" name="v_${k}" value="${esc(v)}">`}</div>`).join('')}` : ''}
+      ${g.footer ? `<div><label class="fl">Footer line</label><input class="inp" name="footer" value="${esc(g.footer)}"></div>` : ''}
+      <div class="flex gap-2 pt-2"><button type="button" class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1">Create template</button></div>
+    </form>`);
+  tplThumbs(w);
+  const mark = () => $$('input[name=base]', w).forEach((r) => { const c = r.closest('.card'); c.style.borderColor = r.checked ? 'var(--accent)' : ''; c.style.boxShadow = r.checked ? '0 0 0 1px var(--accent)' : ''; });
+  w.addEventListener('change', mark); mark();
+  $('#impF', w).onsubmit = async (ev) => {
+    ev.preventDefault(); const f = ev.target; const base = f.base.value; const acc = f.useAccent?.checked ? f.accent.value : '';
+    const tpl = { preset: base, text: { family: g.family }, labels: { ...g.labels }, blocks: [] };
+    const blk = (id, o) => tpl.blocks.push({ id, ...o });
+    if (acc) {
+      blk('rule1', { color: acc, on: true });
+      if (base === 'bold') blk('brand', { band: acc });
+      else blk('brand', { nameColor: base === 'minimal' ? '#1f2328' : acc });
+      blk('items', { ...(base === 'bold' ? { headFill: acc } : { headColor: acc }), cols: Object.entries(g.cols).map(([key, label]) => ({ key, label, on: true })) });
+    } else if (Object.keys(g.cols).length) blk('items', { cols: Object.entries(g.cols).map(([key, label]) => ({ key, label, on: true })) });
+    if (f.footer?.value.trim()) blk('footer', { text: f.footer.value.trim(), on: true });
+    if (f.useLogo?.checked && g.logo) blk('brand', { ...(tpl.blocks.find((x) => x.id === 'brand') || {}), logo: 'left', logoW: 70 });
+    // merge duplicate brand entries
+    const merged = {}; tpl.blocks.forEach((x) => { merged[x.id] = { ...(merged[x.id] || {}), ...x }; });
+    tpl.blocks = IE.PRESETS[base].blocks.map((bb) => merged[bb.id] || { id: bb.id }); // keep the layout's block order
+    const id = newId(); const name = f.name.value.trim() || 'My imported template';
+    const logo = f.useLogo?.checked && g.logo ? await imageToLogo(g.logo) : null;
+    putSettings((st) => {
+      st.templates = [...(st.templates || []), { id, name, tpl, source: `From ${fname}` }];
+      const bz = { ...(st.business || {}) }; let changed = false;
+      ['owner', 'address', 'email', 'phone', 'gstin', 'pan', 'payment'].forEach((k) => { if (f[`use_${k}`]?.checked && f[`v_${k}`]) { bz[k] = f[`v_${k}`].value.trim(); changed = true; } });
+      if (changed) st.business = bz; if (logo) st.logo = logo;
+    });
+    closeSheet(w);
+    toast(`Created template <b>${esc(name)}</b>.`, { timeout: 8000, actions: [{ label: 'Make default', fn: () => putSettings((st) => { st.defaultTpl = id; }) }, { label: 'Edit', fn: () => openDesigner(id) }] });
+    done?.();
+  };
+}
+function imageToLogo(src) {
+  return new Promise((res) => { const img = new Image(); img.onload = () => { const max = 600; const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); res({ data: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height }); }; img.onerror = () => res(null); img.src = src; });
+}
+
+
+/* ============================ Files vault: old PDFs, receipts, contracts ============================ */
+/* Storage. Cloud: metadata in "files", the bytes in ~512 KB pieces in "fileChunks" (fits the free plan).
+   Guest: IndexedDB on this device. Demo: memory only. */
+const CHUNK = 512 * 1024, MAX_FILE = 10 * 1024 * 1024;
+const b64enc = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const b64dec = (b) => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+let idbP = null;
+const idb = () => idbP || (idbP = new Promise((res, rej) => { const r = indexedDB.open('studiolog-files', 1); r.onupgradeneeded = () => { r.result.createObjectStore('meta', { keyPath: 'key' }); r.result.createObjectStore('blob'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const idbDo = async (store, mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction(store, mode); const st = tx.objectStore(store); const out = fn(st); tx.oncomplete = () => res(out?.result ?? out); tx.onerror = () => rej(tx.error); }); };
+const memFiles = { meta: new Map(), blob: new Map() };
+const FileStore = {
+  async list() {
+    if (S.mode === 'cloud') { const { F, db } = fb; return (await F.getDocs(F.collection(db, ...basePath(), 'files'))).docs.map((d) => d.data()); }
+    if (S.mode === 'demo') return [...memFiles.meta.values()];
+    const all = await idbDo('meta', 'readonly', (st) => st.getAll()); return (all || []).filter((m) => m.profile === S.profile).map(({ key, ...m }) => m);
+  },
+  async put(meta, bytes, onProgress) {
+    const n = Math.max(1, Math.ceil(bytes.length / CHUNK)); meta.chunks = n;
+    if (S.mode === 'cloud') {
+      const { F, db } = fb;
+      for (let i = 0; i < n; i++) { await F.setDoc(F.doc(db, ...basePath(), 'fileChunks', `${meta.id}_${i}`), { fileId: meta.id, i, data: b64enc(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }); onProgress?.((i + 1) / n); }
+      await F.setDoc(F.doc(db, ...basePath(), 'files', meta.id), clean(meta)); return;
+    }
+    if (S.mode === 'demo') { memFiles.meta.set(meta.id, meta); memFiles.blob.set(meta.id, bytes); return; }
+    await idbDo('blob', 'readwrite', (st) => st.put(bytes, `${S.profile}:${meta.id}`));
+    await idbDo('meta', 'readwrite', (st) => st.put({ ...meta, key: `${S.profile}:${meta.id}`, profile: S.profile }));
+  },
+  async update(meta) {
+    if (S.mode === 'cloud') { const { F, db } = fb; return F.setDoc(F.doc(db, ...basePath(), 'files', meta.id), clean(meta)); }
+    if (S.mode === 'demo') { memFiles.meta.set(meta.id, meta); return; }
+    await idbDo('meta', 'readwrite', (st) => st.put({ ...meta, key: `${S.profile}:${meta.id}`, profile: S.profile }));
+  },
+  async get(meta) {
+    if (S.mode === 'cloud') {
+      const { F, db } = fb; const parts = [];
+      for (let i = 0; i < (meta.chunks || 1); i++) { const d = await F.getDoc(F.doc(db, ...basePath(), 'fileChunks', `${meta.id}_${i}`)); if (!d.exists()) throw new Error('Part of this file is missing — it may still be uploading from another device.'); parts.push(b64dec(d.data().data)); }
+      const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; parts.forEach((p) => { out.set(p, o); o += p.length; }); return out;
+    }
+    if (S.mode === 'demo') return memFiles.blob.get(meta.id);
+    return idbDo('blob', 'readonly', (st) => st.get(`${S.profile}:${meta.id}`));
+  },
+  async remove(meta) {
+    if (S.mode === 'cloud') { const { F, db } = fb; for (let i = 0; i < (meta.chunks || 1); i++) await F.deleteDoc(F.doc(db, ...basePath(), 'fileChunks', `${meta.id}_${i}`)); return F.deleteDoc(F.doc(db, ...basePath(), 'files', meta.id)); }
+    if (S.mode === 'demo') { memFiles.meta.delete(meta.id); memFiles.blob.delete(meta.id); return; }
+    await idbDo('blob', 'readwrite', (st) => st.delete(`${S.profile}:${meta.id}`)); await idbDo('meta', 'readwrite', (st) => st.delete(`${S.profile}:${meta.id}`));
+  }
+};
+S.files = null; let filesKey = '';
+async function loadFiles(force) {
+  const key = `${S.mode}:${S.uid || ''}:${S.profile}`;
+  if (!force && S.files && filesKey === key) return S.files;
+  try { S.files = await FileStore.list(); filesKey = key; } catch (e) { console.error(e); S.files = S.files || []; }
+  return S.files;
+}
+
+/* PDF.js, loaded only when a PDF is first opened (then cached for offline) */
+let pdfjsP = null;
+const PDFJS_BASE = new URL('js/vendor/pdfjs/', location.href).href;
+function pdfjs() {
+  return pdfjsP || (pdfjsP = import(PDFJS_BASE + 'pdf.min.mjs').then((m) => { m.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.mjs'; return m; }).catch((e) => { pdfjsP = null; throw new Error('Couldn’t load the PDF reader — check your connection once, after that it works offline.'); }));
+}
+const openPdf = async (bytes) => (await pdfjs()).getDocument({ data: bytes.slice(), standardFontDataUrl: PDFJS_BASE + 'standard_fonts/', isEvalSupported: false }).promise;
+async function renderPage(page, scale) {
+  const vp = page.getViewport({ scale }); const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, canvas: c, viewport: vp }).promise; return c;
+}
+
+/* read a new file: pages, text for search, a small thumbnail, and guesses for client / invoice / kind / date */
+const normNo = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+async function analyseFile(file, bytes) {
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  const out = { pages: 0, text: '', thumb: '' };
+  if (isPdf) {
+    const pdf = await openPdf(bytes); out.pages = pdf.numPages; const bits = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, 6); i++) { const pg = await pdf.getPage(i); const tc = await pg.getTextContent(); bits.push(tc.items.map((t) => t.str).join(' ')); if (i === 1) { const vp = pg.getViewport({ scale: 1 }); const c = await renderPage(pg, 220 / vp.width); out.thumb = c.toDataURL('image/jpeg', 0.72); } }
+    out.text = bits.join('\n').replace(/\s+/g, ' ').trim().slice(0, 6000); pdf.destroy?.();
+  } else if (/^image\//.test(file.type)) {
+    out.pages = 1; out.thumb = await new Promise((res) => { const img = new Image(); img.onload = () => { const k = 220 / img.width; const c = document.createElement('canvas'); c.width = 220; c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.72)); }; img.onerror = () => res(''); img.src = URL.createObjectURL(new Blob([bytes], { type: file.type })); });
+  }
+  const hay = `${file.name} ${out.text}`;
+  // invoice number: any existing invoice whose number appears in the name or text
+  const hayN = normNo(hay); const inv = [...S.invoices].sort((a, b) => String(b.number || '').length - String(a.number || '').length).find((i) => i.number && normNo(i.number).length >= 5 && hayN.includes(normNo(i.number)));
+  // client: longest name / short code found (not your own business)
+  const me = [S.settings.business?.name, S.settings.business?.owner].filter(Boolean).map((x) => x.toLowerCase());
+  const lc = hay.toLowerCase(); const terms = [];
+  S.clients.forEach((c) => [c.name, ...(c.aliases || [])].forEach((t) => { t = String(t || '').trim(); if (t.length >= 3 && !me.includes(t.toLowerCase())) terms.push({ c, t }); }));
+  terms.sort((a, b) => b.t.length - a.t.length);
+  const hit = terms.find(({ t }) => new RegExp(`(^|[^\\p{L}\\p{N}])${escRx(t.toLowerCase())}(?=[^\\p{L}\\p{N}]|$)`, 'u').test(lc));
+  const kind = inv || /\b(tax\s+)?invoice\b|\bbill\s+no\b/i.test(hay) ? 'invoice' : /\breceipt\b|\bpaid\b|\border\s+(no|id|#)\b|\bpayment\s+(received|successful)\b/i.test(hay) ? 'receipt' : /\bagreement\b|\bcontract\b|\bterms\s+of\b|\bnda\b/i.test(hay) ? 'contract' : 'other';
+  let date = ''; const m1 = hay.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})\b/); const m2 = hay.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(${MONTH_RX})\\.?[,']?\\s*'?(\\d{2,4})\\b`, 'i'));
+  if (inv?.date) date = inv.date; else if (m1 && +m1[2] <= 12) date = `${m1[3]}-${pad2(+m1[2])}-${pad2(+m1[1])}`; else if (m2) { const y = m2[3].length === 2 ? '20' + m2[3] : m2[3]; date = `${y}-${pad2(MONTH_IDX[m2[2].slice(0, 3).toLowerCase()] + 1)}-${pad2(+m2[1])}`; }
+  return { ...out, invoiceId: inv?.id || '', clientId: inv?.clientId || hit?.c.id || '', kind, date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '' };
+}
+async function sha256(bytes) { const h = await crypto.subtle.digest('SHA-256', bytes); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+
+function pickAndUpload(preset = {}, done) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = !preset.invoiceId; inp.accept = 'application/pdf,.pdf,image/*';
+  inp.onchange = async () => { if (inp.files.length) { await uploadFiles([...inp.files], preset); done?.(); } };
+  inp.click();
+}
+async function uploadFiles(files, preset = {}) {
+  await loadFiles(); const have = new Set((S.files || []).map((f) => f.hash));
+  const bar = document.createElement('div'); bar.className = 'toast'; bar.setAttribute('role', 'status'); $('#toasts').appendChild(bar);
+  const say = (t) => { bar.innerHTML = `<span class="mc-spin" aria-hidden="true"></span><div class="flex-1">${t}</div>`; };
+  const added = [], skipped = [];
+  try {
+    for (let k = 0; k < files.length; k++) {
+      const f = files[k]; const label = `${k + 1} of ${files.length}`;
+      if (f.size > MAX_FILE) { skipped.push(`${f.name} (over 10 MB)`); continue; }
+      say(`Reading <b>${esc(f.name)}</b> · ${label}`);
+      const bytes = new Uint8Array(await f.arrayBuffer()); const hash = await sha256(bytes);
+      if (have.has(hash)) { skipped.push(`${f.name} (already in Files)`); continue; }
+      let info = { pages: 0, text: '', thumb: '', kind: 'other', clientId: '', invoiceId: '', date: '' };
+      try { info = await analyseFile(f, bytes); } catch (e) { console.warn(e); }
+      const meta = { id: newId(), name: f.name, type: f.type || 'application/pdf', size: bytes.length, hash, uploadedAt: todayISO(), pages: info.pages, text: info.text, thumb: info.thumb,
+        kind: preset.kind || info.kind, clientId: preset.clientId || info.clientId, invoiceId: preset.invoiceId || info.invoiceId, date: info.date || todayISO(), notes: '' };
+      meta.fy = fyOf(meta.date);
+      await FileStore.put(meta, bytes, (p) => say(`Saving <b>${esc(f.name)}</b> · ${label} · ${Math.round(p * 100)}%`));
+      S.files.push(meta); have.add(hash); added.push(meta);
+    }
+  } catch (err) { toast(`Upload stopped: ${esc(err.message || String(err))}`, { kind: 'err', timeout: 9000 }); }
+  finally { bar.remove(); }
+  const linked = added.filter((m) => m.invoiceId).length;
+  if (added.length) toast(`Added ${added.length} file${added.length === 1 ? '' : 's'}${linked ? ` · ${linked} matched to invoices` : ''}.${skipped.length ? `<br><span class="mute">Skipped: ${esc(skipped.slice(0, 3).join(', '))}${skipped.length > 3 ? '…' : ''}</span>` : ''}`, { timeout: 7000 });
+  else if (skipped.length) toast(`Nothing new added. ${esc(skipped.slice(0, 3).join(', '))}`, { kind: 'warn', timeout: 7000 });
+  if (S.view === 'files') render(true);
+  return added;
+}
+
+/* ---------- Files screen ---------- */
+const FILE_KINDS = { invoice: 'Invoices', receipt: 'Receipts', contract: 'Contracts', other: 'Other' };
+const fmtSize = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+function filesView() {
+  if (!S.files || filesKey !== `${S.mode}:${S.uid || ''}:${S.profile}`) { loadFiles().then(() => { if (S.view === 'files') render(true); }); return `<div class="card empty"><span class="mc-spin" style="margin:0 auto"></span><div class="text-[14px] mute mt-3">Loading your files…</div></div>`; }
+  const k = S.fileKind || 'all'; const all = S.files; const list = all.filter((f) => k === 'all' || f.kind === k).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.uploadedAt || '').localeCompare(a.uploadedAt || ''));
+  const total = sum(all, (f) => f.size);
+  const row = (f) => { const inv = f.invoiceId ? S.invoices.find((i) => i.id === f.invoiceId) : null; return `
+    <button class="row" data-act="fileOpen" data-id="${f.id}" data-s="${esc([f.name, clientName(f.clientId), inv?.number || '', f.kind, f.fy, f.notes, (f.text || '').slice(0, 3000)].join(' ').toLowerCase())}">
+      <span style="width:44px;height:56px;flex:none;border-radius:4px;overflow:hidden;background:#fff;border:1px solid var(--border);display:grid;place-items:center">${f.thumb ? `<img src="${f.thumb}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top">` : '<span class="text-[12px] font-bold" style="color:#b42318">PDF</span>'}</span>
+      <span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(f.name)}</span>
+        <span class="block text-[12px] mute truncate mt-0.5">${f.clientId ? esc(clientName(f.clientId)) + ' · ' : ''}${fmtDate(f.date)} · FY ${esc(f.fy || '')} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages}p` : ''}</span>
+        <span class="flex gap-1.5 mt-1"><span class="mini">${esc((FILE_KINDS[f.kind] || 'Other').replace(/s$/, ''))}</span>${inv ? `<span class="mini" style="color:var(--info)">${esc(inv.number)}</span>` : ''}</span></span>
+    </button>`; };
+  return `
+    <div class="cols cols-side"><div class="side">
+      <div class="grid grid-cols-2 gap-2"><button class="btn btn-amber" data-act="fileUpload">Upload PDFs</button><button class="btn" data-act="fileZip" ${all.length ? '' : 'disabled'}>Download all</button></div>
+      <div class="text-[12px] mute mt-2 px-1">${all.length} file${all.length === 1 ? '' : 's'} · ${fmtSize(total)} · PDFs and photos up to 10 MB each. ${S.mode === 'cloud' ? 'Saved to your account.' : S.mode === 'demo' ? 'Demo — not saved.' : 'Guest mode — saved on this device only.'}</div>
+      ${all.length ? `<div class="mt-3">${searchField('files', 'Search names, clients, invoice no. or text inside')}</div>
+      <div class="hscroll mt-2">${[['all', 'All'], ...Object.entries(FILE_KINDS)].map(([v, l]) => `<button class="chip ${k === v ? 'on' : ''}" data-act="fileKind" data-v="${v}">${l} <span class="mute" style="margin-left:4px">${v === 'all' ? all.length : all.filter((f) => f.kind === v).length}</span></button>`).join('')}</div>` : ''}
+    </div><div>
+      ${list.length ? `<div class="card overflow-hidden mt-3 ${list.length > 1 ? 'rows2' : ''}">${list.map(row).join('')}</div>${noMatch()}`
+      : emptyState('M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z', all.length ? 'Nothing in this group.' : 'Keep every old invoice, receipt and contract here — searchable, in one place.', all.length ? '' : '<button class="btn btn-amber mt-4" data-act="fileUpload">Upload PDFs</button><div class="text-[13px] mute mt-3">Tip: name files with the invoice number (e.g. “SP 26-27 019.pdf”) and they link to that invoice automatically.</div>')}
+    </div></div>`;
+};
+
+/* ---------- viewer ---------- */
+async function openFileViewer(id) {
+  await loadFiles(); const meta = S.files.find((f) => f.id === id); if (!meta) return toast('That file isn’t here any more.', { kind: 'warn' });
+  const inv = meta.invoiceId ? S.invoices.find((i) => i.id === meta.invoiceId) : null; let zoom = 1; let bytes = null; let pdf = null;
+  const w = openSheet(`<div class="flex items-start justify-between gap-3 mb-3">
+      <div class="min-w-0"><div class="text-[18px] font-semibold truncate">${esc(meta.name)}</div><div class="text-[13px] mute">${meta.clientId ? esc(clientName(meta.clientId)) + ' · ' : ''}${fmtDate(meta.date, true)}${inv ? ` · <span class="num">${esc(inv.number)}</span>` : ''} · ${fmtSize(meta.size)}</div></div>
+      <button class="btn btn-ghost btn-sm" data-close aria-label="Close">Close</button></div>
+    <div class="flex gap-2 flex-wrap mb-3">
+      <button class="btn btn-sm" data-v="share">Share</button><button class="btn btn-sm" data-v="download">Download</button><button class="btn btn-sm" data-v="details">Details</button>
+      ${inv ? '<button class="btn btn-sm" data-v="invoice">Open invoice</button>' : ''}
+      <span class="flex-1"></span>
+      <button class="btn btn-sm px-0" style="width:40px" data-v="zout" aria-label="Zoom out">−</button><button class="btn btn-sm" data-v="zfit" aria-label="Fit width">Fit</button><button class="btn btn-sm px-0" style="width:40px" data-v="zin" aria-label="Zoom in">+</button>
+    </div>
+    <div id="fvPages" style="overflow:auto;-webkit-overflow-scrolling:touch;background:var(--surface-2);border-radius:8px;padding:10px;min-height:50vh"><div class="empty"><span class="mc-spin" style="margin:0 auto"></span><div class="text-[14px] mute mt-3">Opening…</div></div></div>`, { full: true });
+  const box = $('#fvPages', w);
+  const draw = async () => {
+    const fitW = Math.max(200, box.clientWidth - 20);
+    if (!/pdf/.test(meta.type) && !/\.pdf$/i.test(meta.name)) { box.innerHTML = `<img src="${URL.createObjectURL(new Blob([bytes], { type: meta.type }))}" alt="${esc(meta.name)}" style="width:${Math.round(fitW * zoom)}px;max-width:none;background:#fff;display:block;margin:0 auto">`; return; }
+    box.innerHTML = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const holder = document.createElement('div'); holder.style.cssText = 'margin:0 auto 10px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);width:max-content'; box.appendChild(holder);
+      const pg = await pdf.getPage(i); const vp = pg.getViewport({ scale: 1 }); const scale = (fitW / vp.width) * zoom; const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      const c = await renderPage(pg, scale * dpr); c.style.width = `${Math.round(vp.width * scale)}px`; c.style.display = 'block'; c.setAttribute('aria-label', `Page ${i} of ${pdf.numPages}`); holder.appendChild(c);
+      if (!w.isConnected) return;
+    }
+  };
+  try { bytes = await FileStore.get(meta); if (!bytes) throw new Error('This file’s contents aren’t on this device.'); if (/pdf/.test(meta.type) || /\.pdf$/i.test(meta.name)) pdf = await openPdf(bytes); await draw(); }
+  catch (err) { box.innerHTML = `<div class="empty"><div class="text-[15px]">Couldn’t open this file.</div><div class="text-[13px] mute mt-1">${esc(err.message || String(err))}</div></div>`; }
+  w.addEventListener('sheetclose', () => pdf?.destroy?.());
+  w.addEventListener('click', async (e) => {
+    const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
+    if (['zin', 'zout', 'zfit'].includes(v) && (pdf || bytes)) { zoom = v === 'zfit' ? 1 : Math.min(4, Math.max(0.5, zoom * (v === 'zin' ? 1.25 : 0.8))); draw(); }
+    if (v === 'share' && bytes) { const file = new File([bytes], meta.name, { type: meta.type }); if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file], title: meta.name }).catch(() => {}); else saveFile(meta.name, new Blob([bytes], { type: meta.type }), meta.type); }
+    if (v === 'download' && bytes) saveFile(meta.name, new Blob([bytes], { type: meta.type }), meta.type);
+    if (v === 'invoice' && inv) { closeSheet(w); setTimeout(() => openDocView(inv.id), 50); }
+    if (v === 'details') openFileDetails(meta, () => { closeSheet(w); setTimeout(() => openFileViewer(id), 50); }, () => closeSheet(w));
+  });
+}
+function openFileDetails(meta, saved, deleted) {
+  const clients = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
+  const invs = allDocs().filter((d) => d.status !== 'cancelled' && d.number).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const w = openSheet(`${sheetHead('File details', esc(meta.name))}
+    <form id="fdF" class="space-y-3">
+      <div><label class="fl">Name</label><input class="inp" name="name" value="${esc(meta.name)}" required></div>
+      <div class="grid grid-cols-2 gap-2"><div><label class="fl">Type</label><select class="inp" name="kind">${Object.entries(FILE_KINDS).map(([k, l]) => `<option value="${k}" ${meta.kind === k ? 'selected' : ''}>${l.replace(/s$/, '')}</option>`).join('')}</select></div>
+        <div><label class="fl">Date</label><input class="inp" type="date" name="date" value="${esc(meta.date || '')}"></div></div>
+      <div><label class="fl">Client</label><select class="inp" name="clientId"><option value="">None</option>${clients.map((c) => `<option value="${c.id}" ${meta.clientId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div><label class="fl">Linked invoice / document</label><select class="inp" name="invoiceId"><option value="">None</option>${invs.map((d) => `<option value="${d.id}" ${meta.invoiceId === d.id ? 'selected' : ''}>${esc(d.number)} · ${esc(d.client.name)}</option>`).join('')}</select></div>
+      <div><label class="fl">Notes</label><textarea class="inp" name="notes" rows="2">${esc(meta.notes || '')}</textarea></div>
+      <div class="flex gap-2 pt-1"><button type="button" class="btn btn-danger" data-del>Delete</button><button type="button" class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1">Save</button></div>
+    </form>`);
+  $('[data-del]', w).onclick = async () => {
+    if (!(await confirmSheet('Delete file?', `<b>${esc(meta.name)}</b> is removed from Files${S.mode === 'cloud' ? ' and your account' : ''}. This can’t be undone.`, 'Delete', true))) return;
+    try { await FileStore.remove(meta); S.files = S.files.filter((f) => f.id !== meta.id); closeSheet(w); deleted?.(); toast('File deleted.', { kind: 'info' }); if (S.view === 'files') render(true); } catch (e) { toast(esc(e.message), { kind: 'err' }); }
+  };
+  $('#fdF', w).onsubmit = async (ev) => {
+    ev.preventDefault(); const f = ev.target;
+    const upd = { ...meta, name: f.name.value.trim() || meta.name, kind: f.kind.value, date: f.date.value || meta.date, clientId: f.clientId.value, invoiceId: f.invoiceId.value, notes: f.notes.value.trim() };
+    upd.fy = fyOf(upd.date || todayISO()); if (upd.invoiceId && !upd.clientId) upd.clientId = S.invoices.find((i) => i.id === upd.invoiceId)?.clientId || '';
+    try { await FileStore.update(upd); Object.assign(meta, upd); closeSheet(w); saved?.(); toast('Saved.', { timeout: 2000 }); if (S.view === 'files') render(true); } catch (e) { toast(esc(e.message), { kind: 'err' }); }
+  };
+}
+/* files linked to an invoice, shown in the invoice view */
+async function docFilesBox(el, doc) {
+  if (!el) return; await loadFiles(); if (!el.isConnected) return;
+  const fs = (S.files || []).filter((f) => f.invoiceId === doc.id);
+  el.innerHTML = `<div class="lbl mt-4 mb-2">Files</div>
+    ${fs.length ? `<div class="card overflow-hidden">${fs.map((f) => `<button class="row" data-x="fileOpen" data-id="${f.id}" style="min-height:56px"><span style="width:32px;height:40px;flex:none;border-radius:3px;overflow:hidden;background:#fff;border:1px solid var(--border)">${f.thumb ? `<img src="${f.thumb}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top">` : ''}</span><span class="flex-1 min-w-0"><span class="block font-semibold text-[14px] truncate">${esc(f.name)}</span><span class="block text-[12px] mute">${fmtSize(f.size)} · added ${fmtDate(f.uploadedAt)}</span></span></button>`).join('')}</div>` : ''}
+    <div class="flex gap-2 mt-2 flex-wrap"><button class="btn btn-sm" data-x="fileAttach">Attach a PDF</button><button class="btn btn-sm" data-x="fileCopy">Save this PDF to Files</button></div>`;
+}
+/* everything as one ZIP (a portable backup of the vault) */
+async function downloadAllFiles() {
+  await loadFiles(); if (!S.files.length) return;
+  const bar = document.createElement('div'); bar.className = 'toast'; $('#toasts').appendChild(bar);
+  try {
+    const out = []; const used = new Set();
+    for (let i = 0; i < S.files.length; i++) {
+      const m = S.files[i]; bar.innerHTML = `<span class="mc-spin"></span><div class="flex-1">Collecting ${i + 1} of ${S.files.length}…</div>`;
+      const bytes = await FileStore.get(m); if (!bytes) continue;
+      let name = `${m.fy || 'misc'}/${(m.name || 'file').replace(/[\\/:*?"<>|]/g, '_')}`; while (used.has(name)) name = name.replace(/(\.\w+)?$/, ' (2)$1'); used.add(name);
+      out.push({ name, data: bytes });
+    }
+    saveFile(`studiolog-files-${todayISO()}.zip`, zipFiles(out, 'application/zip'), 'application/zip');
+  } catch (e) { toast('Couldn’t make the ZIP: ' + esc(e.message), { kind: 'err' }); }
+  finally { bar.remove(); }
+}
+
+
+/* ============================ search everything ============================ */
+const LS_RECENT = 'studiolog.recentSearch';
+const SEARCH_ACTIONS = [
+  ['Invoice templates', 'design layout pdf look template logo colour', () => openTemplates()],
+  ['Business profile & bank details', 'name address gst gstin pan bank account ifsc upi settings', () => go('settings')],
+  ['Back up all data', 'backup export download json save', () => backupNow()],
+  ['Import old data (CSV, Excel, XML)', 'import upload old data csv excel xlsx xml', () => go('settings')],
+  ['Packages', 'package old data separate keep apart group', () => openPackages()],
+  ['Profiles', 'profile workspace studio live personal switch', () => (S.mode === 'demo' ? toast('Profiles are available once you create an account.', { kind: 'info' }) : openProfiles())],
+  ['Files', 'files pdf receipts contracts documents vault upload', () => go('files')],
+  ['Reports', 'reports gst tds chart billed received ca pack', () => go('reports')],
+  ['Light mode', 'theme light appearance white', () => setTheme('light')],
+  ['Dark mode', 'theme dark appearance night', () => setTheme('dark')],
+  ['New invoice', 'new invoice bill create', () => openDocEditor({ type: 'invoice' })],
+  ['New quotation', 'new quote quotation estimate', () => openDocEditor({ type: 'quote' })],
+  ['New client', 'new client add customer', () => openClientModal()],
+  ['Add an entry', 'new entry session log add', () => openEntryModal()],
+  ['Unpaid invoices', 'unpaid due overdue outstanding pending follow up', () => { S.docType = 'invoice'; S.invFilter = 'open'; go('invoices'); }],
+  ['Later entries to finish', 'later note unfinished no client rate', () => { S.filters = { ...S.filters, status: 'Later', client: '' }; go('ledger'); }]
+];
+function searchAll(q, files) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
+  const num = q.replace(/[₹,\s]|rs\.?/gi, ''); const isNum = /^\d+(\.\d+)?$/.test(num) && num.length >= 3;
+  const score = (title, hay) => { const t = title.toLowerCase(); const h = (title + ' ' + hay).toLowerCase(); if (!words.every((w) => h.includes(w))) return 0; return (t.startsWith(words[0]) ? 30 : 0) + (words.every((w) => t.includes(w)) ? 20 : 0) + 1; };
+  const out = [];
+  const push = (group, title, sub, hay, open, extra = 0) => { let sc = score(title, hay); if (!sc && isNum && hay.includes(num)) sc = 5; if (sc) out.push({ group, title, sub, open, sc: sc + extra }); };
+  S.clients.forEach((c) => { const un = sum(S.entries.filter((e) => e.clientId === c.id && e.status === 'Unbilled'), (e) => e.amount);
+    push('Clients', c.name, `${inr(c.rate)}/hr${un ? ` · ${inr(un)} unbilled` : ''}${c.hidden ? ' · hidden' : ''}`, [...(c.aliases || []), c.gstin, c.pan, c.phone, c.email, c.billing].join(' '), () => openSlice('client', c.id), 5); });
+  allDocs().forEach((d) => push(DOC_LABEL[d.docType] === 'Invoice' ? 'Invoices' : 'Quotes & credit notes', d.number || 'Draft', `${d.client.name} · ${fmtDate(d.date)} · ${inr(d.totals.total)} · ${STATUS_LABEL[docStatus(d)] || ''}`,
+    [d.client.name, d.projectName, d.notes, ...(d.lines || []).map((l) => l.desc), String(Math.round(d.totals.total)), STATUS_LABEL[docStatus(d)]].join(' '), () => openDocView(d.id), 3));
+  [...S.entries].sort(byDateDesc).forEach((e) => push('Ledger', `${clientName(e.clientId)}${e.project ? ' · ' + e.project : e.description && e.type !== 'session' ? ' · ' + e.description : ''}`, `${fmtDate(e.date)} · ${e.type === 'session' ? hrs(e.hours) + ' · ' : ''}${inr(e.amount)} · ${e.status}`,
+    [e.task, e.description, e.status, fmtDate(e.date), e.date, String(Math.round(e.amount)), pkgOf(e.pkg)?.name || ''].join(' '), () => openEntryModal(e)));
+  (files || []).forEach((f) => push('Files', f.name, `${f.clientId ? clientName(f.clientId) + ' · ' : ''}${fmtDate(f.date)} · ${fmtSize(f.size)}`, [clientName(f.clientId), S.invoices.find((i) => i.id === f.invoiceId)?.number || '', f.kind, f.notes, f.text || ''].join(' '), () => openFileViewer(f.id)));
+  packages().forEach((p) => push('Packages', p.name, p.separate ? 'Kept apart from Board totals' : 'Counted', '', () => openPackages()));
+  SEARCH_ACTIONS.forEach(([label, kw, fn]) => push('Go to', label, '', kw, fn, 2));
+  return out;
+}
+function openSearch(initial = '') {
+  const recent = (() => { try { return JSON.parse(localStorage.getItem(LS_RECENT) || '[]'); } catch { return []; } })();
+  const w = openSheet(`<div class="flex items-center gap-2 mb-3">
+      <label class="mc-search flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input class="inp" id="gsQ" type="search" placeholder="Search clients, invoices, entries, files…" aria-label="Search everything" autocomplete="off" enterkeyhint="search" value="${esc(initial)}"></label>
+      <button class="btn btn-ghost btn-sm" data-close>Close</button></div>
+    <div id="gsOut" role="listbox" aria-label="Results"></div>`, { full: window.innerWidth < 768 });
+  const q = $('#gsQ', w), outEl = $('#gsOut', w); let files = S.files || []; let all = {}; let results = []; let active = 0;
+  loadFiles().then((f) => { files = f; if (q.value.trim()) run(); }).catch(() => {});
+  const mark = (txt) => { let h = esc(txt); q.value.trim().split(/\s+/).filter((x) => x.length > 1).forEach((wd) => { h = h.replace(new RegExp(`(${escRx(esc(wd))})`, 'ig'), '<mark style="background:var(--accent-soft);color:var(--accent-ink);border-radius:3px;padding:0 1px">$1</mark>'); }); return h; };
+  const row = (r, i) => `<button class="row" role="option" data-gi="${i}" aria-selected="${i === active}" style="min-height:56px;${i === active ? 'background:var(--surface-2)' : ''}"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${mark(r.title)}</span>${r.sub ? `<span class="block text-[13px] mute truncate">${mark(r.sub)}</span>` : ''}</span></button>`;
+  const ORDER = ['Go to', 'Clients', 'Invoices', 'Quotes & credit notes', 'Ledger', 'Files', 'Packages'];
+  const draw = () => {
+    const v = q.value.trim();
+    if (!v) { results = []; outEl.innerHTML = `${recent.length ? `<div class="lbl mb-2">Recent</div><div class="hscroll mb-4">${recent.map((r) => `<button class="chip" data-recent="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+      <div class="lbl mb-2">Try</div><div class="hscroll">${['unpaid', 'Later', ...S.clients.slice(0, 2).map((c) => c.aliases?.[0] || c.name), 'backup', 'templates'].map((r) => `<button class="chip" data-recent="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+      <div class="text-[13px] mute mt-4">Searches inside PDFs in Files too. Amounts work: try “6000”.</div>`; return; }
+    if (!results.length) { outEl.innerHTML = `<div class="empty"><div class="text-[15px]">Nothing found for “${esc(v)}”.</div><div class="text-[13px] mute mt-1">Try fewer words, a client’s short code, or an amount.</div></div>`; return; }
+    let i = 0; outEl.innerHTML = ORDER.filter((g) => all[g]?.length).map((g) => { const list = all[g]; const shown = list.expanded ? list : list.slice(0, 5);
+      return `<div class="lbl mt-3 mb-1.5 px-1 flex justify-between"><span>${g}</span><span class="mute">${list.length}</span></div><div class="card overflow-hidden">${shown.map((r) => row(r, i++)).join('')}</div>${list.length > 5 && !list.expanded ? `<button class="btn btn-ghost btn-sm mt-1" data-more="${g}">Show all ${list.length}</button>` : ''}`; }).join('');
+    results = ORDER.flatMap((g) => (all[g] ? (all[g].expanded ? all[g] : all[g].slice(0, 5)) : []));
+  };
+  const run = () => { const v = q.value.trim(); all = {}; active = 0;
+    searchAll(v, files).sort((a, b) => b.sc - a.sc).forEach((r) => { (all[r.group] = all[r.group] || []).push(r); });
+    results = ORDER.flatMap((g) => (all[g] || []).slice(0, 5)); draw(); };
+  const choose = (r) => { if (!r) return; const v = q.value.trim(); if (v) localStorage.setItem(LS_RECENT, JSON.stringify([v, ...recent.filter((x) => x !== v)].slice(0, 6))); closeSheet(w); setTimeout(() => r.open(), 60); };
+  let tmr = null; q.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(run, 120); });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!results.length) return; active = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length; draw(); $(`[data-gi="${active}"]`, w)?.scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter') { e.preventDefault(); choose(results[active]); }
+  });
+  w.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-gi]'); if (g) return choose(results[+g.dataset.gi]);
+    const r = e.target.closest('[data-recent]'); if (r) { q.value = r.dataset.recent; run(); q.focus(); }
+    const m = e.target.closest('[data-more]'); if (m) { all[m.dataset.more].expanded = true; draw(); }
+  });
+  draw(); if (initial) run();
+  setTimeout(() => q.focus(), 250);
+}
+document.addEventListener('keydown', (e) => {
+  if (!$('#app') || $('#app').classList.contains('hidden') || $('#sheets').lastElementChild) return;
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+  if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); openSearch(); }
+});
+
 /* ------------------------------ rendering ------------------------------ */
 let rafId = 0;
 function scheduleRender() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => render()); }
@@ -1225,7 +2023,7 @@ function render(force) {
   const a = document.activeElement;
   if (!force && a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { S.dirty = true; return; }
   S.dirty = false;
-  const v = $('#view'); v.classList.remove('mc-fade');
+  const v = $('#view'); v.classList.remove('mc-fade'); v.dataset.view = S.view;
   const title = VIEW_TITLES[S.view] || 'Board';
   v.innerHTML = `<h1 class="ltitle">${title}</h1>` + (isLoading() ? skeleton() : (VIEWS[S.view] || VIEWS.dash)());
   $$('#nav .navb').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view || (b.dataset.v === 'more' && MORE_VIEWS.includes(S.view))));
@@ -1234,6 +2032,7 @@ function render(force) {
   const qi = $('#qInput'); if (qi && !qi.value) qi.placeholder = quickExamples()[0];
   applySearch();
   if (S.anim) { const k = S.anim; S.anim = null; animateIn(k); }
+  runRetainers(); maybeGuestImport();
   { const ap = activeProfile(); $('#bizName').innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${ap.color};display:inline-block"></span>${esc(ap.name)}<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`; $('#appHeader').style.borderTopColor = profilesList().length > 1 ? ap.color : 'transparent'; }
   maybeOnboard();
   renderSync();
@@ -1242,7 +2041,7 @@ document.addEventListener('focusout', () => setTimeout(() => { if (S.dirty) rend
 
 function renderSync() {
   $('#offline')?.classList.toggle('hidden', S.mode !== 'cloud' || navigator.onLine);
-  let c = 'var(--ink-muted)', t = 'Local only';
+  let c = 'var(--ink-muted)', t = S.mode === 'demo' ? 'Demo' : 'Guest';
   if (S.mode === 'cloud') {
     const ready = S.synced.entries && S.synced.clients;
     if (!navigator.onLine) { c = 'var(--amber)'; t = 'Offline'; }
@@ -1290,7 +2089,8 @@ const VIEWS = {
   dash() {
     const k = kpis(); const groups = backlog();
     const recent = [...S.entries].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
-    return boardOverview(k) + `
+    const [bTop, bBreak] = boardOverview(k).split('<!--split-->');
+    return `<div class="cols"><div>${bTop}</div><div>` + `
       ${(() => { const later = S.entries.filter((e) => e.status === 'Later').sort((a, b) => b.date.localeCompare(a.date)); return later.length ? `
       <div class="flex items-end justify-between mt-6 mb-2.5"><div class="lbl">Later · to finish</div><div class="text-[12px] mute">${later.length} entr${later.length === 1 ? 'y' : 'ies'} · <span class="num">${hrs(sum(later, (e) => e.hours))}</span></div></div>
       <div class="card overflow-hidden">${later.slice(0, 6).map((e) => entryRow(e, true, true)).join('')}</div>
@@ -1307,7 +2107,8 @@ const VIEWS = {
           </div>
           ${S.entries.length + S.clients.length === 0 ? `<button class="btn btn-sm mt-4" data-act="nav" data-v="settings">Load demo data in Settings →</button>` : ''}
         </div>`}
-      ${recent.length ? `<div class="lbl mt-6 mb-2.5">Latest entries</div><div class="card overflow-hidden">${recent.map((e) => entryRow(e, true, true)).join('')}</div>` : ''}`;
+      ${bBreak}
+      ${recent.length ? `<div class="lbl mt-6 mb-2.5">Latest entries</div><div class="card overflow-hidden">${recent.map((e) => entryRow(e, true, true)).join('')}</div>` : ''}</div></div>`;
   },
 
   ledger() {
@@ -1323,7 +2124,7 @@ const VIEWS = {
     const clients = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
     const rng = [['all', 'All time'], ['month', 'This month'], ['last', 'Last month'], ['6m', '6 months'], ['fy', 'This FY'], ['custom', 'Custom']];
     const nOut = S.entries.filter((e) => !counts(e)).length;
-    return `
+    return `<div class="cols cols-side"><div class="side">
       <div class="space-y-2.5">
         ${searchField('ledger', 'Search client, project, task')}
         <div class="seg">${[['', 'All'], ...STATUSES.map((s) => [s, s])].map(([v, l]) => `<button class="${f.status === v ? 'on' : ''}" data-act="fStatus" data-v="${v}">${l}</button>`).join('')}</div>
@@ -1341,6 +2142,7 @@ const VIEWS = {
         <div class="hscroll">${rng.map(([v, l]) => `<button class="chip ${f.range === v ? 'on' : ''}" data-act="fRange" data-v="${v}">${l}</button>`).join('')}</div>
         ${f.range === 'custom' ? `<div class="grid grid-cols-2 gap-2"><input type="date" class="inp" data-filter="from" value="${f.from}"><input type="date" class="inp" data-filter="to" value="${f.to}"></div>` : ''}
       </div>
+      </div><div>
       <div class="flex items-center justify-between mt-4 mb-2 px-1 gap-2">
         <div class="min-w-0"><div class="num text-[17px] font-semibold">${inr(tot)}</div><div class="text-[12px] mute">${list.length} entr${list.length === 1 ? 'y' : 'ies'} · <span class="num">${hrs(h)}</span>${f.range && f.range !== 'all' ? ' · ' + esc(rangeLabel(f.range, [f.from, f.to])) : ''}</div></div>
         ${list.length ? `<button class="btn btn-sm" data-act="selStart">${S.sel ? 'Done' : 'Select'}</button>` : ''}
@@ -1348,7 +2150,7 @@ const VIEWS = {
       ${groups.length ? groups.map((g) => `
         <div class="grp"><div class="lbl mt-4 mb-1.5 px-1">${WD[fromISO(g.date).getDay()]} · ${fmtDate(g.date)}</div>
         <div class="card overflow-hidden">${g.items.map((e) => entryRow(e, !f.client)).join('')}</div></div>`).join('') + noMatch() + (S.sel ? '<div style="height:72px"></div>' : '')
-      : emptyState('M4 6h16M4 12h16M4 18h10', S.entries.length ? 'No entries match these filters.' : 'No sessions yet — log your first one from the bar below.', S.entries.length ? '' : '<button class="btn btn-amber mt-4" data-act="newEntry">Log a session</button>')}`;
+      : emptyState('M4 6h16M4 12h16M4 18h10', S.entries.length ? 'No entries match these filters.' : 'No sessions yet — log your first one from the bar below.', S.entries.length ? '' : '<button class="btn btn-amber mt-4" data-act="newEntry">Log a session</button>')}</div></div>`;
   },
 
   invoices() {
@@ -1380,7 +2182,7 @@ const VIEWS = {
     return `
       <div class="flex gap-2 mb-3"><button class="btn btn-amber flex-1" data-act="newClient">+ New client</button></div>
       ${list.length > 8 ? `<div class="mb-3">${searchField('clients', 'Search clients')}</div>` : ''}
-      ${list.length ? `<div class="card overflow-hidden">${list.map((c) => {
+      ${list.length ? `<div class="card overflow-hidden rows2">${list.map((c) => {
         const es = S.entries.filter((e) => e.clientId === c.id);
         const un = sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount);
         const billed = sum(es.filter(BILLED), (e) => e.amount);
@@ -1757,7 +2559,9 @@ function openClientModal(c) {
       <div><label class="fl">Billing address (printed under “To,”)</label><textarea class="inp" name="billing" rows="3" placeholder="Company / building, street, city - PIN">${esc(c.billing)}</textarea></div>
       <div class="grid grid-cols-2 gap-2"><div><label class="fl">Client GST No</label><input class="inp num" name="gstin" value="${esc(c.gstin || '')}" placeholder="27XXXXX1234X1ZX" autocapitalize="characters"></div><div><label class="fl">Client PAN</label><input class="inp num" name="pan" value="${esc(c.pan || '')}" placeholder="XXXXX1234X" autocapitalize="characters"></div></div>
       <div><label class="fl">State (sets CGST/SGST vs IGST)</label><select class="inp" name="state">${stateOpts(c.state || stateFromGstin(c.gstin))}</select></div>
+      <div><label class="fl">Invoice design for this client</label><select class="inp" name="tplRef">${tplOptions(c.tplRef || '', `Default (${tplLabel(defaultTplRef())})`)}</select></div>
       <div><label class="fl">Notes</label><textarea class="inp" name="notes" rows="2">${esc(c.notes)}</textarea></div>
+      ${retainerFields(c)}
       <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide this client</span><span class="block text-[13px] mute">Left out of Board totals and moved to “Hidden” in Clients</span></span><span class="switch"><input type="checkbox" name="hidden" ${c.hidden ? 'checked' : ''}><span></span></span></label>
       <div class="flex gap-2 pt-1">
         ${!isNew ? `<button type="button" class="btn btn-danger" id="cDel">Delete</button>` : ''}
@@ -1767,6 +2571,7 @@ function openClientModal(c) {
     </form>`);
   const f = $('#clientForm', w);
   $$('[data-rate]', w).forEach((b) => (b.onclick = () => { f.rate.value = b.dataset.rate; }));
+  f.retOn.onchange = () => $('#retBox', w).classList.toggle('hidden', !f.retOn.checked);
   if (!isNew) $('#cDel', w).onclick = async () => {
     if (count) { toast(`Can’t delete — ${count} entries use this client. Delete or move them first.`, { kind: 'warn' }); return; }
     if (await confirmSheet('Delete client?', `Remove <b>${esc(c.name)}</b>?`, 'Delete', true)) { commit([{ col: 'clients', id: c.id, del: true }]); closeSheet(w); }
@@ -1774,8 +2579,10 @@ function openClientModal(c) {
   f.onsubmit = (ev) => {
     ev.preventDefault();
     const name = f.name.value.trim(); if (!name) return;
-    const obj = { ...c, id: c.id || newId(), name, aliases: f.aliases.value.split(',').map((x) => x.trim()).filter(Boolean), rate: toNum(f.rate.value) || 800, phone: f.phone.value.trim(), billing: f.billing.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(), state: f.state.value || stateFromGstin(f.gstin.value), email: f.email.value.trim(), notes: f.notes.value.trim(), hidden: f.hidden.checked || undefined };
+    const obj = { ...c, id: c.id || newId(), name, aliases: f.aliases.value.split(',').map((x) => x.trim()).filter(Boolean), rate: toNum(f.rate.value) || 800, phone: f.phone.value.trim(), billing: f.billing.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(), state: f.state.value || stateFromGstin(f.gstin.value), email: f.email.value.trim(), notes: f.notes.value.trim(), hidden: f.hidden.checked || undefined, retainer: readRetainer(f, c), tplRef: f.tplRef.value || undefined };
     commit([{ col: 'clients', obj }]); closeSheet(w); toast(isNew ? `Added ${esc(name)}.` : 'Saved.', { timeout: 2500 });
+    if (obj.retainer?.on && !c.retainer?.on) { const r = obj.retainer; const t = new Date(); const nx = new Date(t.getFullYear(), t.getMonth() + 1, r.day); const m = r.billFor === 'this' ? nx : new Date(nx.getFullYear(), nx.getMonth() - 1, 1);
+      toast(`Retainer on. First draft: <b>${fmtDate(isoDate(nx), true)}</b> for ${MONTHS_LONG[m.getMonth()]} — ${inr(r.amount)}.`, { timeout: 7000 }); }
   };
 }
 
@@ -1824,8 +2631,11 @@ async function unzip(buf) {
     const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
     files[name] = { method, raw: u.subarray(start, start + csize) };
   }
+  const raw = async (f) => (f.method === 8 ? new Uint8Array(await new Response(new Blob([f.raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : f.raw);
   return {
     has: (name) => !!files[name],
+    names: () => Object.keys(files),
+    async bytes(name) { const f = files[name]; return f ? raw(f) : null; },
     async text(name) {
       const f = files[name]; if (!f) return null; let data = f.raw;
       if (f.method === 8) {
@@ -2438,10 +3248,10 @@ const bizProfile = () => ({ ...S.settings.business, logo: S.settings.logo || nul
 /* ---------- fonts / PDF / preview ---------- */
 let FONTS = null, FONTS_P = null;
 const ensureFonts = () => FONTS_P || (FONTS_P = IE.loadFonts(async (f) => new Uint8Array(await (await fetch('fonts/' + f)).arrayBuffer())).then((x) => (FONTS = x)));
-function layoutDoc(doc, tpl) { tpl = tpl || S.settings.template; return IE.layoutInvoice(doc, tpl, bizProfile(), FONTS, engineHelpers(IE.normalizeTemplate(tpl))); }
+function layoutDoc(doc, tpl) { tpl = tpl || tplFor(doc); return IE.layoutInvoice(doc, tpl, bizProfile(), FONTS, engineHelpers(IE.normalizeTemplate(tpl))); }
 async function docPDF(doc, tpl) {
   await ensureFonts(); const L = layoutDoc(doc, tpl);
-  return IE.renderPDF(IE.paginate(L, tpl || S.settings.template), FONTS, { title: `${doc.number} ${doc.client?.name || ''}`, author: S.settings.business?.owner || '' });
+  return IE.renderPDF(IE.paginate(L, tpl || tplFor(doc)), FONTS, { title: `${doc.number} ${doc.client?.name || ''}`, author: S.settings.business?.owner || '' });
 }
 const docFileBase = (doc) => `${String(doc.number || DOC_LABEL[doc.docType]).replace(/\//g, '-')} ${doc.client?.name || ''}`.replace(/[\\:*?"<>|]/g, '').trim();
 async function sharePDF(doc, mode = 'share') {
@@ -2580,6 +3390,8 @@ function openDocEditor(o = {}) {
         <label class="flex items-center justify-between gap-3"><span class="text-sm font-medium">Round total to nearest rupee</span><span class="switch"><input type="checkbox" data-round ${d.roundOff ? 'checked' : ''}><span></span></span></label>
       </div>
 
+      <div class="lbl mt-5 mb-2">Design</div>
+      <select class="inp" data-f="tplRef" aria-label="Invoice design">${tplOptions(d.tplRef || '', `Client / default (${tplLabel(client(d.clientId)?.tplRef || defaultTplRef())})`)}</select>
       <div class="lbl mt-5 mb-2">Notes & terms</div>
       <div class="space-y-2"><textarea class="inp" rows="2" data-f="notes" placeholder="Notes (printed)">${esc(d.notes || '')}</textarea><textarea class="inp" rows="2" data-f="terms" placeholder="Terms (printed)">${esc(d.terms || '')}</textarea></div>
 
@@ -2757,13 +3569,18 @@ function openDocView(id) {
     </div>` : ''}
     ${type === 'credit' && doc.refNumber ? `<div class="text-[12px] mute mt-3">Against invoice <span class="num">${esc(doc.refNumber)}</span></div>` : ''}
     </div><div>
+    <div id="dvFiles"></div>
     <div class="lbl mt-4 mb-2 flex justify-between"><span>Preview</span><span class="mute normal-case tracking-normal font-normal">exactly as the PDF</span></div>
     <div id="dvPrev" style="border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.35)"></div>
     </div></div>`, { full: window.innerWidth > 900 });
   mountPreview($('#dvPrev', w), doc);
+  docFilesBox($('#dvFiles', w), doc);
   w.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     const x = b.dataset.x; const cur = normalizeDoc(S.invoices.find((i) => i.id === id) || raw);
+    if (x === 'fileOpen') return openFileViewer(b.dataset.id);
+    if (x === 'fileAttach') return pickAndUpload({ invoiceId: cur.id, clientId: cur.clientId }, () => docFilesBox($('#dvFiles', w), cur));
+    if (x === 'fileCopy') { b.disabled = true; try { const bytes = await docPDF(cur); await uploadFiles([new File([bytes], `${docFileBase(cur)}.pdf`, { type: 'application/pdf' })], { invoiceId: cur.id, clientId: cur.clientId, kind: 'invoice' }); docFilesBox($('#dvFiles', w), cur); } finally { b.disabled = false; } return; }
     if (x === 'share') sharePDF(cur, 'share');
     if (x === 'download') sharePDF(cur, 'download');
     if (x === 'open') sharePDF(cur, 'open');
@@ -2878,7 +3695,7 @@ VIEWS.invoices = function () {
     <div class="hscroll mt-3">${filters.map(([v, l]) => `<button class="chip ${flt === v ? 'on' : ''}" data-act="invFilter" data-v="${v}">${l}</button>`).join('')}</div>
     ${type === 'invoice' && list.some(canSwipePay) && !localStorage.getItem(LS_SWIPED) ? '<div class="text-[13px] mute mt-3 px-1">Tip: swipe an unpaid invoice left to record a payment.</div>' : ''}
     ${docs.length > 12 ? `<div class="mt-3">${searchField('invoices', 'Search number or client')}</div>` : ''}
-    <div class="card overflow-hidden mt-3">${list.length ? list.map((d) => `${type === 'invoice' && canSwipePay(d) ? `<div class="sw" data-swpay="${d.id}">` : ''}
+    <div class="card overflow-hidden mt-3 ${list.length > 1 ? 'rows2' : ''}">${list.length ? list.map((d) => `${type === 'invoice' && canSwipePay(d) ? `<div class="sw" data-swpay="${d.id}">` : ''}
       <button class="row" data-act="openInvoice" data-id="${d.id}" data-s="${esc([d.number, d.client.name, d.projectName, STATUS_LABEL[docStatus(d)]].join(' ').toLowerCase())}">
         <span class="flex-1 min-w-0"><span class="block num text-[13.5px] font-semibold">${esc(d.number || 'Draft')}</span>
         <span class="block text-[12.5px] mute truncate mt-0.5">${esc(d.client.name)} · ${fmtDate(d.date)}${d.dueDate && type === 'invoice' && d.totals.outstanding > 0.5 ? ' · due ' + fmtDate(d.dueDate) : ''}</span></span>
@@ -2887,6 +3704,7 @@ VIEWS.invoices = function () {
 };
 
 /* ---------- Reports tab ---------- */
+VIEWS.files = filesView;
 VIEWS.reports = function () {
   const fy = S.reportFY || fyOf(todayISO());
   const fys = [...new Set([fyOf(todayISO()), ...S.invoices.map((i) => i.fy || fyOf(i.date || todayISO()))])].sort().reverse();
@@ -2949,7 +3767,7 @@ function caPack() {
 
 /* ---------- Template designer ---------- */
 const BLOCK_NAMES = { brand: 'Header — your name & contact', rule1: 'Accent line', title: 'Document title (TAX INVOICE…)', meta: 'Invoice no. & date', billTo: 'Client block (“To,”)', rule2: 'Divider line', items: 'Items table', words: 'Amount in words', tds: 'TDS note', project: 'Project details', signature: 'Signature name', bank: 'Bank / payment block', notes: 'Notes & terms', rule3: 'Bottom line', footer: 'Footer note' };
-const PROP = { on: ['Show', 'on'], gap: ['Space above', 'num'], dx: ['Nudge left/right', 'num'], dy: ['Nudge up/down', 'num'], align: ['Alignment', 'sel:left,center,right'], nameFamily: ['Name font', 'font'], nameSize: ['Name size', 'num'], nameColor: ['Name colour', 'color'], nameGap: ['Space under name', 'num'], infoFamily: ['Contact font', 'font'], infoSize: ['Contact size', 'num'], infoLineH: ['Contact line spacing', 'num'], showAddress: ['Show address', 'bool'], showContact: ['Show email / phone / GSTIN', 'bool'], emailColor: ['Email colour', 'color'], logo: ['Logo', 'sel:none,left,center,right'], logoW: ['Logo width', 'num'], color: ['Colour', 'color'], width: ['Thickness', 'num'], inset: ['Inset from edges', 'num'], family: ['Font', 'font'], size: ['Text size', 'num'], bold: ['Bold', 'bool'], italic: ['Italic', 'bool'], showDue: ['Due date', 'auto'], dueLabel: ['Due date label', 'text'], showAddressLabel: ['“Address” label', 'bool'], showGstin: ['GST No line', 'bool'], showPan: ['PAN line', 'bool'], showState: ['State / place of supply', 'auto'], gapBeforeTax: ['Space before GST/PAN', 'num'], minAddrLines: ['Reserve address lines', 'num'], headH: ['Header row height', 'num'], rowH: ['Row height', 'num'], totalH: ['Total row height', 'num'], border: ['Border thickness', 'num'], borderColor: ['Border colour', 'color'], headFill: ['Header shading', 'color'], headBold: ['Bold header', 'bool'], descItalic: ['Italic descriptions', 'bool'], padX: ['Cell padding', 'num'], totalLabel: ['Total label', 'text'], showTotalQty: ['Total hours in TOTAL row', 'bool'], showTaxRows: ['GST rows in table', 'bool'], text: ['Text', 'text'], title: ['Heading', 'text'], labelW: ['Label column width', 'num'], showName: ['Name row', 'bool'], showFrom: ['Date (from) row', 'bool'], showTo: ['Date (to) row', 'bool'], position: ['Position', 'sel:amountCol,left,right'], titleSize: ['First line size', 'num'], titleBold: ['First line bold', 'bool'], lineSize: ['Other lines size', 'num'], lineH: ['Line spacing', 'num'], firstGap: ['Gap after first line', 'num'] };
+const PROP = { on: ['Show', 'on'], gap: ['Space above', 'num'], dx: ['Nudge left/right', 'num'], dy: ['Nudge up/down', 'num'], align: ['Alignment', 'sel:left,center,right'], nameFamily: ['Name font', 'font'], nameSize: ['Name size', 'num'], nameColor: ['Name colour', 'color'], nameGap: ['Space under name', 'num'], infoFamily: ['Contact font', 'font'], infoSize: ['Contact size', 'num'], infoLineH: ['Contact line spacing', 'num'], showAddress: ['Show address', 'bool'], showContact: ['Show email / phone / GSTIN', 'bool'], emailColor: ['Email colour', 'color'], logo: ['Logo', 'sel:none,left,center,right'], logoW: ['Logo width', 'num'], color: ['Colour', 'color'], width: ['Thickness', 'num'], inset: ['Inset from edges', 'num'], family: ['Font', 'font'], size: ['Text size', 'num'], bold: ['Bold', 'bool'], italic: ['Italic', 'bool'], showDue: ['Due date', 'auto'], dueLabel: ['Due date label', 'text'], showAddressLabel: ['“Address” label', 'bool'], showGstin: ['GST No line', 'bool'], showPan: ['PAN line', 'bool'], showState: ['State / place of supply', 'auto'], gapBeforeTax: ['Space before GST/PAN', 'num'], minAddrLines: ['Reserve address lines', 'num'], headH: ['Header row height', 'num'], rowH: ['Row height', 'num'], totalH: ['Total row height', 'num'], border: ['Border thickness', 'num'], borderColor: ['Border colour', 'color'], headFill: ['Header shading', 'color'], headBold: ['Bold header', 'bool'], descItalic: ['Italic descriptions', 'bool'], padX: ['Cell padding', 'num'], totalLabel: ['Total label', 'text'], showTotalQty: ['Total hours in TOTAL row', 'bool'], showTaxRows: ['GST rows in table', 'bool'], text: ['Text', 'text'], title: ['Heading', 'text'], labelW: ['Label column width', 'num'], showName: ['Name row', 'bool'], showFrom: ['Date (from) row', 'bool'], showTo: ['Date (to) row', 'bool'], position: ['Position', 'sel:amountCol,left,right'], titleSize: ['First line size', 'num'], titleBold: ['First line bold', 'bool'], lineSize: ['Other lines size', 'num'], lineH: ['Line spacing', 'num'], firstGap: ['Gap after first line', 'num'], band: ['Header band colour (blank = none)', 'color'], bandPad: ['Band padding below', 'num'], infoColor: ['Contact text colour', 'color'], headColor: ['Header text colour', 'color'], grid: ['Table lines', 'sel:full,rows,none'], zebra: ['Stripe every other row', 'color'] };
 function sampleDoc() {
   const last = [...S.invoices].filter((i) => (i.docType || 'invoice') === 'invoice').sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
   if (last) return normalizeDoc(last);
@@ -2957,8 +3775,10 @@ function sampleDoc() {
     lines: [{ id: 'a', kind: 'service', desc: `${S.settings.chargeLabel || 'Sound Engineer Charges'} @Rs. 800`, qty: 7.5, unit: 'hrs', rate: 800, amount: 6000 }], projectName: 'Album recording', dateFrom: todayISO(), dateTo: '', taxMode: 'none', gstRate: 18, payments: [] };
   d.totals = computeTotals(d); return d;
 }
-function openDesigner() {
-  let tpl = IE.normalizeTemplate(clean(S.settings.template || { preset: 'classic' }));
+function openDesigner(ref = 'mine') {
+  if (ref.startsWith('preset:')) ref = 'mine';
+  let tpl = IE.normalizeTemplate(clean(tplByRef(ref) || { preset: 'classic' }));
+  const tplName = tplLabel(ref);
   let sel = 'items'; let tab = 'blocks'; const doc = sampleDoc(); let dirty = false;
   let step = +(localStorage.getItem('studiolog.gridStep') || 5); let showGrid = localStorage.getItem('studiolog.grid') !== '0';
   const snap = (v) => (step > 0 ? Math.round(v / step) * step : Math.round(v * 10) / 10);
@@ -3007,7 +3827,7 @@ function openDesigner() {
   };
   const draw = () => {
     root.innerHTML = `
-      <div class="flex items-start justify-between gap-3 mb-3"><div><div class="text-[17px] font-bold tracking-tight">Invoice design</div><div class="text-[12px] mute">Tap a part of the page to edit it · drag it to move · changes apply to every PDF</div></div><button class="btn btn-ghost btn-sm" data-close>Close</button></div>
+      <div class="flex items-start justify-between gap-3 mb-3"><div><div class="text-[17px] font-bold tracking-tight">Invoice design · ${esc(tplName)}</div><div class="text-[12px] mute">Tap a part of the page to edit it · drag it to move · changes apply to every PDF</div></div><button class="btn btn-ghost btn-sm" data-close>Close</button></div>
       <div class="ed-grid">
         <div class="ed-prev order-first"><div id="dzPrev" class="dz-prev" style="border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.35);touch-action:none"></div><div class="text-[12px] mute mt-1.5 text-center">Preview uses your latest invoice. Exactly matches the PDF.</div></div>
         <div>
@@ -3036,7 +3856,7 @@ function openDesigner() {
           ${tab === 'logo' ? `<div class="card p-3 space-y-3">${S.settings.logo?.data ? `<img src="${S.settings.logo.data}" style="max-height:80px;background:#fff;border-radius:6px;padding:6px">` : '<div class="text-sm mute">No logo yet.</div>'}
             <div class="flex gap-2"><button type="button" class="btn flex-1" data-logo>Upload logo (PNG / JPG)</button>${S.settings.logo?.data ? '<button type="button" class="btn btn-danger" data-logodel>Remove</button>' : ''}</div>
             <div class="text-[12px] mute">Then choose its position under Blocks → Header → Logo.</div></div>` : ''}
-          <div class="ed-actions"><button type="button" class="btn" data-reset>Reset all</button><button type="button" class="btn btn-amber flex-1" data-savetpl>Save design</button></div>
+          <div class="ed-actions"><button type="button" class="btn" data-reset>Reset all</button><button type="button" class="btn" data-saveas>Save as new…</button><button type="button" class="btn btn-amber flex-1" data-savetpl>Save</button></div>
         </div>
       </div>`;
     mountPreview($('#dzPrev', root), () => doc, { tpl: () => tpl, hit: true, selected: () => sel, grid: () => (showGrid ? Math.max(step, 5) * (step < 5 ? 2 : 1) : 0) }).then(bindDrag);
@@ -3087,7 +3907,8 @@ function openDesigner() {
     if (t.dataset.reset !== undefined) { if (await confirmSheet('Reset design?', 'Go back to the preset’s original layout.', 'Reset', true)) { tpl = IE.normalizeTemplate({ preset: tpl.preset || 'classic' }); dirty = true; draw(); } }
     if (t.dataset.logo !== undefined) pickLogo(() => draw());
     if (t.dataset.logodel !== undefined) { putSettings((st) => { st.logo = null; }); draw(); }
-    if (t.dataset.savetpl !== undefined) { const save = clean(tpl); putSettings((st) => { st.template = save; }); dirty = false; closeSheet(w); toast('Invoice design saved.'); }
+    if (t.dataset.savetpl !== undefined) { const save = clean(tpl); putSettings((st) => { if (ref === 'mine') st.template = save; else st.templates = (st.templates || []).map((x) => (x.id === ref ? { ...x, tpl: save } : x)); }); dirty = false; closeSheet(w); toast(`Saved <b>${esc(tplName)}</b>.`); }
+    if (t.dataset.saveas !== undefined) { const name = await askText('Save as a new template', 'Template name', `${tplName} copy`); if (!name) return; const id = newId(); const save = clean(tpl); putSettings((st) => { st.templates = [...(st.templates || []), { id, name, tpl: save }]; }); dirty = false; closeSheet(w); toast(`Saved as <b>${esc(name)}</b>.`, { actions: [{ label: 'Make default', fn: () => putSettings((st) => { st.defaultTpl = id; }) }] }); }
   });
   w.addEventListener('click', async (e) => { if (dirty && (e.target === w || e.target.closest('[data-close]'))) { e.stopImmediatePropagation(); e.preventDefault(); if (await confirmSheet('Discard design changes?', 'You have unsaved changes to the invoice design.', 'Discard', true)) { dirty = false; closeSheet(w); } } }, true);
   draw();
@@ -3119,7 +3940,7 @@ function openOnboarding() {
       ${step === 3 ? `<div class="grid grid-cols-2 gap-2"><div><label class="fl">Invoice prefix</label><input class="inp num" data-s="invoicePrefix" value="${esc(st0.invoicePrefix || 'SP')}"></div><div><label class="fl">Next number (FY ${fyOf(todayISO())})</label><input class="inp num" type="number" data-seq0 value="${+((st0.invoiceSeq || {})[fyOf(todayISO())]) || 1}"></div>
         <div><label class="fl">Standard rate ₹/hr</label><input class="inp num" type="number" data-s="standardRate" value="${st0.standardRate || 800}"></div><div><label class="fl">Payment terms (days)</label><input class="inp num" type="number" data-s="dueDays" value="${st0.dueDays ?? 0}"></div></div>
         <div class="text-[12px] mute">Numbers look like <span class="num" style="color:var(--text)">${esc(st0.invoicePrefix || 'SP')}/${fyOf(todayISO())}/${String(+((st0.invoiceSeq || {})[fyOf(todayISO())]) || 1).padStart(3, '0')}</span> and restart each April.</div>` : ''}
-      ${step === 4 ? `<div class="grid grid-cols-2 gap-2">${Object.entries(IE.PRESETS).map(([k, p]) => `<button type="button" class="card p-3 text-left ${((st0.template || {}).preset || 'classic') === k ? 'ring' : ''}" data-pre="${k}" style="${((st0.template || {}).preset || 'classic') === k ? 'border-color:var(--amber)' : ''}"><div class="font-semibold text-sm">${p.name}</div><div class="text-[12px] mute mt-1">${k === 'classic' ? 'Bordered table, serif headings, US Letter' : 'Clean sans, A4, rate & SAC columns'}</div></button>`).join('')}</div>
+      ${step === 4 ? `<div class="grid grid-cols-2 gap-2">${Object.entries(IE.PRESETS).map(([k, p]) => `<button type="button" class="card p-3 text-left ${((st0.template || {}).preset || 'classic') === k ? 'ring' : ''}" data-pre="${k}" style="${((st0.template || {}).preset || 'classic') === k ? 'border-color:var(--amber)' : ''}"><div class="font-semibold text-sm">${p.name}</div><div class="text-[12px] mute mt-1">${esc(p.desc || '')}</div></button>`).join('')}</div>
         <button type="button" class="btn w-full" data-logo>${st0.logo?.data ? 'Change logo' : 'Add a logo (optional)'}</button><div class="text-[12px] mute">You can fine-tune every detail later in Settings → Invoice design.</div>` : ''}
       </div>
       <div class="flex gap-2 mt-5">${step ? '<button class="btn" data-back>Back</button>' : ''}<button class="btn btn-amber flex-1" data-next>${step === steps.length - 1 ? 'Finish' : 'Next'}</button></div>`;
@@ -3154,12 +3975,13 @@ VIEWS.settings = function () {
     </section>
     <section class="card p-4">
       <div class="lbl mb-3">Account</div>
-      ${S.mode === 'cloud' ? `<div class="text-sm"><span class="mute">Signed in as</span> <b>${esc(S.email)}</b></div>${fb?.auth?.currentUser && !fb.auth.currentUser.emailVerified ? `<div class="flex items-center justify-between gap-2 mt-2 text-[13px]"><span style="color:var(--warning)">Email not confirmed yet</span><button class="btn btn-sm" data-act="resendVerify">Resend link</button></div>` : ''}<div class="text-[12px] mute mt-1">Cloud is the source of truth · offline cache ${persistNote ? esc(persistNote) : 'on'}.</div><div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm" data-act="signOut">Sign out</button><button class="btn btn-sm" data-act="onboard">Run setup again</button><button class="btn btn-sm btn-danger" data-act="deleteAccount">Delete account</button></div>`
-        : `<div class="text-sm">Local-only mode — data stays in this browser.</div>${FB_READY ? `<button class="btn btn-sm btn-amber mt-3" data-act="goSignIn">Sign in to sync</button>` : ''}`}
+      ${S.mode === 'cloud' ? `<div class="text-sm"><span class="mute">Signed in as</span> <b>${esc(S.email)}</b></div>${fb?.auth?.currentUser && !fb.auth.currentUser.emailVerified ? `<div class="flex items-center justify-between gap-2 mt-2 text-[13px]"><span style="color:var(--warning)">Email not confirmed yet</span><button class="btn btn-sm" data-act="resendVerify">Resend link</button></div>` : ''}<div class="text-[12px] mute mt-1">Cloud is the source of truth · offline cache ${persistNote ? esc(persistNote) : 'on'}.</div>${signInMethods()}<div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm" data-act="signOut">Sign out</button><button class="btn btn-sm" data-act="onboard">Run setup again</button><button class="btn btn-sm btn-danger" data-act="deleteAccount">Delete account</button></div>`
+        : S.mode === 'demo' ? `<div class="text-sm"><b>You’re exploring the demo.</b> Changes aren’t saved — try anything.</div><div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm btn-amber" data-act="exitDemo">Create free account</button><button class="btn btn-sm" data-act="exitDemo">Exit demo</button></div>`
+        : `<div class="text-sm"><b>Guest mode</b> — your data stays on this device only.</div><div class="text-[13px] mute mt-1">Create an account to sync across devices and keep it safe. Your guest data comes with you.</div>${FB_READY ? `<button class="btn btn-sm btn-amber mt-3" data-act="goSignIn">Create account or sign in</button>` : ''}`}
     </section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Packages</div><div class="text-[14px]">${packages().length ? packages().map((p) => esc(p.name)).join(', ') : 'None yet'}</div><div class="text-[12px] mute mt-0.5">Group entries (e.g. old data) and keep them out of Board totals</div></div><button class="btn btn-sm" data-act="packages">Manage</button></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Profile</div><div class="flex items-center gap-2 font-semibold"><span style="width:10px;height:10px;border-radius:50%;background:${activeProfile().color}"></span>${esc(activeProfile().name)}</div><div class="text-[12px] mute mt-0.5">${profilesList().length} profile${profilesList().length === 1 ? '' : 's'} · everything below is for this profile only</div></div><button class="btn btn-sm" data-act="profiles">Manage</button></div></section>
-    <button class="btn btn-amber w-full mt-3" data-act="designer">Invoice design — edit every detail of the PDF</button>
+    <button class="btn btn-amber w-full mt-3" data-act="templates">Invoice templates — choose, edit, import</button>
     ${sec('Business profile (prints on invoices)', `${field('business.owner', 'Your name (header)', b.owner)}${field('business.name', 'Business / brand', b.name)}<div><label class="fl">Address</label><textarea class="inp" rows="2" data-setting="business.address">${esc(b.address || '')}</textarea></div><div class="grid grid-cols-2 gap-2">${field('business.phone', 'Phone', b.phone, 'tel')}${field('business.email', 'Email', b.email, 'email')}</div>
       <div><label class="fl">Bank / payment block (first line prints bold)</label><textarea class="inp" rows="6" data-setting="business.payment">${esc(b.payment || '')}</textarea></div>`, true)}
     ${sec('GST & tax', `${sw('business.gstRegistered', 'GST-registered', b.gstRegistered, 'Enables GST on invoices and the TAX INVOICE title')}
@@ -3207,6 +4029,7 @@ function saveFile(name, text, mime) {
 function exportJSON() {
   const data = { app: 'StudioLog', brand: S.settings.business?.name || '', version: APP_VERSION, exportedAt: new Date().toISOString(), clients: S.clients, entries: S.entries, invoices: S.invoices, settings: S.settings };
   saveFile(`studiolog-backup-${activeProfile().name.replace(/[^\w-]+/g, '-')}-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  localStorage.setItem(bkKey('last'), todayISO());
 }
 function exportCSV() {
   const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -3289,6 +4112,17 @@ const ACTIONS = {
   nav: (d) => { if (d.v === S.view) { scrollTo({ top: 0, behavior: RM.matches ? 'auto' : 'smooth' }); return; } go(d.v); },
   go: (d) => go(d.v),
   goSettingsDemo: () => go('settings'),
+  linkGoogle: () => linkGoogle(),
+  search: () => openSearch(),
+  fileUpload: () => pickAndUpload({}),
+  fileOpen: (d) => openFileViewer(d.id),
+  fileKind: (d) => { S.fileKind = d.v; S.anim = 'list'; render(true); },
+  fileZip: () => downloadAllFiles(),
+  templates: () => openTemplates(),
+  remindDoc: (d) => remindNow(d.id),
+  backupNow: () => backupNow(),
+  backupLater: () => { localStorage.setItem(bkKey('snooze'), isoDate(addDays(new Date(), 7))); render(true); },
+  allUnpaid: () => { S.docType = 'invoice'; S.invFilter = 'open'; go('invoices'); },
   resendVerify: () => resendVerify(),
   deleteAccount: () => deleteAccount(),
   more: () => openMore(),
@@ -3314,7 +4148,8 @@ const ACTIONS = {
   packages: () => openPackages(),
   invFilter: (d) => { S.invFilter = d.v; S.anim = 'list'; render(true); },
   openInvoice: (d) => openDocView(d.id),
-  profiles: () => openProfiles(),
+  profiles: () => (S.mode === 'demo' ? toast('Profiles keep studio, live and personal work apart — available once you create an account.', { kind: 'info' }) : openProfiles()),
+  exitDemo: () => exitDemo(),
   docType: (d) => { S.docType = d.v; S.invFilter = 'all'; S.anim = 'list'; render(true); },
   newDoc: (d) => openDocEditor({ type: d.v }),
   designer: () => openDesigner(),
@@ -3360,7 +4195,7 @@ $('#importFile').addEventListener('change', (e) => { const f = e.target.files[0]
 /* ------------------------------ auth & boot ------------------------------ */
 function show(id) { ['splash', 'auth', 'app'].forEach((x) => $('#' + x).classList.toggle('hidden', x !== id)); }
 function authError(msg) { const el = $('#authErr'); el.textContent = msg; el.classList.toggle('hidden', !msg); }
-const AUTH_MSG = { 'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email.', 'auth/email-already-in-use': 'That email already has an account — sign in instead.', 'auth/weak-password': 'Password needs at least 6 characters.', 'auth/invalid-email': 'That email looks off.', 'auth/network-request-failed': 'No connection — try again online.', 'auth/too-many-requests': 'Too many attempts. Wait a minute and retry.', 'auth/operation-not-allowed': 'Enable Email/Password sign-in in Firebase Auth.', 'auth/requires-recent-login': 'For safety, sign out and back in, then try again.', 'auth/missing-password': 'Enter your password.' };
+const AUTH_MSG = { 'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email.', 'auth/email-already-in-use': 'That email already has an account — sign in instead.', 'auth/weak-password': 'Password needs at least 6 characters.', 'auth/invalid-email': 'That email looks off.', 'auth/network-request-failed': 'No connection — try again online.', 'auth/too-many-requests': 'Too many attempts. Wait a minute and retry.', 'auth/operation-not-allowed': 'Enable Email/Password sign-in in Firebase Auth.', 'auth/requires-recent-login': 'For safety, sign out and back in, then try again.', 'auth/unauthorized-domain': 'This site isn’t allowed yet: Firebase → Authentication → Settings → Authorized domains → add it.', 'auth/account-exists-with-different-credential': 'That email already has a password account. Sign in with your password, then use Settings → Link Google.', 'auth/credential-already-in-use': 'That Google account already has its own StudioLog account.', 'auth/popup-blocked': 'The sign-in window was blocked — allow pop-ups and try again.', 'auth/missing-password': 'Enter your password.' };
 
 function showAuth(notice) {
   stopCloud(); S.mode = null; show('auth');
@@ -3395,6 +4230,8 @@ $('#aReset').addEventListener('click', async () => {
   try { await fb.A.sendPasswordResetEmail(fb.auth, email); authError(''); toast('Reset link sent — check your inbox.', { kind: 'info' }); }
   catch (err) { authError(AUTH_MSG[err.code] || err.message); }
 });
+$('#aGoogle').addEventListener('click', () => googleSignIn());
+$('#aDemo').addEventListener('click', () => startDemo());
 $('#aLocal').addEventListener('click', () => { localStorage.setItem(LS.mode, 'local'); startLocal(); });
 
 /* ---------- profiles: separate workspaces under one login ---------- */
@@ -3533,6 +4370,7 @@ async function initFirebase() {
   try { await F.enableIndexedDbPersistence(db); }
   catch (e) { persistNote = e.code === 'failed-precondition' ? 'off (app open in another tab)' : e.code === 'unimplemented' ? 'not supported in this browser' : e.code || 'off'; }
   fb = { app, auth, db, A, F };
+  A.getRedirectResult(auth).catch((err) => authError(AUTH_MSG[err.code] || err.message));
 }
 
 async function boot() {
