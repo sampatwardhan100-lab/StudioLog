@@ -380,7 +380,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.5.1';
+const APP_VERSION = '2.6.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -935,6 +935,8 @@ function boardOverview(k) {
       ${kpi('Unbilled', inr(k.unAmt), `${k.unCount} item${k.unCount === 1 ? '' : 's'} · <span class="num">${hrs(k.unHrs)}</span>`, 'var(--amber)')}
       ${kpi('Pending invoices', inr(k.pending), `${k.pendingCount} awaiting payment`, 'var(--sky)')}
     </section>
+    ${followUps()}
+    ${backupNudge()}
     ${out.length ? `<button class="w-full text-left text-[13px] mute mt-2 px-1 flex items-center gap-1.5" style="min-height:40px" data-act="packages"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/></svg><span>Not counted: <b class="num">${out.length}</b> entries · <span class="num">${inr(sum(out, (e) => e.amount))}</span> kept apart or hidden — manage</span></button>` : ''}
     <div class="flex items-center justify-between mt-5 mb-2 gap-2">
       <div class="lbl px-1">Totals by</div>
@@ -1161,7 +1163,7 @@ function quickExamples() {
   const top = [...S.clients].filter((c) => !c.hidden).sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0));
   const nm = (c) => (c?.aliases?.[0] || c?.name || '').trim();
   const a = nm(top[0]) || 'Asha', b = nm(top[1]) || 'Blue Room', c = nm(top[2]) || a;
-  return [`Today ${a} 3h vocal recording`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
+  return [`Today ${a} 3h mix`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
 }
 async function resendVerify() {
   try { await fb.A.sendEmailVerification(fb.auth.currentUser); toast('Link sent — check your inbox (and spam).', { kind: 'info' }); }
@@ -1178,6 +1180,7 @@ async function exportEverything() {
     out.profiles.push(prof);
   }
   saveFile(`studiolog-full-backup-${todayISO()}.json`, JSON.stringify(out, null, 2), 'application/json');
+  profilesList().forEach((p) => localStorage.setItem(`studiolog.backup.last.${p.id}`, todayISO()));
 }
 async function deleteAccount() {
   if (S.mode !== 'cloud' || !fb?.auth?.currentUser) return;
@@ -1217,6 +1220,93 @@ async function deleteAccount() {
   };
 }
 
+
+/* ============================ follow-ups, retainers, backup nudge ============================ */
+const daysSince = (iso) => (iso ? Math.round((fromISO(todayISO()) - fromISO(iso)) / 864e5) : 0);
+const agoTxt = (n) => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`);
+/* unpaid invoices, oldest first — includes kept-apart packages, because money owed is money owed */
+function followUps() {
+  const docs = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5)
+    .sort((a, b) => (a.dueDate || a.date || '').localeCompare(b.dueDate || b.date || ''));
+  const drafts = allDocs('invoice').filter((d) => d.status === 'draft' && rawDoc(d.id)?.retainer);
+  if (!docs.length && !drafts.length) return '';
+  const row = (d) => {
+    const late = d.dueDate ? daysSince(d.dueDate) : daysSince(d.date); const r = rawDoc(d.id)?.remindedAt;
+    return `<div class="row" style="gap:10px">
+      <button class="flex-1 min-w-0 text-left" data-act="openInvoice" data-id="${d.id}" style="min-height:44px">
+        <span class="flex items-baseline justify-between gap-2"><span class="font-semibold truncate">${esc(d.client.name)}</span><span class="num font-semibold flex-none">${inr(d.totals.outstanding)}</span></span>
+        <span class="block text-[12px] mute truncate mt-0.5"><span class="num">${esc(d.number)}</span> · <span style="color:${late > 30 ? 'var(--danger)' : late > 0 ? 'var(--warning)' : 'inherit'}">${d.dueDate && late > 0 ? `${late} days overdue` : `sent ${agoTxt(daysSince(d.date))}`}</span>${r ? ` · reminded ${agoTxt(daysSince(r))}` : ''}</span>
+      </button>
+      <button class="btn btn-sm" data-act="remindDoc" data-id="${d.id}" aria-label="Send ${esc(d.client.name)} a reminder on WhatsApp">Remind</button>
+    </div>`;
+  };
+  return `
+    <div class="flex items-end justify-between mt-5 mb-2 px-1"><div class="lbl">To follow up</div>${docs.length ? `<div class="text-[12px] mute"><span class="num">${inr(sum(docs, (d) => d.totals.outstanding))}</span> unpaid</div>` : ''}</div>
+    ${drafts.map((d) => `<button class="card w-full text-left px-4 py-3 mb-2 flex items-center gap-3" data-act="openInvoice" data-id="${d.id}" style="border-color:var(--accent)"><span class="ei" style="display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg></span><span class="flex-1 min-w-0"><span class="block font-semibold">Retainer ready · ${esc(d.client.name)}</span><span class="block text-[13px] mute">${esc(d.lines[0]?.desc || '')} · <span class="num">${inr(d.totals.total)}</span> — check and issue</span></span></button>`).join('')}
+    ${docs.length ? `<div class="card overflow-hidden">${docs.slice(0, 5).map(row).join('')}</div>${docs.length > 5 ? `<button class="btn btn-ghost btn-sm mt-1" data-act="allUnpaid">All ${docs.length} unpaid →</button>` : ''}` : ''}`;
+}
+function remindNow(id) {
+  const d = allDocs('invoice').find((x) => x.id === id); if (!d) return;
+  window.open(waLink(d, reminderText(d)), '_blank');
+  const r = rawDoc(id); if (r) commit([{ col: 'invoices', obj: { ...r, remindedAt: todayISO() } }]);
+  toast(`Reminder opened in WhatsApp for <b>${esc(d.client.name)}</b>.`, { timeout: 4000 });
+}
+
+/* monthly retainers: drafted automatically for you to check and issue */
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function retainerFields(c) {
+  const r = c.retainer || {}; const on = !!r.on;
+  return `<div class="well px-3 py-3">
+    <label class="flex items-center justify-between gap-3"><span><span class="block text-[15px] font-medium">Monthly retainer</span><span class="block text-[13px] mute">Draft an invoice for a fixed amount every month</span></span><span class="switch"><input type="checkbox" name="retOn" ${on ? 'checked' : ''}><span></span></span></label>
+    <div id="retBox" class="space-y-3 mt-3 ${on ? '' : 'hidden'}">
+      <div class="grid grid-cols-2 gap-2"><div><label class="fl">Amount ₹</label><input class="inp num" name="retAmt" type="number" inputmode="decimal" value="${esc(r.amount || '')}" placeholder="50000"></div><div><label class="fl">Draft on day</label><input class="inp num" name="retDay" type="number" inputmode="numeric" min="1" max="28" value="${esc(r.day || 1)}"></div></div>
+      <div><label class="fl">Line on the invoice</label><input class="inp" name="retLabel" value="${esc(r.label || 'Retainer')}" placeholder="Retainer"><div class="text-[12px] mute mt-1">Prints as “${esc(MONTHS_LONG[new Date().getMonth()])} ${esc(r.label || 'Retainer')}”.</div></div>
+      <div><label class="fl">Bill for</label><select class="inp" name="retFor"><option value="prev" ${r.billFor !== 'this' ? 'selected' : ''}>The month just ended (e.g. on 1 Dec, bill November)</option><option value="this" ${r.billFor === 'this' ? 'selected' : ''}>The current month (in advance)</option></select></div>
+    </div></div>`;
+}
+function readRetainer(f, c) {
+  if (!f.retOn.checked) return c.retainer ? { ...c.retainer, on: false } : undefined;
+  const amt = toNum(f.retAmt.value); if (!(amt > 0)) return c.retainer ? { ...c.retainer, on: false } : undefined;
+  return { on: true, amount: amt, day: Math.min(28, Math.max(1, Math.round(toNum(f.retDay.value) || 1))), label: f.retLabel.value.trim() || 'Retainer', billFor: f.retFor.value, last: c.retainer?.last || todayISO().slice(0, 7) }; // first automatic draft: next due day
+}
+let retChecked = '';
+function runRetainers(force) {
+  const ready = S.mode === 'local' || (S.mode === 'cloud' && S.synced.clients && S.synced.invoices && S.synced.settings);
+  if (!ready) return;
+  const t = new Date(); const ym = isoDate(t).slice(0, 7); const key = `${S.profile}:${ym}:${t.getDate()}`;
+  if (retChecked === key && !force) return; retChecked = key;
+  const made = [];
+  S.clients.filter((c) => c.retainer?.on && !c.hidden).forEach((c) => {
+    const r = c.retainer; if (r.last === ym || t.getDate() < (r.day || 1)) return;
+    const id = `ret_${c.id}_${ym}`; if (S.invoices.some((i) => i.id === id)) { commit([{ col: 'clients', obj: { ...c, retainer: { ...r, last: ym } } }]); return; }
+    const m = r.billFor === 'this' ? new Date(t.getFullYear(), t.getMonth(), 1) : new Date(t.getFullYear(), t.getMonth() - 1, 1);
+    const mEnd = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+    const doc = newDocDraft({ type: 'invoice', clientId: c.id });
+    Object.assign(doc, { id, retainer: true, projectName: `${MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}`, dateFrom: isoDate(m), dateTo: isoDate(mEnd),
+      lines: [{ id: newId(), kind: 'flat', desc: `${MONTHS_LONG[m.getMonth()]} ${r.label || 'Retainer'}`, sac: S.settings.business?.sac || '', qty: 1, unit: '', rate: r.amount, amount: r.amount, entryIds: [] }] });
+    saveDocRaw(doc, [{ col: 'clients', obj: { ...c, retainer: { ...r, last: ym } } }]);
+    made.push(doc);
+  });
+  if (made.length) toast(`${made.length === 1 ? `Retainer invoice drafted for <b>${esc(client(made[0].clientId)?.name || '')}</b>` : `${made.length} retainer invoices drafted`} — check and issue.`, { timeout: 9000, actions: [{ label: 'Open', fn: () => openDocView(made[0].id) }] });
+}
+
+/* backup nudge: every two weeks, snooze for a week */
+const bkKey = (k) => `studiolog.backup.${k}.${S.profile}`;
+function backupNudge() {
+  if (S.entries.length + S.invoices.length < 10) return '';
+  const last = localStorage.getItem(bkKey('last')); const snooze = localStorage.getItem(bkKey('snooze'));
+  if ((last && daysSince(last) < 14) || (snooze && snooze > todayISO())) return '';
+  return `<div class="card px-4 py-3 mt-3 flex items-center gap-3">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--warning);flex:none" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+    <span class="flex-1 min-w-0 text-[14px] leading-snug"><b>Back up your data</b><span class="block mute">${last ? `Last backup ${agoTxt(daysSince(last))}` : 'No backup saved from this device yet'}</span></span>
+    <button class="btn btn-sm btn-amber" data-act="backupNow">Back up</button><button class="btn btn-sm btn-ghost" data-act="backupLater">Later</button>
+  </div>`;
+}
+async function backupNow() {
+  try { if (S.mode === 'cloud') await exportEverything(); else exportJSON(); toast('Backup saved. Keep it somewhere safe, like Files or Drive.', { timeout: 5000 }); render(true); }
+  catch (err) { toast('Backup failed: ' + esc(err.message), { kind: 'err' }); }
+}
+
 /* ------------------------------ rendering ------------------------------ */
 let rafId = 0;
 function scheduleRender() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => render()); }
@@ -1234,6 +1324,7 @@ function render(force) {
   const qi = $('#qInput'); if (qi && !qi.value) qi.placeholder = quickExamples()[0];
   applySearch();
   if (S.anim) { const k = S.anim; S.anim = null; animateIn(k); }
+  runRetainers();
   { const ap = activeProfile(); $('#bizName').innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${ap.color};display:inline-block"></span>${esc(ap.name)}<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`; $('#appHeader').style.borderTopColor = profilesList().length > 1 ? ap.color : 'transparent'; }
   maybeOnboard();
   renderSync();
@@ -1758,6 +1849,7 @@ function openClientModal(c) {
       <div class="grid grid-cols-2 gap-2"><div><label class="fl">Client GST No</label><input class="inp num" name="gstin" value="${esc(c.gstin || '')}" placeholder="27XXXXX1234X1ZX" autocapitalize="characters"></div><div><label class="fl">Client PAN</label><input class="inp num" name="pan" value="${esc(c.pan || '')}" placeholder="XXXXX1234X" autocapitalize="characters"></div></div>
       <div><label class="fl">State (sets CGST/SGST vs IGST)</label><select class="inp" name="state">${stateOpts(c.state || stateFromGstin(c.gstin))}</select></div>
       <div><label class="fl">Notes</label><textarea class="inp" name="notes" rows="2">${esc(c.notes)}</textarea></div>
+      ${retainerFields(c)}
       <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide this client</span><span class="block text-[13px] mute">Left out of Board totals and moved to “Hidden” in Clients</span></span><span class="switch"><input type="checkbox" name="hidden" ${c.hidden ? 'checked' : ''}><span></span></span></label>
       <div class="flex gap-2 pt-1">
         ${!isNew ? `<button type="button" class="btn btn-danger" id="cDel">Delete</button>` : ''}
@@ -1767,6 +1859,7 @@ function openClientModal(c) {
     </form>`);
   const f = $('#clientForm', w);
   $$('[data-rate]', w).forEach((b) => (b.onclick = () => { f.rate.value = b.dataset.rate; }));
+  f.retOn.onchange = () => $('#retBox', w).classList.toggle('hidden', !f.retOn.checked);
   if (!isNew) $('#cDel', w).onclick = async () => {
     if (count) { toast(`Can’t delete — ${count} entries use this client. Delete or move them first.`, { kind: 'warn' }); return; }
     if (await confirmSheet('Delete client?', `Remove <b>${esc(c.name)}</b>?`, 'Delete', true)) { commit([{ col: 'clients', id: c.id, del: true }]); closeSheet(w); }
@@ -1774,8 +1867,10 @@ function openClientModal(c) {
   f.onsubmit = (ev) => {
     ev.preventDefault();
     const name = f.name.value.trim(); if (!name) return;
-    const obj = { ...c, id: c.id || newId(), name, aliases: f.aliases.value.split(',').map((x) => x.trim()).filter(Boolean), rate: toNum(f.rate.value) || 800, phone: f.phone.value.trim(), billing: f.billing.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(), state: f.state.value || stateFromGstin(f.gstin.value), email: f.email.value.trim(), notes: f.notes.value.trim(), hidden: f.hidden.checked || undefined };
+    const obj = { ...c, id: c.id || newId(), name, aliases: f.aliases.value.split(',').map((x) => x.trim()).filter(Boolean), rate: toNum(f.rate.value) || 800, phone: f.phone.value.trim(), billing: f.billing.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(), state: f.state.value || stateFromGstin(f.gstin.value), email: f.email.value.trim(), notes: f.notes.value.trim(), hidden: f.hidden.checked || undefined, retainer: readRetainer(f, c) };
     commit([{ col: 'clients', obj }]); closeSheet(w); toast(isNew ? `Added ${esc(name)}.` : 'Saved.', { timeout: 2500 });
+    if (obj.retainer?.on && !c.retainer?.on) { const r = obj.retainer; const t = new Date(); const nx = new Date(t.getFullYear(), t.getMonth() + 1, r.day); const m = r.billFor === 'this' ? nx : new Date(nx.getFullYear(), nx.getMonth() - 1, 1);
+      toast(`Retainer on. First draft: <b>${fmtDate(isoDate(nx), true)}</b> for ${MONTHS_LONG[m.getMonth()]} — ${inr(r.amount)}.`, { timeout: 7000 }); }
   };
 }
 
@@ -3207,6 +3302,7 @@ function saveFile(name, text, mime) {
 function exportJSON() {
   const data = { app: 'StudioLog', brand: S.settings.business?.name || '', version: APP_VERSION, exportedAt: new Date().toISOString(), clients: S.clients, entries: S.entries, invoices: S.invoices, settings: S.settings };
   saveFile(`studiolog-backup-${activeProfile().name.replace(/[^\w-]+/g, '-')}-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  localStorage.setItem(bkKey('last'), todayISO());
 }
 function exportCSV() {
   const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -3289,6 +3385,10 @@ const ACTIONS = {
   nav: (d) => { if (d.v === S.view) { scrollTo({ top: 0, behavior: RM.matches ? 'auto' : 'smooth' }); return; } go(d.v); },
   go: (d) => go(d.v),
   goSettingsDemo: () => go('settings'),
+  remindDoc: (d) => remindNow(d.id),
+  backupNow: () => backupNow(),
+  backupLater: () => { localStorage.setItem(bkKey('snooze'), isoDate(addDays(new Date(), 7))); render(true); },
+  allUnpaid: () => { S.docType = 'invoice'; S.invFilter = 'open'; go('invoices'); },
   resendVerify: () => resendVerify(),
   deleteAccount: () => deleteAccount(),
   more: () => openMore(),
