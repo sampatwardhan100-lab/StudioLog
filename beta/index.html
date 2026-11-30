@@ -1061,7 +1061,7 @@ function openSlice(kind, key) {
 /* packages: named groups (e.g. "Old data FY26-27"); "kept apart" ones don't count on the Board */
 function pkgStats(p) {
   const es = S.entries.filter((e) => e.pkg === p.id); const docs = allDocs('invoice').filter((d) => rawDoc(d.id)?.pkg === p.id && !['draft', 'cancelled'].includes(d.status));
-  return { n: es.length, hours: sum(es.filter((e) => e.type === 'session'), (e) => e.hours), value: sum(es.filter((e) => e.status !== 'Later'), (e) => e.amount), unbilled: sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount), docs: docs.length, due: sum(docs, (d) => d.totals.outstanding), from: es.map((e) => e.date).sort()[0], to: es.map((e) => e.date).sort().pop() };
+  return { n: es.length, hours: sum(es.filter((e) => e.type === 'session'), (e) => e.hours), value: sum(es.filter((e) => e.status !== 'Later' && e.status !== 'Booked'), (e) => e.amount), unbilled: sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount), docs: docs.length, due: sum(docs, (d) => d.totals.outstanding), from: es.map((e) => e.date).sort()[0], to: es.map((e) => e.date).sort().pop() };
 }
 function openPackages() {
   const ps = packages();
@@ -1205,7 +1205,7 @@ function renderSelBar() {
           toast(`${n} deleted.`, { kind: 'info', actions: [{ label: 'Undo', fn: () => commit(before.map((x) => ({ col: 'entries', obj: x }))) }] });
           return;
         }
-        commit(before.map((x) => ({ col: 'entries', obj: { ...x, status: st, settledAt: st === 'Settled' ? (x.settledAt || todayISO()) : null, invoiceId: st === 'Unbilled' || st === 'Later' ? null : x.invoiceId } })));
+        commit(before.map((x) => ({ col: 'entries', obj: { ...x, status: st, settledAt: st === 'Settled' ? (x.settledAt || todayISO()) : null, invoiceId: st === 'Unbilled' || st === 'Later' || st === 'Booked' ? null : x.invoiceId } })));
         closeSheet(w); end();
         toast(`${n} set to ${st}.`, { actions: [{ label: 'Undo', fn: () => commit(before.map((x) => ({ col: 'entries', obj: x }))) }] });
       });
@@ -1870,7 +1870,7 @@ function filesView() {
   return `
     <div class="cols cols-side"><div class="side">
       <div class="grid grid-cols-2 gap-2"><button class="btn btn-amber" data-act="fileUpload">Upload PDFs</button><button class="btn" data-act="fileZip" ${all.length ? '' : 'disabled'}>Download all</button></div>
-      <div class="text-[12px] mute mt-2 px-1">${all.length} file${all.length === 1 ? '' : 's'} · ${fmtSize(total)} · PDFs and photos up to 10 MB each. ${S.mode === 'cloud' ? 'Saved to your account.' : S.mode === 'demo' ? 'Demo — not saved.' : 'Guest mode — saved on this device only.'}</div>
+      <div class="text-[12px] mute mt-2 px-1">${all.length ? `${all.length} file${all.length === 1 ? '' : 's'} · ${fmtSize(total)} · ` : ''}PDFs and photos up to 10 MB each. ${S.mode === 'cloud' ? 'Saved to your account.' : S.mode === 'demo' ? 'Demo — not saved.' : 'Guest mode — saved on this device only.'}</div>
       ${all.length ? `<div class="mt-3">${searchField('files', 'Search names, clients, invoice no. or text inside')}</div>
       <div class="hscroll mt-2">${[['all', 'All'], ...Object.entries(FILE_KINDS)].map(([v, l]) => `<button class="chip ${k === v ? 'on' : ''}" data-act="fileKind" data-v="${v}">${l} <span class="mute" style="margin-left:4px">${v === 'all' ? all.length : all.filter((f) => f.kind === v).length}</span></button>`).join('')}</div>` : ''}
     </div><div>
@@ -2080,6 +2080,13 @@ const DEFAULT_SHORTCUTS = [{ id: 'd1', label: 'New quotation', action: 'quote' }
 const SC_ACTIONS = { log: 'Log it straight away', fill: 'Put it in the bar (I’ll finish it)', quote: 'New quotation', invoice: 'New invoice', open: 'Open a screen' };
 const SC_SCREENS = { ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings', search: 'Search', upload: 'Upload PDFs', templates: 'Invoice templates', newEntry: 'Manual entry' };
 const shortcuts = () => S.settings.shortcuts || DEFAULT_SHORTCUTS;
+function scDesc(x) {
+  const same = (t) => (t || '').toLowerCase() === (x.label || '').toLowerCase();
+  if (x.action === 'log' || x.action === 'fill') return `${x.action === 'log' ? 'Logs' : 'Fills the bar with'}: ${x.text || '—'}`;
+  if (x.action === 'open') return same(SC_SCREENS[x.view]) ? 'Opens a screen' : `Opens ${SC_SCREENS[x.view] || x.view}`;
+  const what = x.action === 'quote' ? 'quotation' : 'invoice';
+  return x.clientId ? `New ${what} for ${clientName(x.clientId)}` : same(`New ${what}`) ? 'Asks for the client' : `New ${what}`;
+}
 function frequentEntries(limit = 4) {
   const since = isoDate(addDays(new Date(), -120)); const m = new Map();
   S.entries.filter((e) => e.date >= since && e.type === 'session' && e.clientId && e.hours > 0 && ['Unbilled', 'Invoiced', 'Settled'].includes(e.status)).forEach((e) => {
@@ -2115,7 +2122,7 @@ function openShortcuts() {
     <button class="btn btn-amber w-full mt-3" data-sc="new">+ New shortcut</button>
     ${S.freq?.length ? `<div class="lbl mt-5 mb-2">Suggested from your entries</div><div class="card overflow-hidden">${S.freq.map((f, i) => `<div class="row" style="min-height:56px"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(f.label)}</span><span class="block text-[12px] mute truncate">${esc(f.text)} · used ${f.n}×</span></span><button class="btn btn-sm" data-sc="adopt" data-i="${i}">Add</button></div>`).join('')}</div>` : ''}
     <div class="text-[12px] mute mt-3 leading-relaxed">Tip: on iPhone, the Shortcuts app can open a link like <span class="num">…/StudioLog/?log=Today TML 4h edit</span> — add it to your Home Screen for a one-tap icon.</div>`);
-  const draw = () => { $('#scList', w).innerHTML = list.length ? `<div class="card overflow-hidden">${list.map((x, i) => `<div class="row" style="gap:6px;min-height:56px"><button class="flex-1 min-w-0 text-left" data-sc="edit" data-i="${i}" style="min-height:44px"><span class="block font-semibold truncate">${esc(x.label)}</span><span class="block text-[12px] mute truncate">${esc(SC_ACTIONS[x.action] || '')}${x.text ? ' · ' + esc(x.text) : x.view ? ' · ' + esc(SC_SCREENS[x.view] || x.view) : x.clientId ? ' · ' + esc(clientName(x.clientId)) : ''}</span></button>
+  const draw = () => { $('#scList', w).innerHTML = list.length ? `<div class="card overflow-hidden">${list.map((x, i) => `<div class="row" style="gap:6px;min-height:56px"><button class="flex-1 min-w-0 text-left" data-sc="edit" data-i="${i}" style="min-height:44px"><span class="block font-semibold truncate">${esc(x.label)}</span><span class="block text-[12px] mute truncate">${esc(scDesc(x))}</span></button>
       <button class="btn btn-sm px-0" style="width:40px" data-sc="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button class="btn btn-sm px-0" style="width:40px" data-sc="down" data-i="${i}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button></div>`).join('')}</div>` : '<div class="card empty"><div class="text-[14px] mute">No shortcuts yet.</div></div>'; };
   const edit = (x, isNew) => {
     const fw = openSheet(`${sheetHead(isNew ? 'New shortcut' : 'Edit shortcut')}
@@ -2214,6 +2221,10 @@ function addToCalendar(ev) {
 /* ---------- quotations straight from the bar: "quote Asha 20h mixing at 900" ---------- */
 function quickQuote(rest) {
   const p = parseQuick(rest, { clients: S.clients, today: new Date() });
+  if (p.amount == null && !p.hours) { // in a quote a bare "25000" or "25k" is the price
+    const m = (p.description || '').match(/(?:^|\s)(\d{1,3}(?:,\d{2,3})+|\d{3,}|\d+(?:\.\d+)?k)(?=\s|$)/i);
+    if (m) { const k = /k$/i.test(m[1]); p.amount = toNum(m[1].replace(/[,k]/gi, '')) * (k ? 1000 : 1); p.type = 'flat'; const r = p.description.replace(m[1], '').replace(/\s+/g, ' ').trim(); p.description = r ? r[0].toUpperCase() + r.slice(1) : ''; }
+  }
   const c = client(p.clientId);
   const d = newDocDraft({ type: 'quote', clientId: c?.id || '' });
   const st = S.settings; const lines = [];
@@ -2353,7 +2364,7 @@ const VIEWS = {
       && (!f.project || projKey(e.clientId, e.project) === f.project) && viewOk(e)
       && (!f.from || e.date >= f.from) && (!f.to || e.date <= f.to)).sort(byDateDesc);
     S.ledgerIds = list.map((e) => e.id);
-    const tot = sum(list, (e) => e.amount); const h = sum(list.filter((e) => e.type === 'session'), (e) => e.hours);
+    const real = f.status ? list : list.filter((e) => e.status !== 'Booked'); const tot = sum(real, (e) => e.amount); const h = sum(real.filter((e) => e.type === 'session'), (e) => e.hours);
     const groups = []; list.forEach((e) => { const g = groups[groups.length - 1]; if (g && g.date === e.date) g.items.push(e); else groups.push({ date: e.date, items: [e] }); });
     const clients = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
     const rng = [['all', 'All time'], ['month', 'This month'], ['last', 'Last month'], ['6m', '6 months'], ['fy', 'This FY'], ['custom', 'Custom']];
@@ -2683,7 +2694,7 @@ function openEntryModal(entry, opts = {}) {
   const clients = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
   const inv = existing?.invoiceId ? S.invoices.find((i) => i.id === existing.invoiceId) : null;
   const w = openSheet(`
-    ${sheetHead(existing ? 'Edit entry' : 'New entry', existing ? `Logged ${fmtDate(existing.date, true)}${inv ? ` · on <span class="num">${esc(inv.number)}</span>` : ''}` : 'Manual entry')}
+    ${sheetHead(existing ? 'Edit entry' : 'New entry', existing ? `${existing.status === 'Booked' ? 'Booked for' : 'Logged'} ${fmtDate(existing.date, true)}${inv ? ` · on <span class="num">${esc(inv.number)}</span>` : ''}` : 'Manual entry')}
     <form class="space-y-3" id="entryForm">
       <div class="seg">${Object.entries(TYPE_LABEL).map(([v, l]) => `<button type="button" data-etype="${v}">${l}</button>`).join('')}</div>
       <div class="grid grid-cols-2 gap-2">
