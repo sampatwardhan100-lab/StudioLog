@@ -2226,7 +2226,9 @@ function quickQuote(rest) {
 }
 
 /* ---------- links into the app: ?log= ?new=quote|invoice ?search= ---------- */
+const START_VIEW = location.hash.slice(1);
 function handleDeepLink() {
+  if (START_VIEW && START_VIEW !== 'dash' && VIEW_TITLES[START_VIEW] && S.view !== START_VIEW) setTimeout(() => go(START_VIEW), 50);
   const u = new URL(location.href); const q = u.searchParams; if (![...q.keys()].length) return;
   const log = q.get('log'), nw = q.get('new'), sr = q.get('search') ?? q.get('q'), fill = q.get('fill');
   ['log', 'new', 'search', 'q', 'fill'].forEach((k) => q.delete(k)); history.replaceState(history.state, '', u.pathname + (q.toString() ? '?' + q : '') + u.hash);

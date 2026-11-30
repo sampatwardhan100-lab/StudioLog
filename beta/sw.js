@@ -1,6 +1,6 @@
 /* StudioLog service worker — app shell offline cache.
    Bump VERSION whenever you upload a new index.html so phones pick it up. */
-const VERSION = 'studiolog-v2.13.0';
+const VERSION = 'studiolog-v2.13.1';
 // The live app (/StudioLog/) and the test version (/StudioLog/beta/) each keep their own cache
 const SCOPE = new URL(self.registration.scope).pathname;
 const IS_BETA = SCOPE.endsWith('/beta/');
