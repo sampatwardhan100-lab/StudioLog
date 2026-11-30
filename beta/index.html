@@ -219,6 +219,21 @@
   [data-theme=light] .navb.on{color:var(--accent-ink)}
   .navb.on .navp{background:var(--accent-soft);animation:mc-pill-in .32s var(--ease)}
   .navb.rail-only{display:none}
+  @media (max-width:420px){.navp{width:48px}.navb{font-size:11.5px}}
+  /* ================= Quick tiles (Google Home style) ================= */
+  .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media (min-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (min-width:1100px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;min-height:108px;padding:14px;border-radius:24px;background:var(--surface-2);border:1px solid var(--border);text-align:left;color:var(--ink);transition:transform var(--dur-fast) var(--ease),background var(--dur-fast)}
+  .tile:active{transform:scale(.96)}
+  .tile .ti{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--tc,var(--accent)) 18%,transparent);color:var(--tc,var(--accent-ink))}
+  .tile .ti svg{width:21px;height:21px}
+  .tile .tt{display:block;font-size:15px;line-height:20px;font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .tile .ts{display:block;font-size:12.5px;line-height:17px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .tile .tv{font-size:20px;line-height:24px;font-weight:700;font-variant-numeric:tabular-nums}
+  .tile.lit{background:color-mix(in srgb,var(--tc,var(--accent)) 14%,var(--surface-2));border-color:color-mix(in srgb,var(--tc,var(--accent)) 35%,var(--border))}
+  .tile.add{border-style:dashed;background:transparent;align-items:center;justify-content:center;color:var(--ink-muted)}
+  .tile .tbadge{position:absolute;top:12px;right:12px;font-size:11px;line-height:16px;padding:2px 8px;border-radius:99px;background:var(--surface);color:var(--ink-muted);border:1px solid var(--border)}
   @media (min-width:1024px){
     #app{padding-left:80px}
     #dock{left:80px;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface)}
@@ -385,6 +400,7 @@
       </form>
       <nav id="nav" aria-label="Sections">
         <button class="navb" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span>Board</button>
+        <button class="navb" data-act="nav" data-v="quick"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>Quick</button>
         <button class="navb" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Ledger</button>
         <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span>Invoices</button>
         <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span>Clients</button>
@@ -421,7 +437,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.12.0';
+const APP_VERSION = '2.13.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -703,7 +719,7 @@ const S = {
   synced: { clients: false, entries: false, invoices: false, settings: false },
   pending: false, unsubs: [],
   board: { range: localStorage.getItem('studiolog.boardRange') || 'month', by: 'client', all: false, from: '', to: '' }, sel: null,
-  view: ['dash', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
+  view: ['dash', 'quick', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
   filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' },
   invFilter: 'all'
 };
@@ -840,7 +856,7 @@ function rateFor(c, task) {
 
 
 /* ============================ Mobile Core helpers ============================ */
-const VIEW_TITLES = { dash: 'Board', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
+const VIEW_TITLES = { dash: 'Board', quick: 'Quick', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
 const MORE_VIEWS = ['files', 'reports', 'settings'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const LS_THEME = 'studiolog.theme', LS_SWIPED = 'studiolog.swipeHint';
@@ -2064,12 +2080,12 @@ const DEFAULT_SHORTCUTS = [{ id: 'd1', label: 'New quotation', action: 'quote' }
 const SC_ACTIONS = { log: 'Log it straight away', fill: 'Put it in the bar (I’ll finish it)', quote: 'New quotation', invoice: 'New invoice', open: 'Open a screen' };
 const SC_SCREENS = { ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings', search: 'Search', upload: 'Upload PDFs', templates: 'Invoice templates', newEntry: 'Manual entry' };
 const shortcuts = () => S.settings.shortcuts || DEFAULT_SHORTCUTS;
-function frequentEntries() {
+function frequentEntries(limit = 4) {
   const since = isoDate(addDays(new Date(), -120)); const m = new Map();
   S.entries.filter((e) => e.date >= since && e.type === 'session' && e.clientId && e.hours > 0 && ['Unbilled', 'Invoiced', 'Settled'].includes(e.status)).forEach((e) => {
     const k = [e.clientId, e.task, e.hours, e.rate].join('|'); const g = m.get(k) || { n: 0, last: '', e }; g.n++; if (e.date >= g.last) { g.last = e.date; g.e = e; } m.set(k, g);
   });
-  return [...m.values()].filter((g) => g.n >= 2).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0, 4).map((g) => {
+  return [...m.values()].filter((g) => g.n >= 2).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0, limit).map((g) => {
     const c = client(g.e.clientId); const nm = c?.aliases?.[0] || c?.name || ''; const t = (g.e.task || '').toLowerCase().replace('sound engineering', 'session');
     const rate = c && +g.e.rate !== +rateFor(c, g.e.task) ? ` at Rs ${g.e.rate}` : '';
     return { label: `${nm} · ${hrs(g.e.hours)} ${t}`, text: `Today ${nm} ${g.e.hours}h ${t}${g.e.project ? ' ' + g.e.project : ''}${rate}`, n: g.n };
@@ -3942,6 +3958,54 @@ VIEWS.invoices = function () {
 
 /* ---------- Reports tab ---------- */
 VIEWS.files = filesView;
+const TI = {
+  money: '<path d="M6 4h12M6 9h12M14.5 20 8 13h2.5a4 4 0 000-8"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', check: '<path d="M4 12.5l5 5L20 6.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  quote: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h4"/><path d="M14 3v4h5"/>', inv: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', up: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', down: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', redo: '<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>', bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  files: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', chart: '<path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/>'
+};
+const tIcon = (k) => `<span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI[k] || TI.bolt}</svg></span>`;
+const tile = ({ act, attrs = '', icon, title, sub = '', value = '', color = '', lit = false, badge = '' }) => `<button class="tile ${lit ? 'lit' : ''}" data-act="${act}" ${attrs} ${color ? `style="--tc:var(--${color})"` : ''}>${badge ? `<span class="tbadge">${esc(badge)}</span>` : ''}${tIcon(icon)}<span class="min-w-0 w-full">${value ? `<span class="tv num block">${value}</span>` : ''}<span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}</span></button>`;
+const SC_ICON = { log: 'bolt', fill: 'bolt', quote: 'quote', invoice: 'inv', open: 'bolt' };
+const SCREEN_ICON = { ledger: 'chart', invoices: 'inv', clients: 'people', files: 'files', reports: 'chart', settings: 'bolt', search: 'search', upload: 'up', templates: 'quote', newEntry: 'plus' };
+VIEWS.quick = function () {
+  const k = kpis(); const t = todayISO();
+  const booked = S.entries.filter((e) => e.status === 'Booked').sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+  const next = booked.find((e) => e.date >= t); const toConfirm = booked.filter((e) => e.date < t).length;
+  const later = S.entries.filter((e) => e.status === 'Later').length;
+  const freq = (S.freq = frequentEntries(6));
+  const head = (title, extra = '') => `<div class="flex items-end justify-between mt-6 mb-2.5 px-1"><div class="lbl">${title}</div>${extra}</div>`;
+  const glance = [
+    tile({ act: 'nav', attrs: 'data-v="dash"', icon: 'money', value: inr(k.unAmt), title: 'Unbilled', sub: k.unCount ? `${k.unCount} entr${k.unCount === 1 ? 'y' : 'ies'} · ${k.unClients} client${k.unClients === 1 ? '' : 's'}` : 'All billed', color: 'accent', lit: k.unAmt > 0 }),
+    tile({ act: 'nav', attrs: 'data-v="invoices"', icon: 'bell', value: inr(k.pending), title: 'Pending payments', sub: k.pendingCount ? `${k.pendingCount} invoice${k.pendingCount === 1 ? '' : 's'}${k.overdue ? ` · ${k.overdue} overdue` : ''}` : 'Nothing pending', color: k.overdue ? 'danger' : 'warning', lit: k.overdue > 0 }),
+    next ? tile({ act: 'editEntry', attrs: `data-id="${next.id}"`, icon: 'cal', title: `Next: ${clientName(next.clientId)}`, sub: bookingWhen(next).replace(/ 20\d\d/, ''), color: 'info', lit: next.date === t, badge: booked.filter((e) => e.date >= t).length > 1 ? `${booked.filter((e) => e.date >= t).length} booked` : '' })
+         : tile({ act: 'qFill', attrs: 'data-v="Tomorrow "', icon: 'cal', title: 'No bookings', sub: 'Tap to book a session', color: 'info' }),
+    tile({ act: 'nav', attrs: 'data-v="dash"', icon: 'money', value: inr(k.settledMonth), title: 'Received this month', sub: new Date().toLocaleString('en-IN', { month: 'long' }), color: 'success' })
+  ];
+  if (toConfirm) glance.push(tile({ act: 'nav', attrs: 'data-v="dash"', icon: 'check', value: String(toConfirm), title: 'Bookings to confirm', sub: 'Did they happen?', color: 'info', lit: true }));
+  if (later) glance.push(tile({ act: 'fStatusGo', attrs: 'data-v="Later"', icon: 'clock', value: String(later), title: 'Later · to finish', sub: 'Add client & rate', color: 'violet' }));
+  const mine = shortcuts().map((x) => tile({ act: 'sc', attrs: `data-id="${x.id}"`, icon: x.action === 'open' ? SCREEN_ICON[x.view] || 'bolt' : SC_ICON[x.action], title: x.label,
+    sub: (() => { const v = x.action === 'log' ? 'Logs it now' : x.action === 'fill' ? 'Opens in the bar' : x.action === 'open' ? (SC_SCREENS[x.view] || '') : x.clientId ? clientName(x.clientId) : 'Pick the client'; return v.toLowerCase() === (x.label || '').toLowerCase() ? '' : v; })() }));
+  const have = new Set(shortcuts().map((x) => (x.action === 'quote' || x.action === 'invoice') && !x.clientId ? x.action : x.action === 'open' ? x.view : ''));
+  const again = freq.map((f, i) => tile({ act: 'qLog', attrs: `data-i="${i}"`, icon: 'redo', title: f.label, sub: `Logs today · used ${f.n}×`, color: 'success' }));
+  const create = [
+    have.has('newEntry') ? '' : tile({ act: 'newEntry', icon: 'plus', title: 'New entry', sub: 'Fill in a form' }),
+    tile({ act: 'qFill', attrs: 'data-v="Tomorrow "', icon: 'cal', title: 'Book a session', sub: 'Future date → Booked', color: 'info' }),
+    have.has('quote') ? '' : tile({ act: 'qNew', attrs: 'data-v="quote"', icon: 'quote', title: 'New quotation' }),
+    have.has('invoice') ? '' : tile({ act: 'qNew', attrs: 'data-v="invoice"', icon: 'inv', title: 'New invoice' }),
+    have.has('upload') ? '' : tile({ act: 'qUpload', icon: 'up', title: 'Upload PDFs', sub: 'To Files' }),
+    have.has('search') ? '' : tile({ act: 'qSearch', icon: 'search', title: 'Search', sub: 'Entries, invoices, files' }),
+    S.mode === 'demo' ? '' : tile({ act: 'backupNow', icon: 'down', title: 'Back up now', sub: (() => { const l = localStorage.getItem(bkKey('last')); return l ? `Last ${agoTxt(daysSince(l))}` : 'Not backed up yet'; })(), color: 'warning' })
+  ];
+  return `<div class="pt-1">
+    <div class="lbl mb-2.5 px-1">At a glance</div><div class="tiles">${glance.join('')}</div>
+    ${head('My shortcuts', '<button class="text-[13px] font-semibold" style="color:var(--accent-ink);min-height:32px" data-act="scManage">Edit</button>')}
+    <div class="tiles">${mine.join('')}<button class="tile add" data-act="scManage" aria-label="Add a shortcut"><span class="text-[28px] leading-none">＋</span><span class="ts">Add shortcut</span></button></div>
+    ${again.length ? `${head('Log again', '<span class="text-[12px] mute">your most repeated · tap to log for today</span>')}<div class="tiles">${again.join('')}</div>` : ''}
+    ${head('Create')}<div class="tiles">${create.join('')}</div>
+  </div>`;
+};
 VIEWS.reports = function () {
   const fy = S.reportFY || fyOf(todayISO());
   const fys = [...new Set([fyOf(todayISO()), ...S.invoices.map((i) => i.fy || fyOf(i.date || todayISO()))])].sort().reverse();
@@ -4354,6 +4418,11 @@ const ACTIONS = {
   sc: (d) => runShortcut(d.id),
   scFreq: (d) => { const f = (S.freq || [])[+d.i]; if (f) fillQuick(f.text); },
   scManage: () => openShortcuts(),
+  qFill: (d) => fillQuick(d.v),
+  qLog: (d) => { const f = (S.freq || [])[+d.i]; if (f) quickLog(f.text); },
+  qNew: (d) => openDocEditor({ type: d.v }),
+  qUpload: () => pickAndUpload({}),
+  qSearch: () => openSearch(),
   bookDone: (d) => bookingDone(d.id),
   bookCancel: (d) => bookingCancel(d.id),
   bookCal: (d) => { const e = S.entries.find((x) => x.id === d.id); if (e) addToCalendar(bookingEvent(e)); },

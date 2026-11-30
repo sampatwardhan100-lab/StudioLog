@@ -31,6 +31,17 @@
   "id": "./",
   "shortcuts": [
     {
+      "name": "Quick tiles",
+      "short_name": "Quick",
+      "url": "./#quick",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Log a session",
       "short_name": "Log",
       "url": "./?fill=Today%20",
