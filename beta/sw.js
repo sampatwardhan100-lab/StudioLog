@@ -1,6 +1,6 @@
 /* StudioLog service worker — app shell offline cache.
    Bump VERSION whenever you upload a new index.html so phones pick it up. */
-const VERSION = 'studiolog-v2.5.0';
+const VERSION = 'studiolog-v2.5.1';
 // The live app (/StudioLog/) and the test version (/StudioLog/beta/) each keep their own cache
 const SCOPE = new URL(self.registration.scope).pathname;
 const IS_BETA = SCOPE.endsWith('/beta/');
@@ -59,7 +59,7 @@ self.addEventListener('fetch', (e) => {
   // Page loads: network first (fresh build), fall back to cached shell offline
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => { if (res.ok && (url.pathname === SCOPE || url.pathname === SCOPE + 'index.html')) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); } return res; })
         .catch(() => caches.open(CACHE).then((c) => c.match('./index.html').then((r) => r || c.match('./'))))
     );

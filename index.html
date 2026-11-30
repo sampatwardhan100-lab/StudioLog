@@ -380,7 +380,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.5.1';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -3538,10 +3538,14 @@ async function initFirebase() {
 async function boot() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').then((reg) => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      // installed apps stay open for days: look for a new version whenever StudioLog comes back to the screen
+      const check = () => reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      setInterval(check, 30 * 60 * 1000);
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing; if (!nw) return;
-        nw.addEventListener('statechange', () => { if (nw.state === 'activated' && hadController) toast('StudioLog updated.', { kind: 'info', timeout: 10000, actions: [{ label: 'Reload', fn: () => location.reload() }] }); });
+        nw.addEventListener('statechange', () => { if (nw.state === 'activated' && hadController) toast('A new version of StudioLog is ready.', { kind: 'info', timeout: 15000, actions: [{ label: 'Update now', fn: () => location.reload() }] }); });
       });
     }).catch((e) => console.warn('SW', e));
   }
