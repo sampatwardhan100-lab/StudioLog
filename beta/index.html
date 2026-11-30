@@ -363,7 +363,10 @@
           <button class="hit8 relative text-[12px] font-semibold mute flex items-center gap-1.5" style="min-height:28px;letter-spacing:.06em;text-transform:uppercase" id="bizName" data-act="profiles" aria-label="Switch profile">StudioLog</button>
         </div>
       </div>
-      <button id="syncChip" class="flex items-center gap-2 text-[13px] font-semibold mute px-3 rounded-full" style="min-height:var(--tap)" data-act="go" data-v="settings" aria-label="Sync status — open settings"></button>
+      <div class="flex items-center gap-1 flex-none">
+        <button class="iconbtn" data-act="search" aria-label="Search everything" title="Search (/ or ⌘K)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button id="syncChip" class="flex items-center gap-2 text-[13px] font-semibold mute px-3 rounded-full" style="min-height:var(--tap)" data-act="go" data-v="settings" aria-label="Sync status — open settings"></button>
+      </div>
     </div>
     <div id="offline" class="hidden" role="status"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l22 22M16.7 11.1A10.9 10.9 0 0119 12.6M5 12.6a10.9 10.9 0 015.2-2.5M10.7 5A16 16 0 0122.6 9M1.4 9a16 16 0 014.3-2.7M8.5 16.1a5 5 0 017 0M12 20h.01"/></svg><span><b>Offline</b> — changes are saved here and sync when you’re back online.</span></div>
   </header>
@@ -417,7 +420,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.10.0';
+const APP_VERSION = '2.11.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1928,6 +1931,89 @@ async function downloadAllFiles() {
   } catch (e) { toast('Couldn’t make the ZIP: ' + esc(e.message), { kind: 'err' }); }
   finally { bar.remove(); }
 }
+
+
+/* ============================ search everything ============================ */
+const LS_RECENT = 'studiolog.recentSearch';
+const SEARCH_ACTIONS = [
+  ['Invoice templates', 'design layout pdf look template logo colour', () => openTemplates()],
+  ['Business profile & bank details', 'name address gst gstin pan bank account ifsc upi settings', () => go('settings')],
+  ['Back up all data', 'backup export download json save', () => backupNow()],
+  ['Import old data (CSV, Excel, XML)', 'import upload old data csv excel xlsx xml', () => go('settings')],
+  ['Packages', 'package old data separate keep apart group', () => openPackages()],
+  ['Profiles', 'profile workspace studio live personal switch', () => (S.mode === 'demo' ? toast('Profiles are available once you create an account.', { kind: 'info' }) : openProfiles())],
+  ['Files', 'files pdf receipts contracts documents vault upload', () => go('files')],
+  ['Reports', 'reports gst tds chart billed received ca pack', () => go('reports')],
+  ['Light mode', 'theme light appearance white', () => setTheme('light')],
+  ['Dark mode', 'theme dark appearance night', () => setTheme('dark')],
+  ['New invoice', 'new invoice bill create', () => openDocEditor({ type: 'invoice' })],
+  ['New quotation', 'new quote quotation estimate', () => openDocEditor({ type: 'quote' })],
+  ['New client', 'new client add customer', () => openClientModal()],
+  ['Add an entry', 'new entry session log add', () => openEntryModal()],
+  ['Unpaid invoices', 'unpaid due overdue outstanding pending follow up', () => { S.docType = 'invoice'; S.invFilter = 'open'; go('invoices'); }],
+  ['Later entries to finish', 'later note unfinished no client rate', () => { S.filters = { ...S.filters, status: 'Later', client: '' }; go('ledger'); }]
+];
+function searchAll(q, files) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
+  const num = q.replace(/[₹,\s]|rs\.?/gi, ''); const isNum = /^\d+(\.\d+)?$/.test(num) && num.length >= 3;
+  const score = (title, hay) => { const t = title.toLowerCase(); const h = (title + ' ' + hay).toLowerCase(); if (!words.every((w) => h.includes(w))) return 0; return (t.startsWith(words[0]) ? 30 : 0) + (words.every((w) => t.includes(w)) ? 20 : 0) + 1; };
+  const out = [];
+  const push = (group, title, sub, hay, open, extra = 0) => { let sc = score(title, hay); if (!sc && isNum && hay.includes(num)) sc = 5; if (sc) out.push({ group, title, sub, open, sc: sc + extra }); };
+  S.clients.forEach((c) => { const un = sum(S.entries.filter((e) => e.clientId === c.id && e.status === 'Unbilled'), (e) => e.amount);
+    push('Clients', c.name, `${inr(c.rate)}/hr${un ? ` · ${inr(un)} unbilled` : ''}${c.hidden ? ' · hidden' : ''}`, [...(c.aliases || []), c.gstin, c.pan, c.phone, c.email, c.billing].join(' '), () => openSlice('client', c.id), 5); });
+  allDocs().forEach((d) => push(DOC_LABEL[d.docType] === 'Invoice' ? 'Invoices' : 'Quotes & credit notes', d.number || 'Draft', `${d.client.name} · ${fmtDate(d.date)} · ${inr(d.totals.total)} · ${STATUS_LABEL[docStatus(d)] || ''}`,
+    [d.client.name, d.projectName, d.notes, ...(d.lines || []).map((l) => l.desc), String(Math.round(d.totals.total)), STATUS_LABEL[docStatus(d)]].join(' '), () => openDocView(d.id), 3));
+  [...S.entries].sort(byDateDesc).forEach((e) => push('Ledger', `${clientName(e.clientId)}${e.project ? ' · ' + e.project : e.description && e.type !== 'session' ? ' · ' + e.description : ''}`, `${fmtDate(e.date)} · ${e.type === 'session' ? hrs(e.hours) + ' · ' : ''}${inr(e.amount)} · ${e.status}`,
+    [e.task, e.description, e.status, fmtDate(e.date), e.date, String(Math.round(e.amount)), pkgOf(e.pkg)?.name || ''].join(' '), () => openEntryModal(e)));
+  (files || []).forEach((f) => push('Files', f.name, `${f.clientId ? clientName(f.clientId) + ' · ' : ''}${fmtDate(f.date)} · ${fmtSize(f.size)}`, [clientName(f.clientId), S.invoices.find((i) => i.id === f.invoiceId)?.number || '', f.kind, f.notes, f.text || ''].join(' '), () => openFileViewer(f.id)));
+  packages().forEach((p) => push('Packages', p.name, p.separate ? 'Kept apart from Board totals' : 'Counted', '', () => openPackages()));
+  SEARCH_ACTIONS.forEach(([label, kw, fn]) => push('Go to', label, '', kw, fn, 2));
+  return out;
+}
+function openSearch(initial = '') {
+  const recent = (() => { try { return JSON.parse(localStorage.getItem(LS_RECENT) || '[]'); } catch { return []; } })();
+  const w = openSheet(`<div class="flex items-center gap-2 mb-3">
+      <label class="mc-search flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input class="inp" id="gsQ" type="search" placeholder="Search clients, invoices, entries, files…" aria-label="Search everything" autocomplete="off" enterkeyhint="search" value="${esc(initial)}"></label>
+      <button class="btn btn-ghost btn-sm" data-close>Close</button></div>
+    <div id="gsOut" role="listbox" aria-label="Results"></div>`, { full: window.innerWidth < 768 });
+  const q = $('#gsQ', w), outEl = $('#gsOut', w); let files = S.files || []; let all = {}; let results = []; let active = 0;
+  loadFiles().then((f) => { files = f; if (q.value.trim()) run(); }).catch(() => {});
+  const mark = (txt) => { let h = esc(txt); q.value.trim().split(/\s+/).filter((x) => x.length > 1).forEach((wd) => { h = h.replace(new RegExp(`(${escRx(esc(wd))})`, 'ig'), '<mark style="background:var(--accent-soft);color:var(--accent-ink);border-radius:3px;padding:0 1px">$1</mark>'); }); return h; };
+  const row = (r, i) => `<button class="row" role="option" data-gi="${i}" aria-selected="${i === active}" style="min-height:56px;${i === active ? 'background:var(--surface-2)' : ''}"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${mark(r.title)}</span>${r.sub ? `<span class="block text-[13px] mute truncate">${mark(r.sub)}</span>` : ''}</span></button>`;
+  const ORDER = ['Go to', 'Clients', 'Invoices', 'Quotes & credit notes', 'Ledger', 'Files', 'Packages'];
+  const draw = () => {
+    const v = q.value.trim();
+    if (!v) { results = []; outEl.innerHTML = `${recent.length ? `<div class="lbl mb-2">Recent</div><div class="hscroll mb-4">${recent.map((r) => `<button class="chip" data-recent="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
+      <div class="lbl mb-2">Try</div><div class="hscroll">${['unpaid', 'Later', ...S.clients.slice(0, 2).map((c) => c.aliases?.[0] || c.name), 'backup', 'templates'].map((r) => `<button class="chip" data-recent="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+      <div class="text-[13px] mute mt-4">Searches inside PDFs in Files too. Amounts work: try “6000”.</div>`; return; }
+    if (!results.length) { outEl.innerHTML = `<div class="empty"><div class="text-[15px]">Nothing found for “${esc(v)}”.</div><div class="text-[13px] mute mt-1">Try fewer words, a client’s short code, or an amount.</div></div>`; return; }
+    let i = 0; outEl.innerHTML = ORDER.filter((g) => all[g]?.length).map((g) => { const list = all[g]; const shown = list.expanded ? list : list.slice(0, 5);
+      return `<div class="lbl mt-3 mb-1.5 px-1 flex justify-between"><span>${g}</span><span class="mute">${list.length}</span></div><div class="card overflow-hidden">${shown.map((r) => row(r, i++)).join('')}</div>${list.length > 5 && !list.expanded ? `<button class="btn btn-ghost btn-sm mt-1" data-more="${g}">Show all ${list.length}</button>` : ''}`; }).join('');
+    results = ORDER.flatMap((g) => (all[g] ? (all[g].expanded ? all[g] : all[g].slice(0, 5)) : []));
+  };
+  const run = () => { const v = q.value.trim(); all = {}; active = 0;
+    searchAll(v, files).sort((a, b) => b.sc - a.sc).forEach((r) => { (all[r.group] = all[r.group] || []).push(r); });
+    results = ORDER.flatMap((g) => (all[g] || []).slice(0, 5)); draw(); };
+  const choose = (r) => { if (!r) return; const v = q.value.trim(); if (v) localStorage.setItem(LS_RECENT, JSON.stringify([v, ...recent.filter((x) => x !== v)].slice(0, 6))); closeSheet(w); setTimeout(() => r.open(), 60); };
+  let tmr = null; q.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(run, 120); });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!results.length) return; active = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length; draw(); $(`[data-gi="${active}"]`, w)?.scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter') { e.preventDefault(); choose(results[active]); }
+  });
+  w.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-gi]'); if (g) return choose(results[+g.dataset.gi]);
+    const r = e.target.closest('[data-recent]'); if (r) { q.value = r.dataset.recent; run(); q.focus(); }
+    const m = e.target.closest('[data-more]'); if (m) { all[m.dataset.more].expanded = true; draw(); }
+  });
+  draw(); if (initial) run();
+  setTimeout(() => q.focus(), 250);
+}
+document.addEventListener('keydown', (e) => {
+  if (!$('#app') || $('#app').classList.contains('hidden') || $('#sheets').lastElementChild) return;
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+  if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); openSearch(); }
+});
 
 /* ------------------------------ rendering ------------------------------ */
 let rafId = 0;
@@ -4027,6 +4113,7 @@ const ACTIONS = {
   go: (d) => go(d.v),
   goSettingsDemo: () => go('settings'),
   linkGoogle: () => linkGoogle(),
+  search: () => openSearch(),
   fileUpload: () => pickAndUpload({}),
   fileOpen: (d) => openFileViewer(d.id),
   fileKind: (d) => { S.fileKind = d.v; S.anim = 'list'; render(true); },
