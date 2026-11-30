@@ -196,8 +196,8 @@
   /* ================= app bar ================= */
   #appHeader{background:var(--surface);border-bottom:1px solid transparent;transition:border-color var(--dur-base)}
   body.collapsed #appHeader{border-bottom-color:var(--border)}
-  .tstack{position:relative;height:20px;overflow:hidden}
-  .tstack>span{position:absolute;left:0;top:0;white-space:nowrap;transition:opacity var(--dur-base),transform var(--dur-base) var(--ease)}
+  .tstack{display:grid;height:20px;overflow:hidden}
+  .tstack>span{grid-area:1/1;white-space:nowrap;transition:opacity var(--dur-base),transform var(--dur-base) var(--ease)}
   .tstack .t-small{opacity:0;transform:translateY(8px)}
   body.collapsed .tstack .t-small{opacity:1;transform:none}
   body.collapsed .tstack .t-brand{opacity:0;transform:translateY(-8px)}
@@ -3896,7 +3896,7 @@ const PROFILE_COLORS = ['#fbbf24', '#34d399', '#7dd3fc', '#c4b5fd', '#fb7185', '
 const LS_PROFILES = 'studiolog.profiles.local', LS_ACTIVE = 'studiolog.activeProfile';
 S.profiles = []; S.profile = localStorage.getItem(LS_ACTIVE) || 'main';
 function profilesList() {
-  const main = { id: 'main', name: S.profile === 'main' ? (S.settings.business?.name || 'Main') : 'Main', color: '#fbbf24' };
+  const main = { id: 'main', name: S.profile === 'main' ? (S.settings.business?.name || S.settings.business?.owner || 'Main') : 'Main', color: '#fbbf24' };
   const list = S.profiles.length ? S.profiles : [main];
   return list.some((x) => x.id === 'main') ? list : [main, ...list];
 }
