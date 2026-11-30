@@ -2128,7 +2128,7 @@ function openShortcuts() {
 const fmtTime = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; const hh = h % 12 || 12; return `${hh}${m ? ':' + pad2(m) : ''}${ap}`; };
 const bookingWhen = (e) => `${fmtDate(e.date, true)}${e.start ? ` · ${fmtTime(e.start)}${e.end ? '–' + fmtTime(e.end) : ''}` : ''}`;
 function bookedToast(e, newClient) {
-  toast(`Booked · <b>${esc(clientName(e.clientId))}</b><br><span class="mute">${esc(bookingWhen(e).replace(/ 20\d\d/, ''))}</span>`${newClient ? `<br><span class="mute">New client @ ${inr(newClient.rate)}/hr</span>` : ''}`, {
+  toast(`Booked · <b>${esc(clientName(e.clientId))}</b><br><span class="mute">${esc(bookingWhen(e).replace(/ 20\d\d/, ''))}</span>${newClient ? `<br><span class="mute">New client @ ${inr(newClient.rate)}/hr</span>` : ''}`, {
     timeout: 9000, actions: [{ label: 'Add to calendar', fn: () => addToCalendar(bookingEvent(S.entries.find((x) => x.id === e.id) || e)) }, { label: 'Undo', fn: () => { const o = [{ col: 'entries', id: e.id, del: true }]; if (newClient) o.push({ col: 'clients', id: newClient.id, del: true }); commit(o); } }]
   });
 }
