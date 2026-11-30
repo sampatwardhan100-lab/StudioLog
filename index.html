@@ -89,6 +89,7 @@
   .pill-partial,.pill-converted{--pc:var(--violet)}
   .pill-overdue{--pc:var(--danger)}
   .pill-cancelled,.pill-declined{--pc:var(--ink-muted);background:transparent}
+  .pill-later{--pc:var(--ink-muted);border-style:dashed;background:transparent}
 
   /* ================= buttons ================= */
   .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);padding:0 16px;border-radius:var(--radius-md);font-weight:600;font-size:15px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);transition:transform var(--dur-fast) var(--ease),background var(--dur-fast),opacity var(--dur-fast);white-space:nowrap}
@@ -321,7 +322,7 @@
       <div id="preview" class="hint"></div>
       <form id="quick" class="flex items-center gap-2 px-3 pt-2 pb-1" autocomplete="off">
         <button type="button" class="btn px-0 text-xl" style="width:48px;border-radius:24px" data-act="newEntry" aria-label="Add entry manually">+</button>
-        <input id="qInput" class="inp flex-1" style="border-radius:24px;padding:0 18px" aria-label="Log a session in plain words" placeholder="Today TML 4h ep 15 edit" enterkeyhint="send" autocapitalize="sentences">
+        <textarea id="qInput" rows="1" class="inp flex-1" style="border-radius:24px;padding:12px 18px;min-height:48px;max-height:150px;line-height:22px;resize:none;overflow-y:auto" aria-label="Log a session in plain words" placeholder="Today TML 4h ep 15 edit" enterkeyhint="enter" autocapitalize="sentences"></textarea>
         <button type="submit" class="btn btn-amber px-0" style="width:48px;border-radius:24px" aria-label="Log it">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
@@ -363,7 +364,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -409,8 +410,9 @@ function inWords(n) {
 }
 
 /* ------------------------------ constants ------------------------------ */
-const TASKS = ['Sound Engineering', 'Recording', 'Drum Dubs', 'Mixing', 'Mastering', 'Live Rehearsal', 'Editing', 'Facility Booking', 'Other'];
-const STATUSES = ['Unbilled', 'Invoiced', 'Settled'];
+const TASKS = ['Sound Engineering', 'Recording', 'Drum Dubs', 'Mixing', 'Mastering', 'Live Sound', 'Live Rehearsal', 'Editing', 'Facility Booking', 'Other'];
+const STATUSES = ['Unbilled', 'Invoiced', 'Settled', 'Later'];
+const BILLED = (e) => e.status === 'Invoiced' || e.status === 'Settled';
 const PAY_MODES = ['Bank Transfer', 'UPI', 'Cash'];
 const TYPE_LABEL = { session: 'Session', expense: 'Reimbursement', flat: 'Flat Deal' };
 const TYPE_TAG = { session: 'S', expense: 'R', flat: 'F' };
@@ -450,6 +452,7 @@ const TASK_RX = [
   ['Drum Dubs', /\bdrum\s*-?\s*dubs?\b|\bdubs?\b/i],
   ['Facility Booking', /\b(?:full\s+)?studio\s+booking\b|\bfacility(?:\s+booking)?\b|\bfull\s+studio\b/i],
   ['Live Rehearsal', /\blive\s+rehearsals?\b|\brehearsals?\b|\bjam(?:\s+session)?\b/i],
+  ['Live Sound', /\blive\s+sound\b|\bconcerts?\b|\bgigs?\b|\bsound\s*-?\s*checks?\b|\bfoh\b|\bfestival\b|\bfest\b|\bevent\b/i],
   ['Recording', /\b(?:recording|record|rec|tracking|tracked)\b/i],
   ['Mastering', /\b(?:mastering|mastered|master)\b/i],
   ['Mixing', /\b(?:mixing|mixdown|mixed|mix)\b/i],
@@ -461,8 +464,13 @@ const escRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function parseQuick(text, ctx) {
   const today = ctx.today || new Date();
-  const out = { type: null, date: isoDate(today), dateSet: false, hours: null, rate: null, amount: null, clientId: null, newClientName: null, task: null, project: '', description: '' };
-  let s = ' ' + String(text || '').replace(/\s+/g, ' ').trim() + ' ';
+  const out = { type: null, date: isoDate(today), dateSet: false, hours: null, rate: null, amount: null, clientId: null, newClientName: null, task: null, project: '', description: '', times: '', segs: [], later: false };
+  // 0. "later:" / "note:" prefix → keep it for later; time ranges like "Soundcheck 9am to 1pm", one per line or inline
+  let raw = String(text || '').trim();
+  const lp = raw.match(/^(?:later|note|todo|tbd)\s*[:\-–]\s*/i); if (lp) { out.later = true; raw = raw.slice(lp[0].length); }
+  const lines = raw.split(/\n+/).map((line, i, all) => extractRanges(line, out.segs, all.length > 1 && i > 0));
+  if (out.segs.length) out.times = out.segs.map((g) => `${g.label ? g.label + ' ' : ''}${g.from}–${g.to}`).join(' · ');
+  let s = ' ' + lines.join(' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
   const mark = (rx, tag, fn) => {
     const m = s.match(rx); if (!m) return null;
     if (fn(m) === false) return null;
@@ -476,6 +484,7 @@ function parseQuick(text, ctx) {
   mark(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h)(?![a-z])(?:\s*(\d{1,2})\s*(?:minutes?|mins?|m)(?![a-z])|(\d{2})(?!\d))?/i, 'H',
     (m) => { out.hours = parseFloat(m[1]) + (parseInt(m[3] || m[4] || 0, 10) / 60); });
   if (out.hours == null) mark(/(\d+)\s*(?:minutes?|mins?|m)(?![a-z])/i, 'H', (m) => { out.hours = parseInt(m[1], 10) / 60; });
+  if (out.hours == null && out.segs.length) { out.hours = Math.round(out.segs.reduce((a, g) => a + g.hours, 0) * 100) / 100; s += ' \u0001H '; }
 
   // 2. explicit rate: "@600", "@ ₹2,800/hr", "₹600/hr"
   const PER_H = String.raw`\s*\(?\s*(?:\/|per|an?)\s*(?:hour|hr|h)\b\s*\)?`;
@@ -566,7 +575,7 @@ function parseQuick(text, ctx) {
   if (out.type === 'session' || out.type == null) {
     for (const [name, rx] of TASK_RX) {
       const m = s.match(rx);
-      if (m) { out.task = name; if (out.type === 'session') s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); break; }
+      if (m) { out.task = name; if (out.type === 'session' && name !== 'Live Sound') s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); break; }
     }
   }
 
@@ -575,10 +584,48 @@ function parseQuick(text, ctx) {
     .replace(/\b(?:reimburse(?:ment|ments|d)?|expenses?|session)\b/gi, ' ')
     .replace(out.type === 'session' ? /\b(?:flat|total|lump\s*sum|all\s+in|project\s+fee)\b/gi : /^$/, ' ')
     .replace(/\s+/g, ' ').trim();
-  for (let i = 0; i < 3; i++) rest = rest.replace(/^(?:for|on|at|with|to|of|from|and|[-–·,:;])\s*/i, '').replace(/\s*(?:for|on|at|with|to|of|from|and|[-–·,:;])$/i, '').trim();
+  for (let i = 0; i < 3; i++) rest = rest.replace(/^(?:for|on|at|with|to|of|from|and|[-–·,:;])\s*/i, '').replace(/(?:\s+(?:for|on|at|with|to|of|from|and)|\s*[-–·,:;])$/i, '').trim();
+  if (!out.type && rest && (out.later || out.dateSet)) { out.type = 'session'; out.hours = 0; out.later = true; }
   if (out.type === 'session') out.project = rest;
   else out.description = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : '';
   return out;
+}
+// "Soundcheck 9am to 1pm", "Show 7.30 to 10.30", "(10:00 AM - 12:30 PM)", "14:00–18:00", "11pm to 2am"
+function extractRanges(line, segs, ownLine) {
+  const T = String.raw`(\d{1,2})(?:[:.](\d{2}))?(?:\s*([ap])\.?\s*m\.?(?![a-z]))?`;
+  const RX = new RegExp(String.raw`(?:\bfrom\s+)?(?<![\d.:/-])${T}\s*(?:to|till|until|upto|-|–|—)\s*${T}(?![\d:.]|\s*(?:h|hrs?|hours?|mins?)\b)`, 'gi');
+  const DATEW = new RegExp(`^(?:today|tonight|yesterday|yday|tomorrow|on|at|from|and|then|sunday|monday|tuesday|wednesday|thursday|friday|saturday|${MONTH_RX})$`, 'i');
+  const SLOT = /^(?:sound-?check|check|show|concert|gig|set|load-?in|load-?out|set-?up|rig|de-?rig|tear-?down|pack-?up|practice|warm-?up|break|travel|transit|call|briefing|morning|afternoon|evening|night|session|rehearsals?|recording|mix(?:ing)?|edits?|editing|dubs?|tracking|day\d*)$/i;
+  const taskish = (w) => TASK_RX.some(([n, rx]) => n !== 'Live Sound' && rx.test(w));
+  let outLine = '', last = 0, m;
+  while ((m = RX.exec(line))) {
+    const [all, h1, m1, a1, h2, m2, a2] = m;
+    const before = line.slice(last, m.index);
+    const okForm = a1 || a2 || m1 || m2;
+    if (!okForm || +h1 > 24 || +h2 > 24 || +(m1 || 0) > 59 || +(m2 || 0) > 59 || /(?:\bep|\beps|episodes?|#|\bno\.?|\bvol\.?|\bpart|₹|rs\.?)\s*$/i.test(before)) continue;
+    const mins = (h, mm, a) => { h = +h % (a ? 12 : 24); if (a === 'p' || a === 'P') h += 12; return h * 60 + +(mm || 0); };
+    let A1 = a1 && a1.toLowerCase(), A2 = a2 && a2.toLowerCase();
+    if (!A1 && A2) { A1 = A2; if (mins(h1, m1, A1) > mins(h2, m2, A2)) A1 = A2 === 'p' ? 'a' : 'p'; if (A2 === 'a' && A1 === 'p' && +h1 === 12) A1 = 'p'; }
+    if (A1 && !A2) { A2 = A1; if (mins(h2, m2, A2) <= mins(h1, m1, A1)) A2 = A1 === 'a' ? 'p' : 'a'; }
+    let st = mins(h1, m1, A1), en = mins(h2, m2, A2);
+    if (en <= st) en += A1 || A2 || +h1 > 12 || +h2 > 12 ? 24 * 60 : 12 * 60;
+    const fmtT = (h, mm, a) => `${+h}${mm ? ':' + mm : ''}${a ? (a === 'a' ? 'am' : 'pm') : ''}`;
+    // label = the word(s) just before the range on this line ("Soundcheck", "Show", "Load-in")
+    const inParens = /\(\s*$/.test(before);
+    const words = before.replace(/[\s:,\-–—]+$/, '').trim().split(/\s+/).filter(Boolean);
+    const lw = words[words.length - 1] || '';
+    let label = '';
+    // a label is a slot word ("Show", "Soundcheck") — or anything, when the range sits on its own line ("Day 2 9am to 1pm")
+    if (!inParens && lw && /^[A-Za-z][A-Za-z+&'’\-]*$/.test(lw) && !DATEW.test(lw) && (SLOT.test(lw) || (ownLine && segs.length >= 0 && words.length <= 2 && before.trim() === words.join(' ')))) label = ownLine && words.length === 2 && before.trim() === words.join(' ') && !DATEW.test(words[0]) ? words.join(' ') : lw;
+    const labelOut = label ? label.charAt(0).toUpperCase() + label.slice(1) : '';
+    segs.push({ label: labelOut, from: fmtT(h1, m1, A1), to: fmtT(h2, m2, A2), hours: (en - st) / 60 });
+    // task words stay in the text so the task is still recognised ("ROM edit 11am to 4pm" → Editing)
+    const dropLabel = label && !taskish(label);
+    outLine += (dropLabel ? before.slice(0, before.lastIndexOf(label)) : before.replace(/\(\s*$/, '')) + ' ';
+    last = m.index + all.length;
+    if (inParens) { const close = line.slice(last).match(/^\s*\)/); if (close) { last += close[0].length; RX.lastIndex = last; } }
+  }
+  return outLine + line.slice(last);
 }
 // PARSER-END
 
@@ -638,7 +685,7 @@ const putSettings = (mut) => { const st = clean(S.settings); mut(st); commit([{ 
 
 /* ------------------------------ derived ------------------------------ */
 const client = (id) => S.clients.find((c) => c.id === id);
-const clientName = (id) => client(id)?.name || 'Unknown client';
+const clientName = (id) => client(id)?.name || (id ? 'Unknown client' : 'No client yet');
 const byDateDesc = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0);
 const isFee = (e) => e.type !== 'expense';
 
@@ -830,7 +877,7 @@ function entryTitle(e) {
   return e.description || TYPE_LABEL[e.type];
 }
 function entrySub(e) {
-  if (e.type === 'session') return `${esc(e.task || 'Session')} · <span class="num">${hrs(e.hours)} × ${inr(e.rate)}${e.discount ? ` − ${inr(e.discount)}` : ''}</span>`;
+  if (e.type === 'session') return e.status === 'Later' && !e.rate ? `${esc(e.task || 'Session')} · <span class="num">${hrs(e.hours)}</span> · rate to add` : `${esc(e.task || 'Session')} · <span class="num">${hrs(e.hours)} × ${inr(e.rate)}${e.discount ? ` − ${inr(e.discount)}` : ''}</span>`;
   return TYPE_LABEL[e.type];
 }
 function entryRow(e, showClient = true, showDate = false) {
@@ -838,7 +885,7 @@ function entryRow(e, showClient = true, showDate = false) {
     <span class="tag tag-${e.type} num">${TYPE_TAG[e.type]}</span>
     <span class="flex-1 min-w-0">
       <span class="block text-[14px] font-semibold truncate">${showClient ? esc(clientName(e.clientId)) + ' <span class="mute font-normal">·</span> ' : ''}${esc(entryTitle(e))}</span>
-      <span class="block text-[12px] mute truncate mt-0.5">${showDate ? fmtDate(e.date) + ' · ' : ''}${entrySub(e)}</span>
+      <span class="block text-[12px] mute truncate mt-0.5">${showDate ? fmtDate(e.date) + ' · ' : ''}${entrySub(e)}${e.type === 'session' && e.description ? ' · ' + esc(e.description) : ''}</span>
     </span>
     <span class="flex flex-col items-end gap-1.5 flex-none">
       <span class="num text-[14px] font-semibold">${inr(e.amount)}</span>${pill(e.status)}
@@ -857,6 +904,11 @@ const VIEWS = {
         ${kpi('Pending Invoices', inr(k.pending), `${k.pendingCount} awaiting payment`, 'var(--sky)')}
         ${kpi('Settled · ' + MON[now.getMonth()], inr(k.settledMonth), 'received this month', 'var(--emerald)')}
       </section>
+      ${(() => { const later = S.entries.filter((e) => e.status === 'Later').sort((a, b) => b.date.localeCompare(a.date)); return later.length ? `
+      <div class="flex items-end justify-between mt-6 mb-2.5"><div class="lbl">Later · to finish</div><div class="text-[12px] mute">${later.length} entr${later.length === 1 ? 'y' : 'ies'} · <span class="num">${hrs(sum(later, (e) => e.hours))}</span></div></div>
+      <div class="card overflow-hidden">${later.slice(0, 6).map((e) => entryRow(e, true, true)).join('')}</div>
+      ${later.length > 6 ? `<button class="btn btn-ghost btn-sm mt-1" data-act="fStatusGo" data-v="Later">See all ${later.length} →</button>` : ''}
+      <div class="text-[13px] mute mt-2 px-1">Tap one to add the client and rate — it moves to Unbilled.</div>` : ''; })()}
       <div class="flex items-end justify-between mt-6 mb-2.5"><div class="lbl">Backlog by client</div><div class="text-[12px] mute">${groups.length} with open balance</div></div>
       ${groups.length ? groups.map(clientCard).join('') : `
         <div class="card p-5 text-sm">
@@ -931,7 +983,7 @@ const VIEWS = {
       ${list.length ? `<div class="card overflow-hidden">${list.map((c) => {
         const es = S.entries.filter((e) => e.clientId === c.id);
         const un = sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount);
-        const billed = sum(es.filter((e) => e.status !== 'Unbilled'), (e) => e.amount);
+        const billed = sum(es.filter(BILLED), (e) => e.amount);
         return `<button class="row" data-act="editClient" data-id="${c.id}" data-s="${esc([c.name, ...(c.aliases || []), c.gstin || '', c.phone || ''].join(' ').toLowerCase())}">
           <span class="tag tag-session num" style="width:36px;height:36px;font-size:12px">${esc((c.aliases?.[0] || c.name).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3).toUpperCase())}</span>
           <span class="flex-1 min-w-0">
@@ -1098,11 +1150,16 @@ function describe(p) {
   if (!p.type) return '';
   const c = client(p.clientId); const cname = c ? c.name : p.newClientName ? `${p.newClientName} (new)` : '— client?';
   const bits = [`<b>${esc(fmtDate(p.date))}</b>`, esc(cname)];
+  if (isLater(p)) {
+    const segTxt = p.segs.length > 1 ? ` (${p.segs.map((g) => `${g.label || 'slot'} ${hrs(g.hours)}`).join(' + ')})` : '';
+    return '→ ' + [`<b>${esc(fmtDate(p.date))}</b>`, p.project ? `“${esc(p.project)}”` : '', p.hours ? `<span class="num">${hrs(p.hours)}</span>${esc(segTxt)}` : '', c ? esc(c.name) : '', '<b>Later</b> — add client & rate when you know'].filter(Boolean).join(' · ');
+  }
   if (p.type === 'session') {
     const rate = p.rate ?? rateFor(c, p.task);
     const amt = p.amount != null ? p.amount : round2(p.hours * rate - (p.discount || 0));
     bits.push(`<span class="num">${hrs(p.hours)} × ${inr(p.amount != null ? amt / p.hours : rate)}</span>`, esc(p.task || 'Sound Engineering'));
     if (p.project) bits.push(`“${esc(p.project)}”`);
+    if (p.segs.length > 1) bits.push(esc(p.segs.map((g) => `${g.label || 'slot'} ${hrs(g.hours)}`).join(' + ')));
     if (p.discount) bits.push(`<span class="num">−${inr(p.discount)} disc.</span>`);
     bits.push(`<b class="num">${inr(amt)}</b>${p.amountIsTotal ? ' total' : ''}`);
   } else {
@@ -1110,18 +1167,36 @@ function describe(p) {
   }
   return '→ ' + bits.join(' · ');
 }
+const qGrow = () => { const q = $('#qInput'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight + 2, 150) + 'px'; };
+$('#qInput').addEventListener('keydown', (e) => {
+  // hardware keyboard: Enter logs, Shift+Enter adds a line. Phone keyboards: Return adds a line, ↑ logs.
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('#quick').requestSubmit(); }
+});
 $('#qInput').addEventListener('input', (e) => {
+  qGrow();
   const v = e.target.value.trim();
   $('#preview').innerHTML = v.length > 2 ? describe(parseQuick(v, { clients: S.clients, today: new Date() })) : '';
 });
 $('#quick').addEventListener('submit', (e) => {
   e.preventDefault();
   const inp = $('#qInput'); const text = inp.value.trim(); if (!text) return;
-  if (quickLog(text)) { inp.value = ''; $('#preview').innerHTML = ''; }
+  if (quickLog(text)) { inp.value = ''; qGrow(); $('#preview').innerHTML = ''; }
 });
 
+// no client named and no price → park it as "Later"; "later:" / "note:" prefix forces it
+const isLater = (p) => p.type === 'session' && (p.later || (!p.clientId && !p.newClientName && p.rate == null && p.amount == null));
 function quickLog(text) {
   const p = parseQuick(text, { clients: S.clients, today: new Date() });
+  if (isLater(p)) {
+    const c = client(p.clientId);
+    const e = { id: newId(), type: 'session', date: p.date, clientId: c ? c.id : '', status: 'Later', invoiceId: null, settledAt: null, project: p.project || '', task: p.task || 'Sound Engineering', hours: round2(p.hours || 0), rate: p.rate ?? 0, discount: 0, amount: round2((p.hours || 0) * (p.rate ?? 0)), description: p.times, source: text };
+    commit([{ col: 'entries', obj: e }]);
+    toast(`Saved for later · ${esc(e.project || 'entry')}${e.hours ? ` · <span class="num">${hrs(e.hours)}</span>` : ''}<br><span class="mute">Add the client & rate when you know — it’s on the Board.</span>`, {
+      timeout: 7000,
+      actions: [{ label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === e.id) || e) }, { label: 'Undo', fn: () => { commit([{ col: 'entries', id: e.id, del: true }]); toast('Removed.', { kind: 'info', timeout: 2500 }); } }]
+    });
+    return true;
+  }
   const draft = { type: p.type || 'session', date: p.date, clientId: p.clientId || '', project: p.project, task: p.task || 'Sound Engineering', hours: p.hours ?? '', rate: p.rate ?? '', amount: p.amount ?? '', description: p.description, _newClientName: p.newClientName };
   if (!p.type) { openEntryModal(draft); toast('Couldn’t spot hours (e.g. <b>3h</b>) or an amount (<b>₹900</b>) — finish it here.', { kind: 'warn' }); return true; }
   const ops = []; let c = client(p.clientId); let created = false;
@@ -1135,6 +1210,7 @@ function quickLog(text) {
     e.task = p.task || 'Sound Engineering'; e.project = p.project || ''; e.hours = round2(p.hours);
     if (p.amount != null) { e.amount = round2(p.amount); e.rate = round2(p.amount / (p.hours || 1)); }
     else { e.rate = p.rate ?? rateFor(c, e.task); e.discount = round2(p.discount || 0); e.amount = round2(e.hours * e.rate - e.discount); }
+    e.description = p.times || '';
   } else { e.amount = round2(p.amount); e.description = p.description || (p.type === 'flat' ? 'Flat fee' : 'Reimbursement'); if (p.task && p.type === 'flat') e.task = p.task; }
   ops.push({ col: 'entries', obj: e });
   commit(ops);
@@ -1174,7 +1250,7 @@ function openEntryModal(entry, opts = {}) {
         <div><label class="fl">Rate ₹/hr</label><input class="inp num" name="rate" type="number" step="50" min="0" inputmode="decimal" value="${esc(e.rate)}"></div>
       </div>
       <div data-for="session"><label class="fl">Discount ₹ (optional)</label><input class="inp num" name="discount" type="number" min="0" step="1" inputmode="decimal" value="${esc(e.discount || '')}"></div>
-      <div data-for="expense flat"><label class="fl">Description</label><input class="inp" name="description" value="${esc(e.description)}" placeholder="Cab, plugin, food… / Album mix deal"></div>
+      <div><label class="fl" data-desc-label>Description</label><input class="inp" name="description" value="${esc(e.description)}" placeholder="Cab, plugin, food… / Album mix deal"></div>
       <div data-for="expense flat"><label class="fl">Amount ₹</label><input class="inp num" name="amount" type="number" min="0" step="1" inputmode="decimal" value="${esc(e.amount)}"></div>
       <div class="well flex items-center justify-between px-4 py-3"><span class="lbl">Total</span><span class="num text-xl font-semibold" id="eTotal">₹0</span></div>
       <div class="flex gap-2 pt-1">
@@ -1194,6 +1270,8 @@ function openEntryModal(entry, opts = {}) {
     type = t;
     $$('[data-for]', w).forEach((el) => el.classList.toggle('hidden', !el.dataset.for.split(' ').includes(t)));
     $$('[data-etype]', w).forEach((b) => b.classList.toggle('on', b.dataset.etype === t));
+    $('[data-desc-label]', w).textContent = t === 'session' ? 'Notes / times (optional)' : 'Description';
+    f.description.placeholder = t === 'session' ? 'Soundcheck 9am–1pm · Show 7:30–10:30' : 'Cab, plugin, food… / Album mix deal';
     if (t === 'session' && !f.rate.value) f.rate.value = rateFor(curClient(), task);
     calc();
   };
@@ -1218,16 +1296,21 @@ function openEntryModal(entry, opts = {}) {
   f.onsubmit = (ev) => {
     ev.preventDefault();
     const ops = []; let cid = f.clientId.value;
-    if (cid === '__new' || !cid) {
+    let status = f.status.value;
+    const parked = status === 'Later' && (cid === '' || (cid === '__new' && !f.newClient.value.trim()));
+    if (parked) cid = '';
+    else if (cid === '__new' || !cid) {
       const name = f.newClient.value.trim();
-      if (!name) { toast('Pick or name a client.', { kind: 'warn' }); return; }
+      if (!name) { toast('Pick or name a client — or set Status to Later.', { kind: 'warn' }); return; }
       const found = S.clients.find((c) => c.name.toLowerCase() === name.toLowerCase());
       if (found) cid = found.id; else { const c = { id: newId(), name, aliases: [], rate: +S.settings.standardRate || 800, phone: '', billing: '', notes: '' }; ops.push({ col: 'clients', obj: c }); cid = c.id; }
     }
     const total = calc();
-    if (type === 'session' && !(toNum(f.hours.value) > 0)) { toast('Hours must be more than 0.', { kind: 'warn' }); return; }
-    if (type !== 'session' && !(total > 0)) { toast('Enter an amount.', { kind: 'warn' }); return; }
-    const status = f.status.value;
+    if (status !== 'Later' && type === 'session' && !(toNum(f.hours.value) > 0)) { toast('Hours must be more than 0.', { kind: 'warn' }); return; }
+    if (status !== 'Later' && type !== 'session' && !(total > 0)) { toast('Enter an amount.', { kind: 'warn' }); return; }
+    // a Later entry that now has a client and a price moves to Unbilled
+    let promoted = false;
+    if (existing?.status === 'Later' && status === 'Later' && cid && total > 0) { status = 'Unbilled'; promoted = true; }
     const base = existing ? { ...existing } : { id: newId(), invoiceId: null, settledAt: null, source: 'manual' };
     const obj = {
       ...base, type, date: f.date.value || todayISO(), clientId: cid, status,
@@ -1237,14 +1320,14 @@ function openEntryModal(entry, opts = {}) {
       rate: type === 'session' ? round2(toNum(f.rate.value)) : 0,
       discount: type === 'session' ? round2(toNum(f.discount.value)) : 0,
       amount: total,
-      description: type === 'session' ? '' : f.description.value.trim() || (type === 'flat' ? 'Flat fee' : 'Reimbursement')
+      description: type === 'session' ? f.description.value.trim() : f.description.value.trim() || (type === 'flat' ? 'Flat fee' : 'Reimbursement')
     };
     if (status === 'Settled' && !obj.settledAt) obj.settledAt = todayISO();
     if (status !== 'Settled') obj.settledAt = null;
     if (status === 'Unbilled') obj.invoiceId = null;
     ops.push({ col: 'entries', obj });
     commit(ops); closeSheet(w);
-    toast(existing ? 'Saved.' : `Added · <b class="num">${inr(obj.amount)}</b>`, { timeout: 2500 });
+    toast(promoted ? `Moved to Unbilled · <b class="num">${inr(obj.amount)}</b>` : existing ? 'Saved.' : `Added · <b class="num">${inr(obj.amount)}</b>`, { timeout: 2500 });
     if (opts.onSave) opts.onSave(obj);
   };
 }
@@ -1493,7 +1576,7 @@ function workbookExport(only) {
   const invoices = { name: 'Invoices', widths: [16, 12, 24, 8, 13, 12, 13, 13, 12, 13, 11, 12, 14], rows: [H(['Invoice', 'Date', 'Client', 'Hours', 'Fees', 'GST', 'Reimb.', 'Total', 'TDS', 'Net', 'Status', 'Paid On', 'Mode']),
     ...allDocs().sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.seq || 0) - (b.seq || 0)).map((d) => [d.number, d.date, d.client.name, round2(d.totals.hours), M(d.totals.taxable), M(d.totals.gst), M(d.totals.reimb), M(d.totals.total), M(d.totals.tds), M(d.totals.net), `${DOC_LABEL[d.docType]} · ${STATUS_LABEL[docStatus(d)]}`, lastPayment(d)?.date || '', lastPayment(d)?.mode || ''])] };
   const clients = { name: 'Clients', widths: [26, 16, 12, 16, 14, 14], rows: [H(['Client', 'Short codes', 'Rate', 'Phone', 'Unbilled', 'Billed']),
-    ...[...S.clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => { const es = S.entries.filter((e) => e.clientId === c.id); return [c.name, (c.aliases || []).join(', '), M(c.rate), c.phone || '', M(sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount)), M(sum(es.filter((e) => e.status !== 'Unbilled'), (e) => e.amount))]; })] };
+    ...[...S.clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => { const es = S.entries.filter((e) => e.clientId === c.id); return [c.name, (c.aliases || []).join(', '), M(c.rate), c.phone || '', M(sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount)), M(sum(es.filter(BILLED), (e) => e.amount))]; })] };
   const sheets = only === 'invoices' ? [invoices] : [ledger, invoices, clients];
   saveFile(`studiolog-${only === 'invoices' ? 'invoice-register' : 'workbook'}-${todayISO()}.xlsx`, buildXlsx(sheets), MIME_XLSX);
 }
@@ -2801,6 +2884,7 @@ const ACTIONS = {
   genInvoice: (d) => openDocEditor({ type: 'invoice', clientId: d.id, entryIds: S.entries.filter((e) => e.clientId === d.id && e.status === 'Unbilled').map((e) => e.id) }),
   ledgerClient: (d) => { S.filters = { ...S.filters, client: d.id, status: 'Unbilled' }; S.scroll.ledger = 0; go('ledger'); },
   fStatus: (d) => { S.filters.status = d.v; S.anim = 'list'; render(true); },
+  fStatusGo: (d) => { S.filters = { ...S.filters, status: d.v, client: '' }; S.scroll.ledger = 0; go('ledger'); },
   fRange: (d) => {
     const f = S.filters; f.range = d.v; const t = new Date();
     if (d.v === 'all') { f.from = ''; f.to = ''; }
