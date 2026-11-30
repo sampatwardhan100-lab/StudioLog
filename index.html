@@ -142,6 +142,20 @@
   .sw>.row{position:relative;z-index:1;touch-action:pan-y;transition:transform .25s var(--ease),background var(--dur-fast)}
   .sw>.row.moving{transition:none}
   .swbg{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:24px;background:var(--success);color:var(--on-success);font-weight:700;font-size:15px}
+  .mini{display:inline-flex;align-items:center;font-size:12px;line-height:16px;font-weight:600;padding:1px 8px;border-radius:var(--radius-pill);background:var(--surface-2);color:var(--ink-muted);border:1px solid var(--border)}
+  .row-out .tag,.row-out .num{opacity:.6}
+  .selbox{width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--border-strong);display:grid;place-items:center}
+  .selbox.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  #selbar{position:fixed;left:0;right:0;z-index:45;bottom:calc(var(--bottom-nav-height) + var(--safe-b) + 66px);display:flex;justify-content:center;padding:0 12px;pointer-events:none}
+  #selbar>div{pointer-events:auto;display:flex;align-items:center;gap:6px;width:100%;max-width:616px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-md);box-shadow:var(--shadow-fab);padding:6px 6px 6px 14px;animation:mc-toast-in .2s var(--ease)}
+  @media (min-width:1024px){#selbar{left:80px}}
+  .bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+  .bar>i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+  .mc-in .bar>i{transform-origin:left;animation:mc-growx .6s var(--ease) .15s both}
+  @keyframes mc-growx{from{transform:scaleX(0)}}
+  .delta{font-size:12px;font-weight:700;padding:1px 6px;border-radius:var(--radius-pill)}
+  .delta.up{color:var(--success);background:color-mix(in srgb,var(--success) 12%,transparent)}
+  .delta.down{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
   .mc-search{position:relative;display:block}
   .mc-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--ink-muted);pointer-events:none}
   .mc-search .inp{padding-left:42px;background:var(--surface-2);border-color:var(--border)}
@@ -364,7 +378,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -425,7 +439,8 @@ const DEFAULT_SETTINGS = {
   gstDefault: false, gstRate: 18, tdsDefault: false, tdsRate: 10, roundOff: false,
   dueDays: 0, quoteValidDays: 15, lineMode: 'grouped',
   defaultNotes: '', defaultTerms: '', reminderText: '',
-  template: { preset: 'classic' }, logo: null, onboarded: false
+  template: { preset: 'classic' }, logo: null, onboarded: false,
+  packages: [], hiddenProjects: []
 };
 const LEGACY_FOOTERS = ['Thank you for working with mixbysameer.', 'Thank you for working with mixbysameer'];
 function cleanTemplate(t) {
@@ -635,6 +650,7 @@ const S = {
   clients: [], entries: [], invoices: [], settings: mergeSettings(),
   synced: { clients: false, entries: false, invoices: false, settings: false },
   pending: false, unsubs: [],
+  board: { range: localStorage.getItem('studiolog.boardRange') || 'month', by: 'client', all: false, from: '', to: '' }, sel: null,
   view: ['dash', 'ledger', 'invoices', 'clients', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
   filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' },
   invFilter: 'all'
@@ -688,10 +704,60 @@ const client = (id) => S.clients.find((c) => c.id === id);
 const clientName = (id) => client(id)?.name || (id ? 'Unknown client' : 'No client yet');
 const byDateDesc = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0);
 const isFee = (e) => e.type !== 'expense';
+/* packages (named groups kept apart, e.g. "Old data FY26-27") and hiding */
+const packages = () => S.settings.packages || [];
+const pkgOf = (id) => (id ? packages().find((p) => p.id === id) : null);
+const projKey = (clientId, project) => `${clientId}::${String(project || '').trim().toLowerCase()}`;
+const projHidden = (e) => !!e.project && (S.settings.hiddenProjects || []).includes(projKey(e.clientId, e.project));
+function hiddenWhy(e) {
+  if (e.hidden) return 'Hidden';
+  if (client(e.clientId)?.hidden) return 'Client hidden';
+  if (projHidden(e)) return 'Project hidden';
+  const p = pkgOf(e.pkg); if (p?.separate) return p.name;
+  return '';
+}
+const counts = (e) => !hiddenWhy(e);
+const rawDoc = (id) => S.invoices.find((i) => i.id === id);
+const docCounts = (d) => { const r = rawDoc(d.id) || d; return !pkgOf(r.pkg)?.separate && !client(r.clientId)?.hidden && !r.hidden; };
+/* periods: this month, last month, 6 months, this FY, all time, custom */
+const PERIODS = [['month', 'This month'], ['last', 'Last month'], ['6m', '6 months'], ['fy', 'This FY'], ['all', 'All time'], ['custom', 'Custom']];
+function periodRange(key, from = '', to = '') {
+  const t = new Date(); const y = t.getFullYear(), m = t.getMonth();
+  if (key === 'month') return [isoDate(new Date(y, m, 1)), isoDate(new Date(y, m + 1, 0))];
+  if (key === 'last') return [isoDate(new Date(y, m - 1, 1)), isoDate(new Date(y, m, 0))];
+  if (key === '6m') return [isoDate(new Date(y, m - 5, 1)), isoDate(new Date(y, m + 1, 0))];
+  if (key === 'fy') { const fy = m >= 3 ? y : y - 1; return [`${fy}-04-01`, `${fy + 1}-03-31`]; }
+  if (key === 'custom') return [from, to];
+  return ['', ''];
+}
+function prevRange(key) {
+  const t = new Date(); const y = t.getFullYear(), m = t.getMonth();
+  if (key === 'month') return [isoDate(new Date(y, m - 1, 1)), isoDate(new Date(y, m, 0))];
+  if (key === 'last') return [isoDate(new Date(y, m - 2, 1)), isoDate(new Date(y, m - 1, 0))];
+  if (key === '6m') return [isoDate(new Date(y, m - 11, 1)), isoDate(new Date(y, m - 5, 0))];
+  if (key === 'fy') { const fy = (m >= 3 ? y : y - 1) - 1; return [`${fy}-04-01`, `${fy + 1}-03-31`]; }
+  return null;
+}
+const inRange = (d, [a, b]) => (!a || (d || '') >= a) && (!b || (d || '') <= b);
+const rangeLabel = (key, r) => key === 'all' ? 'All time' : key === 'custom' ? `${r[0] ? fmtDate(r[0]) : '…'} – ${r[1] ? fmtDate(r[1]) : 'today'}` : `${fmtDate(r[0])} – ${fmtDate(r[1])}`;
+/* totals for any slice of entries over a period */
+// docPred: which invoices' payments count as "received"; without one, settled entries' amounts are used
+function periodTotals(pred, r, docPred) {
+  const es = S.entries.filter((e) => e.status !== 'Later' && pred(e) && inRange(e.date, r));
+  const received = docPred
+    ? sum(allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && docPred(d)).flatMap((d) => d.payments || []).filter((p) => inRange(p.date, r)), (p) => p.amount)
+      + sum(S.entries.filter((e) => pred(e) && e.status === 'Settled' && !e.invoiceId && inRange(e.settledAt || e.date, r)), (e) => e.amount)
+    : sum(S.entries.filter((e) => pred(e) && e.status === 'Settled' && inRange(e.settledAt || e.date, r)), (e) => e.amount);
+  return {
+    value: sum(es, (e) => e.amount), hours: sum(es.filter((e) => e.type === 'session'), (e) => e.hours), count: es.length,
+    unbilled: sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount), billed: sum(es.filter(BILLED), (e) => e.amount),
+    reimb: sum(es.filter((e) => e.type === 'expense'), (e) => e.amount), received, es
+  };
+}
 
 function backlog() {
   const m = new Map();
-  S.entries.filter((e) => e.status === 'Unbilled').forEach((e) => {
+  S.entries.filter((e) => e.status === 'Unbilled' && counts(e)).forEach((e) => {
     const g = m.get(e.clientId) || { clientId: e.clientId, hours: 0, fees: 0, reimb: 0, total: 0, count: 0, last: '' };
     if (e.type === 'session') g.hours += +e.hours || 0;
     if (isFee(e)) g.fees += +e.amount || 0; else g.reimb += +e.amount || 0;
@@ -743,13 +809,13 @@ applyTheme();
 let pendingGo = null;
 function go(v) {
   if (!VIEW_TITLES[v]) v = 'dash';
-  if (popSkip) { pendingGo = v; return; } // a sheet is still closing — navigate once its history entry is gone
+  if (popSkip || backCount) { pendingGo = v; return; } // a sheet is still closing — navigate once its history entry is gone
   if (location.hash.slice(1) !== v) { location.hash = v; return; }
   showView(v);
 }
 function showView(v) {
   if (v === S.view && $('#view').children.length) return;
-  S.scroll[S.view] = scrollY; S.view = v; S.anim = 'tab'; render(true);
+  S.scroll[S.view] = scrollY; S.view = v; S.anim = 'tab'; if (S.sel) { S.sel = null; } render(true); renderSelBar();
   scrollTo(0, S.scroll[v] || 0); onScroll();
 }
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEW_TITLES[v]) { while ($('#sheets').lastElementChild) { const t = $('#sheets').lastElementChild; t._popped = true; closeSheet(t); } showView(v); } });
@@ -761,6 +827,7 @@ function openMore() {
     <div class="card overflow-hidden">
       ${item('go', 'reports', '<path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>', 'Reports', 'Billed vs received, GST, TDS, CA pack')}
       ${item('go', 'settings', '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', 'Settings', 'Business details, invoice design, backup')}
+      ${item('packages', '', '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>', 'Packages', packages().length ? `${packages().length} · kept-apart groups like old data` : 'Keep old or side work apart')}
       ${item('profiles', '', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', 'Profiles', `Open now: ${esc(activeProfile().name)}`)}
     </div>
     <div class="lbl mt-5 mb-2">Appearance</div>${themeSeg()}`);
@@ -828,6 +895,254 @@ const swEnd = () => {
 };
 document.addEventListener('pointerup', swEnd); document.addEventListener('pointercancel', swEnd);
 
+
+/* ============================ Board overview, slices, packages, selection ============================ */
+function projLabel(key) {
+  const [cid, p] = key.split('::'); const e = S.entries.find((x) => projKey(x.clientId, x.project) === key);
+  return `${e?.project || p}${cid ? ' · ' + clientName(cid) : ''}`;
+}
+function boardOverview(k) {
+  const B = S.board; const r = periodRange(B.range, B.from, B.to);
+  const T = periodTotals(counts, r, docCounts);
+  const pr = prevRange(B.range); const P = pr ? periodTotals(counts, pr, docCounts) : null;
+  const delta = P && P.value ? Math.round(((T.value - P.value) / P.value) * 100) : null;
+  const out = S.entries.filter((e) => !counts(e) && e.status !== 'Later');
+  // breakdown
+  const rows = new Map();
+  T.es.forEach((e) => {
+    const key = B.by === 'client' ? e.clientId : projKey(e.clientId, e.project || '(no project)');
+    const g = rows.get(key) || { key, name: B.by === 'client' ? clientName(e.clientId) : (e.project || '(no project)'), sub: B.by === 'client' ? '' : clientName(e.clientId), value: 0, hours: 0, unbilled: 0, n: 0 };
+    g.value += +e.amount || 0; if (e.type === 'session') g.hours += +e.hours || 0; if (e.status === 'Unbilled') g.unbilled += +e.amount || 0; g.n++;
+    rows.set(key, g);
+  });
+  const list = [...rows.values()].sort((a, b) => b.value - a.value); const max = list[0]?.value || 1;
+  const shown = B.all ? list : list.slice(0, 6);
+  return `
+    <div class="hscroll" style="margin-top:-4px">${PERIODS.map(([v, l]) => `<button class="chip ${B.range === v ? 'on' : ''}" data-act="bRange" data-v="${v}">${l}</button>`).join('')}</div>
+    ${B.range === 'custom' ? `<div class="grid grid-cols-2 gap-2 mt-2"><input type="date" class="inp" data-board="from" value="${B.from}" aria-label="From"><input type="date" class="inp" data-board="to" value="${B.to}" aria-label="To"></div>` : ''}
+    <section class="card p-4 mt-2">
+      <div class="flex items-start justify-between gap-2"><div class="lbl">Work logged · ${esc(rangeLabel(B.range, r))}</div>${delta != null ? `<span class="delta ${delta >= 0 ? 'up' : 'down'}" title="vs the period before">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span>` : ''}</div>
+      <div class="kpi" style="padding:0;--c:transparent"><div class="num kv" style="font-size:32px;line-height:38px">${inr(T.value)}</div></div>
+      <div class="text-[13px] mute">${T.count} entr${T.count === 1 ? 'y' : 'ies'} · <span class="num">${hrs(T.hours)}</span>${T.reimb ? ` · incl. <span class="num">${inr(T.reimb)}</span> reimbursements` : ''}</div>
+      <div class="grid grid-cols-3 gap-2 mt-3">
+        ${[['Unbilled', T.unbilled, 'var(--accent)'], ['Invoiced/paid', T.billed, 'var(--info)'], ['Received', T.received, 'var(--success)']].map(([l, v, c]) => `<div class="well px-2.5 py-2"><div class="lbl" style="font-size:12px;letter-spacing:.03em">${l}</div><div class="num text-[15px] font-semibold mt-0.5" style="color:${c}">${inr(v)}</div></div>`).join('')}
+      </div>
+    </section>
+    <div class="lbl mt-5 mb-2 px-1">Right now</div>
+    <section class="grid grid-cols-2 gap-2.5">
+      ${kpi('Unbilled', inr(k.unAmt), `${k.unCount} item${k.unCount === 1 ? '' : 's'} · <span class="num">${hrs(k.unHrs)}</span>`, 'var(--amber)')}
+      ${kpi('Pending invoices', inr(k.pending), `${k.pendingCount} awaiting payment`, 'var(--sky)')}
+    </section>
+    ${out.length ? `<button class="w-full text-left text-[13px] mute mt-2 px-1 flex items-center gap-1.5" style="min-height:40px" data-act="packages"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/></svg><span>Not counted: <b class="num">${out.length}</b> entries · <span class="num">${inr(sum(out, (e) => e.amount))}</span> kept apart or hidden — manage</span></button>` : ''}
+    <div class="flex items-center justify-between mt-5 mb-2 gap-2">
+      <div class="lbl px-1">Totals by</div>
+      <div class="seg" style="width:200px">${[['client', 'Client'], ['project', 'Project']].map(([v, l]) => `<button class="${B.by === v ? 'on' : ''}" data-act="bBy" data-v="${v}" style="min-height:36px">${l}</button>`).join('')}</div>
+    </div>
+    ${list.length ? `<div class="card overflow-hidden">${shown.map((g) => `
+      <button class="row" data-act="bOpen" data-k="${B.by}" data-id="${esc(g.key)}">
+        <span class="flex-1 min-w-0">
+          <span class="flex items-baseline justify-between gap-2"><span class="font-semibold truncate">${esc(g.name)}</span><span class="num font-semibold flex-none">${inr(g.value)}</span></span>
+          <span class="flex items-baseline justify-between gap-2 text-[12px] mute mt-0.5"><span class="truncate">${g.sub ? esc(g.sub) + ' · ' : ''}<span class="num">${hrs(g.hours)}</span> · ${g.n} entr${g.n === 1 ? 'y' : 'ies'}</span>${g.unbilled ? `<span class="num flex-none" style="color:var(--amber)">${inr(g.unbilled)} unbilled</span>` : ''}</span>
+          <span class="bar"><i style="width:${Math.max(2, Math.round((g.value / max) * 100))}%"></i></span>
+        </span>
+      </button>`).join('')}</div>
+      ${list.length > 6 ? `<button class="btn btn-ghost btn-sm mt-1" data-act="bAll">${B.all ? 'Show fewer' : `Show all ${list.length}`}</button>` : ''}`
+    : `<div class="card empty"><div class="text-[15px] mute">Nothing logged in this period.</div></div>`}`;
+}
+
+/* one client or project: totals + hide / package / see entries */
+function openSlice(kind, key) {
+  const B = S.board; const r = periodRange(B.range, B.from, B.to);
+  const pred = kind === 'client' ? (e) => e.clientId === key : (e) => projKey(e.clientId, e.project || '(no project)') === key;
+  const dp = kind === 'client' ? (d) => d.clientId === key : null;
+  const P = periodTotals((e) => pred(e) && counts(e), r, dp && ((d) => dp(d) && docCounts(d))); const A = periodTotals(pred, ['', ''], dp);
+  const c = kind === 'client' ? client(key) : null;
+  const title = kind === 'client' ? clientName(key) : projLabel(key);
+  const hidden = kind === 'client' ? !!c?.hidden : (S.settings.hiddenProjects || []).includes(key);
+  const stat = (l, v) => `<div class="well px-3 py-2"><div class="lbl">${l}</div><div class="num text-[15px] font-semibold mt-0.5">${v}</div></div>`;
+  const w = openSheet(`${sheetHead(esc(title), kind === 'client' ? 'Client totals' : 'Project totals')}
+    <div class="lbl mb-2">${esc(rangeLabel(B.range, r))}</div>
+    <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(P.value))}${stat('Hours', hrs(P.hours))}${stat('Unbilled', inr(P.unbilled))}${stat('Received', inr(P.received))}</div>
+    <div class="lbl mt-4 mb-2">All time · everything</div>
+    <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(A.value))}${stat('Hours', hrs(A.hours))}${stat('Unbilled', inr(A.unbilled))}${stat('Invoiced/paid', inr(A.billed))}</div>
+    <div class="space-y-2 mt-5">
+      <button class="btn w-full" data-x="see">See ${A.count} entries in the Ledger</button>
+      <button class="btn w-full" data-x="pkg">Put all ${A.count} into a package…</button>
+      <button class="btn w-full ${hidden ? '' : 'btn-danger'}" data-x="hide">${hidden ? 'Show on the Board again' : `Hide this ${kind} from the Board`}</button>
+    </div>`);
+  w.addEventListener('click', (e) => {
+    const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return;
+    const ids = S.entries.filter(pred).map((e) => e.id);
+    if (x === 'see') { closeSheet(w); S.filters = { client: kind === 'client' ? key : '', status: '', type: '', project: kind === 'project' ? key : '', view: '', range: 'all', from: '', to: '' }; S.scroll.ledger = 0; go('ledger'); }
+    if (x === 'pkg') { closeSheet(w); pickPackage(ids); }
+    if (x === 'hide') {
+      closeSheet(w);
+      if (kind === 'client') commit([{ col: 'clients', obj: { ...c, hidden: !hidden || undefined } }]);
+      else putSettings((st) => { const hp = new Set(st.hiddenProjects || []); hidden ? hp.delete(key) : hp.add(key); st.hiddenProjects = [...hp]; });
+      toast(hidden ? 'Back on the Board.' : `Hidden from the Board — still in the Ledger.`, { actions: [{ label: 'Undo', fn: () => { if (kind === 'client') commit([{ col: 'clients', obj: { ...client(key), hidden: hidden || undefined } }]); else putSettings((st) => { const hp = new Set(st.hiddenProjects || []); hidden ? hp.add(key) : hp.delete(key); st.hiddenProjects = [...hp]; }); } }] });
+    }
+  });
+}
+
+/* packages: named groups (e.g. "Old data FY26-27"); "kept apart" ones don't count on the Board */
+function pkgStats(p) {
+  const es = S.entries.filter((e) => e.pkg === p.id); const docs = allDocs('invoice').filter((d) => rawDoc(d.id)?.pkg === p.id && !['draft', 'cancelled'].includes(d.status));
+  return { n: es.length, hours: sum(es.filter((e) => e.type === 'session'), (e) => e.hours), value: sum(es.filter((e) => e.status !== 'Later'), (e) => e.amount), unbilled: sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount), docs: docs.length, due: sum(docs, (d) => d.totals.outstanding), from: es.map((e) => e.date).sort()[0], to: es.map((e) => e.date).sort().pop() };
+}
+function openPackages() {
+  const ps = packages();
+  const w = openSheet(`${sheetHead('Packages', 'Group entries — like old data — and keep them apart')}
+    ${ps.length ? `<div class="card overflow-hidden">${ps.map((p) => { const t = pkgStats(p); return `
+      <div class="row" style="align-items:flex-start">
+        <span class="flex-1 min-w-0">
+          <span class="block font-semibold">${esc(p.name)}</span>
+          <span class="block text-[13px] mute num mt-0.5">${t.n} entries · ${hrs(t.hours)} · ${inr(t.value)}${t.docs ? ` · ${t.docs} invoices` : ''}</span>
+          ${t.from ? `<span class="block text-[13px] mute">${fmtDate(t.from)} – ${fmtDate(t.to)}${t.unbilled ? ` · <span style="color:var(--amber)">${inr(t.unbilled)} unbilled</span>` : ''}${t.due > 0.5 ? ` · <span style="color:var(--info)">${inr(t.due)} invoices due</span>` : ''}</span>` : ''}
+          <span class="flex gap-2 mt-2"><button class="btn btn-sm" data-px="see" data-id="${p.id}">See entries</button><button class="btn btn-sm" data-px="edit" data-id="${p.id}">Edit</button></span>
+        </span>
+        <label class="flex flex-col items-center gap-1 flex-none"><span class="switch"><input type="checkbox" data-px="sep" data-id="${p.id}" ${p.separate ? 'checked' : ''} aria-label="Keep ${esc(p.name)} apart from Board totals"><span></span></span><span class="text-[12px] mute">${p.separate ? 'Kept apart' : 'Counted'}</span></label>
+      </div>`; }).join('')}</div>` : `<div class="card empty"><span class="ei"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg></span><div class="text-[15px]">No packages yet.</div><div class="text-[13px] mute mt-1">Make one for your imported old data, then start fresh on the Board.</div></div>`}
+    <button class="btn btn-amber w-full mt-4" data-px="new">+ New package</button>
+    <div class="text-[13px] mute mt-3 leading-relaxed">“Kept apart” packages stay in the Ledger, Clients, Invoices and Reports — they’re just left out of the Board’s totals. Add entries from the Ledger with <b>Select</b>.</div>`);
+  w.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-px]'); if (!b || b.type === 'checkbox') return;
+    const p = pkgOf(b.dataset.id);
+    if (b.dataset.px === 'new') { closeSheet(w); openPackageForm(); }
+    if (b.dataset.px === 'edit') { closeSheet(w); openPackageForm(p); }
+    if (b.dataset.px === 'see') { closeSheet(w); S.filters = { client: '', status: '', type: '', project: '', view: p.id, range: 'all', from: '', to: '' }; S.scroll.ledger = 0; go('ledger'); }
+  });
+  w.addEventListener('change', (e) => {
+    const t = e.target; if (t.dataset.px !== 'sep') return;
+    putSettings((st) => { st.packages = (st.packages || []).map((x) => x.id === t.dataset.id ? { ...x, separate: t.checked } : x); });
+    t.closest('label').querySelector('.mute').textContent = t.checked ? 'Kept apart' : 'Counted';
+  });
+}
+function openPackageForm(p) {
+  const isNew = !p; p = p || { id: newId(), name: '', separate: true };
+  const imported = S.entries.filter((e) => e.source === 'import' || e.importBatch);
+  const importedDocs = S.invoices.filter((i) => i.importBatch);
+  const t = isNew ? null : pkgStats(p);
+  const w = openSheet(`${sheetHead(isNew ? 'New package' : 'Edit package', isNew ? '' : `${t.n} entries · ${inr(t.value)}`)}
+    <form class="space-y-3" id="pkgForm">
+      <div><label class="fl">Name</label><input class="inp" name="name" value="${esc(p.name)}" placeholder="Old data FY26-27" required></div>
+      <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Keep apart from Board totals</span><span class="block text-[13px] mute">Track it on its own; it won’t mix into this month, unbilled etc.</span></span><span class="switch"><input type="checkbox" name="separate" ${p.separate ? 'checked' : ''}><span></span></span></label>
+      <div><label class="fl">${isNew ? 'Put into it' : 'Add more'}</label>
+        <div class="space-y-2">
+          ${[['none', isNew ? 'Nothing yet — I’ll pick entries in the Ledger' : 'Nothing more'],
+             ...(imported.length ? [['imported', `All imported entries (${imported.length})${importedDocs.length ? ` + their ${importedDocs.length} invoices` : ''}`]] : []),
+             ['before', 'Everything dated on or before…'],
+             ['range', 'Everything between two dates…']].map(([v, l], i) => `<label class="well flex items-center gap-3 px-3" style="min-height:48px"><input type="radio" name="add" value="${v}" ${i === (isNew && imported.length ? 1 : 0) ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--accent)"><span class="text-[15px]">${l}</span></label>`).join('')}
+        </div></div>
+      <div class="grid grid-cols-2 gap-2 hidden" id="pkgDates"><div><label class="fl" id="pkgFromL">From</label><input class="inp" type="date" name="from"></div><div><label class="fl">To</label><input class="inp" type="date" name="to" value="${todayISO()}"></div></div>
+      <label class="flex items-center gap-3 hidden" id="pkgDocsL" style="min-height:44px"><input type="checkbox" name="docs" checked style="width:20px;height:20px;accent-color:var(--accent)"><span class="text-[15px]">Also invoices dated in that range</span></label>
+      <div class="flex gap-2 pt-2">
+        ${isNew ? '' : '<button type="button" class="btn btn-danger" id="pkgDel">Delete</button>'}
+        <button type="button" class="btn flex-1" data-close>Cancel</button>
+        <button class="btn btn-amber flex-1">${isNew ? 'Create' : 'Save'}</button>
+      </div>
+    </form>`);
+  const f = $('#pkgForm', w);
+  const sync = () => { const v = f.add.value; $('#pkgDates', w).classList.toggle('hidden', !['before', 'range'].includes(v)); $('#pkgDocsL', w).classList.toggle('hidden', !['before', 'range'].includes(v)); f.from.parentElement.classList.toggle('hidden', v === 'before'); };
+  $$('input[name=add]', w).forEach((r) => (r.onchange = sync)); sync();
+  if (!isNew) $('#pkgDel', w).onclick = async () => {
+    if (!(await confirmSheet('Delete package?', `<b>${esc(p.name)}</b> is removed. Its ${t.n} entries${t.docs ? ` and ${t.docs} invoices` : ''} stay, just without a package — they count on the Board again.`, 'Delete package', true))) return;
+    commit([...S.entries.filter((e) => e.pkg === p.id).map((e) => ({ col: 'entries', obj: { ...e, pkg: undefined } })), ...S.invoices.filter((i) => i.pkg === p.id).map((i) => ({ col: 'invoices', obj: { ...i, pkg: undefined } }))]);
+    putSettings((st) => { st.packages = (st.packages || []).filter((x) => x.id !== p.id); });
+    closeSheet(w); toast('Package deleted.', { kind: 'info' });
+  };
+  f.onsubmit = (ev) => {
+    ev.preventDefault(); const name = f.name.value.trim(); if (!name) return;
+    const pk = { id: p.id, name, separate: f.separate.checked };
+    putSettings((st) => { const l = st.packages || []; const i = l.findIndex((x) => x.id === pk.id); if (i >= 0) l[i] = pk; else l.push(pk); st.packages = l; });
+    let es = [], ds = []; const v = f.add.value;
+    if (v === 'imported') { es = imported; ds = importedDocs; }
+    if (v === 'before' || v === 'range') {
+      const a = v === 'range' ? f.from.value : '', b = f.to.value;
+      es = S.entries.filter((e) => inRange(e.date, [a, b])); if (f.docs.checked) ds = S.invoices.filter((i) => inRange(i.date, [a, b]));
+    }
+    const es2 = es.filter((e) => e.pkg !== pk.id), ds2 = ds.filter((i) => i.pkg !== pk.id);
+    const undoOps = [...es2.map((e) => ({ col: 'entries', obj: { ...e } })), ...ds2.map((i) => ({ col: 'invoices', obj: { ...i } }))];
+    const ops = [...es2.map((e) => ({ col: 'entries', obj: { ...e, pkg: pk.id } })), ...ds2.map((i) => ({ col: 'invoices', obj: { ...i, pkg: pk.id } }))];
+    if (ops.length) commit(ops);
+    closeSheet(w);
+    toast(`${isNew ? 'Created' : 'Saved'} <b>${esc(name)}</b>${es.length ? ` · ${es.length} entries${ds.length ? ` + ${ds.length} invoices` : ''} added` : ''}${pk.separate ? '<br><span class="mute">Kept apart from Board totals.</span>' : ''}`, { timeout: 6000, actions: undoOps.length ? [{ label: 'Undo', fn: () => commit(undoOps) }] : [] });
+  };
+}
+/* choose (or make) a package for a set of entries */
+function pickPackage(ids, done) {
+  const ps = packages();
+  const w = openSheet(`${sheetHead('Move to package', `${ids.length} entr${ids.length === 1 ? 'y' : 'ies'}`)}
+    <div class="card overflow-hidden">${ps.map((p) => `<button class="row" data-pk="${p.id}"><span class="flex-1 font-semibold">${esc(p.name)}</span><span class="text-[13px] mute">${p.separate ? 'Kept apart' : 'Counted'}</span></button>`).join('')}
+      <button class="row" data-pk=""><span class="flex-1">Remove from package</span></button></div>
+    <form class="flex gap-2 mt-4" id="pkNew"><input class="inp flex-1" name="name" placeholder="New package name"><button class="btn btn-amber">Create</button></form>
+    <div class="text-[13px] mute mt-2">New packages are kept apart from Board totals — change that in Packages.</div>`);
+  const apply = (pid) => {
+    const before = S.entries.filter((e) => ids.includes(e.id)).map((e) => ({ id: e.id, pkg: e.pkg }));
+    commit(S.entries.filter((e) => ids.includes(e.id)).map((e) => ({ col: 'entries', obj: { ...e, pkg: pid || undefined } })));
+    closeSheet(w); if (done) done();
+    toast(pid ? `${ids.length} moved to <b>${esc(pkgOf(pid)?.name || 'package')}</b>` : `${ids.length} removed from their package`, { actions: [{ label: 'Undo', fn: () => commit(before.map((b) => ({ col: 'entries', obj: { ...S.entries.find((e) => e.id === b.id), pkg: b.pkg } }))) }] });
+  };
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-pk]'); if (b) apply(b.dataset.pk); });
+  $('#pkNew', w).onsubmit = (ev) => { ev.preventDefault(); const name = ev.target.name.value.trim(); if (!name) return; const id = newId(); putSettings((st) => { st.packages = [...(st.packages || []), { id, name, separate: true }]; }); apply(id); };
+}
+
+/* Ledger selection: tap rows, then act on all of them */
+function renderSelBar() {
+  let bar = $('#selbar');
+  if (!S.sel || S.view !== 'ledger') { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Selected entries'); document.body.appendChild(bar); }
+  const n = S.sel.size; const ids = [...S.sel]; const anyShown = S.entries.some((e) => S.sel.has(e.id) && !e.hidden);
+  bar.innerHTML = `<div><span class="flex-1 text-[15px] font-semibold num">${n} selected</span>
+    <button class="btn btn-sm" data-sb="all">${n && n === (S.ledgerIds || []).length ? 'None' : 'All'}</button>
+    <button class="btn btn-sm" data-sb="pkg" ${n ? '' : 'disabled'}>Package</button>
+    <button class="btn btn-sm" data-sb="hide" ${n ? '' : 'disabled'}>${anyShown || !n ? 'Hide' : 'Show'}</button>
+    <button class="btn btn-sm" data-sb="more" ${n ? '' : 'disabled'} aria-label="More actions">•••</button>
+    <button class="btn btn-sm btn-amber" data-sb="done">Done</button></div>`;
+  bar.onclick = async (e) => {
+    const a = e.target.closest('[data-sb]')?.dataset.sb; if (!a) return;
+    const end = () => { S.sel = null; render(true); renderSelBar(); };
+    if (a === 'done') end();
+    if (a === 'all') { S.sel = n && n === (S.ledgerIds || []).length ? new Set() : new Set(S.ledgerIds || []); render(true); renderSelBar(); }
+    if (a === 'pkg') pickPackage(ids, end);
+    if (a === 'hide') {
+      const before = S.entries.filter((x) => S.sel.has(x.id)).map((x) => ({ ...x }));
+      commit(before.map((x) => ({ col: 'entries', obj: { ...x, hidden: anyShown || undefined } }))); end();
+      toast(`${ids.length} ${anyShown ? 'hidden from the Board' : 'shown on the Board again'}`, { actions: [{ label: 'Undo', fn: () => commit(before.map((x) => ({ col: 'entries', obj: x }))) }] });
+    }
+    if (a === 'more') {
+      const w = openSheet(`${sheetHead(`${n} selected`)}
+        <div class="lbl mb-2">Set status</div>
+        <div class="grid grid-cols-2 gap-2">${STATUSES.map((st) => `<button class="btn" data-st="${st}">${st}</button>`).join('')}</div>
+        <div class="text-[13px] mute mt-2">Settled marks them paid today; Unbilled removes any invoice link.</div>
+        <button class="btn btn-danger w-full mt-5" data-st="__del">Delete ${n} entr${n === 1 ? 'y' : 'ies'}</button>`);
+      w.addEventListener('click', async (ev) => {
+        const st = ev.target.closest('[data-st]')?.dataset.st; if (!st) return;
+        const before = S.entries.filter((x) => S.sel?.has(x.id)).map((x) => ({ ...x }));
+        if (st === '__del') {
+          closeSheet(w);
+          if (!(await confirmSheet(`Delete ${n} entries?`, 'Issued invoices keep their own copy of the lines.', 'Delete', true))) return;
+          commit(before.map((x) => ({ col: 'entries', id: x.id, del: true }))); end();
+          toast(`${n} deleted.`, { kind: 'info', actions: [{ label: 'Undo', fn: () => commit(before.map((x) => ({ col: 'entries', obj: x }))) }] });
+          return;
+        }
+        commit(before.map((x) => ({ col: 'entries', obj: { ...x, status: st, settledAt: st === 'Settled' ? (x.settledAt || todayISO()) : null, invoiceId: st === 'Unbilled' || st === 'Later' ? null : x.invoiceId } })));
+        closeSheet(w); end();
+        toast(`${n} set to ${st}.`, { actions: [{ label: 'Undo', fn: () => commit(before.map((x) => ({ col: 'entries', obj: x }))) }] });
+      });
+    }
+  };
+}
+/* long-press a Ledger row to start selecting */
+let lp = null, lpFired = false;
+document.addEventListener('pointerdown', (e) => {
+  const r = e.target.closest('#view .row[data-act=editEntry]'); if (!r || S.view !== 'ledger' || S.sel) return;
+  lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => { lpFired = true; S.sel = new Set([r.dataset.id]); navigator.vibrate?.(10); render(true); renderSelBar(); }, 500) };
+});
+document.addEventListener('pointermove', (e) => { if (lp && (Math.abs(e.clientX - lp.x) > 8 || Math.abs(e.clientY - lp.y) > 8)) { clearTimeout(lp.t); lp = null; } });
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => { if (lp) { clearTimeout(lp.t); lp = null; } if (lpFired) setTimeout(() => { lpFired = false; }, 60); }));
+document.addEventListener('click', (e) => { if (lpFired) { lpFired = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('#view .row')) e.preventDefault(); });
+
 /* ------------------------------ rendering ------------------------------ */
 let rafId = 0;
 function scheduleRender() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => render()); }
@@ -881,11 +1196,14 @@ function entrySub(e) {
   return TYPE_LABEL[e.type];
 }
 function entryRow(e, showClient = true, showDate = false) {
-  return `<button class="row" data-act="editEntry" data-id="${e.id}" data-s="${esc([clientName(e.clientId), e.project, e.task, e.description, e.status, inr(e.amount)].join(' ').toLowerCase())}">
+  const why = hiddenWhy(e); const pk = pkgOf(e.pkg); const selOn = S.sel && S.view === 'ledger'; const picked = selOn && S.sel.has(e.id);
+  return `<button class="row${why ? ' row-out' : ''}" data-act="${selOn ? 'selToggle' : 'editEntry'}" data-id="${e.id}" ${selOn ? `aria-pressed="${picked}"` : ''} data-s="${esc([clientName(e.clientId), e.project, e.task, e.description, e.status, inr(e.amount), pk?.name || '', why].join(' ').toLowerCase())}">
+    ${selOn ? `<span class="selbox${picked ? ' on' : ''}" aria-hidden="true">${picked ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</span>` : ''}
     <span class="tag tag-${e.type} num">${TYPE_TAG[e.type]}</span>
     <span class="flex-1 min-w-0">
       <span class="block text-[14px] font-semibold truncate">${showClient ? esc(clientName(e.clientId)) + ' <span class="mute font-normal">·</span> ' : ''}${esc(entryTitle(e))}</span>
       <span class="block text-[12px] mute truncate mt-0.5">${showDate ? fmtDate(e.date) + ' · ' : ''}${entrySub(e)}${e.type === 'session' && e.description ? ' · ' + esc(e.description) : ''}</span>
+      ${pk || why ? `<span class="flex gap-1.5 mt-1 flex-wrap">${pk ? `<span class="mini">${esc(pk.name)}</span>` : ''}${why && why !== pk?.name ? `<span class="mini">${esc(why)}</span>` : ''}</span>` : ''}
     </span>
     <span class="flex flex-col items-end gap-1.5 flex-none">
       <span class="num text-[14px] font-semibold">${inr(e.amount)}</span>${pill(e.status)}
@@ -895,15 +1213,9 @@ function entryRow(e, showClient = true, showDate = false) {
 
 const VIEWS = {
   dash() {
-    const k = kpis(); const groups = backlog(); const now = new Date();
+    const k = kpis(); const groups = backlog();
     const recent = [...S.entries].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
-    return `
-      <section class="grid grid-cols-2 gap-2.5">
-        ${kpi('Unbilled', inr(k.unAmt), `${k.unCount} open item${k.unCount === 1 ? '' : 's'}`, 'var(--amber)')}
-        ${kpi('Unbilled Hours', hrs(k.unHrs), `${k.unClients} client${k.unClients === 1 ? '' : 's'}`, 'var(--amber)')}
-        ${kpi('Pending Invoices', inr(k.pending), `${k.pendingCount} awaiting payment`, 'var(--sky)')}
-        ${kpi('Settled · ' + MON[now.getMonth()], inr(k.settledMonth), 'received this month', 'var(--emerald)')}
-      </section>
+    return boardOverview(k) + `
       ${(() => { const later = S.entries.filter((e) => e.status === 'Later').sort((a, b) => b.date.localeCompare(a.date)); return later.length ? `
       <div class="flex items-end justify-between mt-6 mb-2.5"><div class="lbl">Later · to finish</div><div class="text-[12px] mute">${later.length} entr${later.length === 1 ? 'y' : 'ies'} · <span class="num">${hrs(sum(later, (e) => e.hours))}</span></div></div>
       <div class="card overflow-hidden">${later.slice(0, 6).map((e) => entryRow(e, true, true)).join('')}</div>
@@ -925,12 +1237,17 @@ const VIEWS = {
 
   ledger() {
     const f = S.filters;
+    const view = f.view || '';
+    const viewOk = (e) => !view ? true : view === 'counted' ? counts(e) : view === 'hidden' ? !counts(e) : view === 'none' ? !e.pkg : e.pkg === view;
     let list = S.entries.filter((e) => (!f.client || e.clientId === f.client) && (!f.status || e.status === f.status) && (!f.type || e.type === f.type)
+      && (!f.project || projKey(e.clientId, e.project) === f.project) && viewOk(e)
       && (!f.from || e.date >= f.from) && (!f.to || e.date <= f.to)).sort(byDateDesc);
+    S.ledgerIds = list.map((e) => e.id);
     const tot = sum(list, (e) => e.amount); const h = sum(list.filter((e) => e.type === 'session'), (e) => e.hours);
     const groups = []; list.forEach((e) => { const g = groups[groups.length - 1]; if (g && g.date === e.date) g.items.push(e); else groups.push({ date: e.date, items: [e] }); });
     const clients = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
-    const rng = [['all', 'All time'], ['month', 'This month'], ['last', 'Last month'], ['fy', 'This FY'], ['custom', 'Custom']];
+    const rng = [['all', 'All time'], ['month', 'This month'], ['last', 'Last month'], ['6m', '6 months'], ['fy', 'This FY'], ['custom', 'Custom']];
+    const nOut = S.entries.filter((e) => !counts(e)).length;
     return `
       <div class="space-y-2.5">
         ${searchField('ledger', 'Search client, project, task')}
@@ -939,16 +1256,23 @@ const VIEWS = {
           <select class="inp" data-filter="client"><option value="">All clients</option>${clients.map((c) => `<option value="${c.id}" ${f.client === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
           <select class="inp" data-filter="type"><option value="">All types</option>${Object.entries(TYPE_LABEL).map(([v, l]) => `<option value="${v}" ${f.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         </div>
+        <select class="inp" data-filter="view" aria-label="Which entries">
+          <option value="" ${!view ? 'selected' : ''}>Everything${nOut ? ` (${S.entries.length})` : ''}</option>
+          <option value="counted" ${view === 'counted' ? 'selected' : ''}>Only what counts on the Board</option>
+          <option value="hidden" ${view === 'hidden' ? 'selected' : ''}>Hidden & kept-apart only${nOut ? ` (${nOut})` : ''}</option>
+          ${packages().length ? `<option value="none" ${view === 'none' ? 'selected' : ''}>Not in any package</option>${packages().map((p) => `<option value="${p.id}" ${view === p.id ? 'selected' : ''}>Package: ${esc(p.name)}</option>`).join('')}` : ''}
+        </select>
+        ${f.project ? `<div class="flex"><button class="chip on" data-act="clearProject">Project: ${esc(projLabel(f.project))} ✕</button></div>` : ''}
         <div class="hscroll">${rng.map(([v, l]) => `<button class="chip ${f.range === v ? 'on' : ''}" data-act="fRange" data-v="${v}">${l}</button>`).join('')}</div>
         ${f.range === 'custom' ? `<div class="grid grid-cols-2 gap-2"><input type="date" class="inp" data-filter="from" value="${f.from}"><input type="date" class="inp" data-filter="to" value="${f.to}"></div>` : ''}
       </div>
-      <div class="flex items-center justify-between mt-4 mb-2 px-1">
-        <div class="text-[12px] mute">${list.length} entr${list.length === 1 ? 'y' : 'ies'} · <span class="num">${hrs(h)}</span></div>
-        <div class="num text-[15px] font-semibold">${inr(tot)}</div>
+      <div class="flex items-center justify-between mt-4 mb-2 px-1 gap-2">
+        <div class="min-w-0"><div class="num text-[17px] font-semibold">${inr(tot)}</div><div class="text-[12px] mute">${list.length} entr${list.length === 1 ? 'y' : 'ies'} · <span class="num">${hrs(h)}</span>${f.range && f.range !== 'all' ? ' · ' + esc(rangeLabel(f.range, [f.from, f.to])) : ''}</div></div>
+        ${list.length ? `<button class="btn btn-sm" data-act="selStart">${S.sel ? 'Done' : 'Select'}</button>` : ''}
       </div>
       ${groups.length ? groups.map((g) => `
         <div class="grp"><div class="lbl mt-4 mb-1.5 px-1">${WD[fromISO(g.date).getDay()]} · ${fmtDate(g.date)}</div>
-        <div class="card overflow-hidden">${g.items.map((e) => entryRow(e, !f.client)).join('')}</div></div>`).join('') + noMatch()
+        <div class="card overflow-hidden">${g.items.map((e) => entryRow(e, !f.client)).join('')}</div></div>`).join('') + noMatch() + (S.sel ? '<div style="height:72px"></div>' : '')
       : emptyState('M4 6h16M4 12h16M4 18h10', S.entries.length ? 'No entries match these filters.' : 'No sessions yet — log your first one from the bar below.', S.entries.length ? '' : '<button class="btn btn-amber mt-4" data-act="newEntry">Log a session</button>')}`;
   },
 
@@ -976,7 +1300,8 @@ const VIEWS = {
   },
 
   clients() {
-    const list = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
+    const all = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
+    const list = all.filter((c) => !c.hidden); const hid = all.filter((c) => c.hidden);
     return `
       <div class="flex gap-2 mb-3"><button class="btn btn-amber flex-1" data-act="newClient">+ New client</button></div>
       ${list.length > 8 ? `<div class="mb-3">${searchField('clients', 'Search clients')}</div>` : ''}
@@ -992,7 +1317,8 @@ const VIEWS = {
           </span>
           <span class="text-right flex-none">${un ? `<span class="block num font-semibold" style="color:var(--amber)">${inr(un)}</span><span class="text-[12px] mute">unbilled</span>` : `<span class="text-[12px] mute">clear</span>`}</span>
         </button>`;
-      }).join('')}</div>${noMatch()}` : `
+      }).join('')}</div>${noMatch()}
+      ${hid.length ? `<details class="mt-5"><summary class="lbl px-1 py-3" style="cursor:pointer">Hidden clients (${hid.length}) ▾</summary><div class="card overflow-hidden">${hid.map((c) => `<button class="row row-out" data-act="editClient" data-id="${c.id}" data-s="${esc(c.name.toLowerCase())}"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(c.name)}</span><span class="block text-[12px] mute">Not counted on the Board · tap to show again</span></span></button>`).join('')}</div></details>` : ''}` : `
         <div class="card p-5 text-sm">
           <div class="font-semibold mb-1">No clients yet.</div>
           <div class="mute leading-relaxed mb-4">Clients are also created automatically the first time you log a new name from the bar.</div>
@@ -1105,15 +1431,20 @@ function openSheet(html, o = {}) {
   w._opener = document.activeElement;
   w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-close]')) closeSheet(w); });
   $('#sheets').appendChild(w); document.body.classList.add('noscroll');
-  history.pushState({ sheet: 1 }, ''); w._h = true;
+  // a sheet that replaces one closing in the same tap reuses its history entry, so Back stays in step
+  if (backCount > 0) backCount--; else history.pushState({ sheet: 1 }, '');
+  w._h = true;
   if (!o.full) sheetDrag(w);
   return w;
 }
-let popSkip = 0;
+let popSkip = 0, backCount = 0, backTimer = null;
 function closeSheet(w) {
   const el = w || $('#sheets').lastElementChild; if (!el || !el.isConnected) return;
   el.remove(); el.dispatchEvent(new Event('sheetclose'));
-  if (el._h && !el._popped) { popSkip++; history.back(); }
+  if (el._h && !el._popped) {
+    backCount++; clearTimeout(backTimer);
+    backTimer = setTimeout(() => { const n = backCount; backCount = 0; if (n > 0) { popSkip++; history.go(-n); } else if (pendingGo) { const v = pendingGo; pendingGo = null; go(v); } }, 0);
+  }
   if (!$('#sheets').children.length) document.body.classList.remove('noscroll');
   if (el._opener && el._opener.isConnected && !$('#sheets').children.length) try { el._opener.focus({ preventScroll: true }); } catch {}
   if (S.dirty) render();
@@ -1253,6 +1584,8 @@ function openEntryModal(entry, opts = {}) {
       <div><label class="fl" data-desc-label>Description</label><input class="inp" name="description" value="${esc(e.description)}" placeholder="Cab, plugin, food… / Album mix deal"></div>
       <div data-for="expense flat"><label class="fl">Amount ₹</label><input class="inp num" name="amount" type="number" min="0" step="1" inputmode="decimal" value="${esc(e.amount)}"></div>
       <div class="well flex items-center justify-between px-4 py-3"><span class="lbl">Total</span><span class="num text-xl font-semibold" id="eTotal">₹0</span></div>
+      ${packages().length ? `<div><label class="fl">Package</label><select class="inp" name="pkg"><option value="">None</option>${packages().map((p) => `<option value="${p.id}" ${e.pkg === p.id ? 'selected' : ''}>${esc(p.name)}${p.separate ? ' (kept apart)' : ''}</option>`).join('')}</select></div>` : ''}
+      <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide from Board totals</span><span class="block text-[13px] mute">Stays in the Ledger, marked Hidden</span></span><span class="switch"><input type="checkbox" name="hidden" ${e.hidden ? 'checked' : ''}><span></span></span></label>
       <div class="flex gap-2 pt-1">
         ${existing ? `<button type="button" class="btn btn-danger" id="eDel">Delete</button>` : ''}
         <button type="button" class="btn flex-1" data-close>Cancel</button>
@@ -1320,7 +1653,8 @@ function openEntryModal(entry, opts = {}) {
       rate: type === 'session' ? round2(toNum(f.rate.value)) : 0,
       discount: type === 'session' ? round2(toNum(f.discount.value)) : 0,
       amount: total,
-      description: type === 'session' ? f.description.value.trim() : f.description.value.trim() || (type === 'flat' ? 'Flat fee' : 'Reimbursement')
+      description: type === 'session' ? f.description.value.trim() : f.description.value.trim() || (type === 'flat' ? 'Flat fee' : 'Reimbursement'),
+      hidden: f.hidden.checked || undefined, pkg: (f.pkg ? f.pkg.value : base.pkg) || undefined
     };
     if (status === 'Settled' && !obj.settledAt) obj.settledAt = todayISO();
     if (status !== 'Settled') obj.settledAt = null;
@@ -1349,6 +1683,7 @@ function openClientModal(c) {
       <div class="grid grid-cols-2 gap-2"><div><label class="fl">Client GST No</label><input class="inp num" name="gstin" value="${esc(c.gstin || '')}" placeholder="27XXXXX1234X1ZX" autocapitalize="characters"></div><div><label class="fl">Client PAN</label><input class="inp num" name="pan" value="${esc(c.pan || '')}" placeholder="XXXXX1234X" autocapitalize="characters"></div></div>
       <div><label class="fl">State (sets CGST/SGST vs IGST)</label><select class="inp" name="state">${stateOpts(c.state || stateFromGstin(c.gstin))}</select></div>
       <div><label class="fl">Notes</label><textarea class="inp" name="notes" rows="2">${esc(c.notes)}</textarea></div>
+      <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide this client</span><span class="block text-[13px] mute">Left out of Board totals and moved to “Hidden” in Clients</span></span><span class="switch"><input type="checkbox" name="hidden" ${c.hidden ? 'checked' : ''}><span></span></span></label>
       <div class="flex gap-2 pt-1">
         ${!isNew ? `<button type="button" class="btn btn-danger" id="cDel">Delete</button>` : ''}
         <button type="button" class="btn flex-1" data-close>Cancel</button>
@@ -1364,7 +1699,7 @@ function openClientModal(c) {
   f.onsubmit = (ev) => {
     ev.preventDefault();
     const name = f.name.value.trim(); if (!name) return;
-    const obj = { ...c, id: c.id || newId(), name, aliases: f.aliases.value.split(',').map((x) => x.trim()).filter(Boolean), rate: toNum(f.rate.value) || 800, phone: f.phone.value.trim(), billing: f.billing.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(), state: f.state.value || stateFromGstin(f.gstin.value), email: f.email.value.trim(), notes: f.notes.value.trim() };
+    const obj = { ...c, id: c.id || newId(), name, aliases: f.aliases.value.split(',').map((x) => x.trim()).filter(Boolean), rate: toNum(f.rate.value) || 800, phone: f.phone.value.trim(), billing: f.billing.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), pan: f.pan.value.trim().toUpperCase(), state: f.state.value || stateFromGstin(f.gstin.value), email: f.email.value.trim(), notes: f.notes.value.trim(), hidden: f.hidden.checked || undefined };
     commit([{ col: 'clients', obj }]); closeSheet(w); toast(isNew ? `Added ${esc(name)}.` : 'Saved.', { timeout: 2500 });
   };
 }
@@ -2444,11 +2779,11 @@ function invoiceCsv(doc) {
 
 /* ---------- KPIs v2 ---------- */
 function kpis() {
-  const un = S.entries.filter((e) => e.status === 'Unbilled'); const month = todayISO().slice(0, 7);
-  const inv = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status));
+  const un = S.entries.filter((e) => e.status === 'Unbilled' && counts(e)); const month = todayISO().slice(0, 7);
+  const inv = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && docCounts(d));
   const open = inv.filter((d) => d.totals.outstanding > 0.5);
   const received = sum(inv.flatMap((d) => d.payments || []).filter((p) => (p.date || '').startsWith(month)), (p) => p.amount)
-    + sum(S.entries.filter((e) => e.status === 'Settled' && !e.invoiceId && (e.settledAt || '').startsWith(month)), (e) => e.amount);
+    + sum(S.entries.filter((e) => counts(e) && e.status === 'Settled' && !e.invoiceId && (e.settledAt || '').startsWith(month)), (e) => e.amount);
   return { unAmt: sum(un, (e) => e.amount), unHrs: sum(un.filter((e) => e.type === 'session'), (e) => e.hours), unCount: un.length, unClients: new Set(un.map((e) => e.clientId)).size,
     pending: sum(open, (d) => d.totals.outstanding), pendingCount: open.length, overdue: open.filter((d) => docStatus(d) === 'overdue').length, settledMonth: received };
 }
@@ -2747,6 +3082,7 @@ VIEWS.settings = function () {
       ${S.mode === 'cloud' ? `<div class="text-sm"><span class="mute">Signed in as</span> <b>${esc(S.email)}</b></div><div class="text-[12px] mute mt-1">Cloud is the source of truth · offline cache ${persistNote ? esc(persistNote) : 'on'}.</div><div class="flex gap-2 mt-3"><button class="btn btn-sm" data-act="signOut">Sign out</button><button class="btn btn-sm" data-act="onboard">Run setup again</button></div>`
         : `<div class="text-sm">Local-only mode — data stays in this browser.</div>${FB_READY ? `<button class="btn btn-sm btn-amber mt-3" data-act="goSignIn">Sign in to sync</button>` : ''}`}
     </section>
+    <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Packages</div><div class="text-[14px]">${packages().length ? packages().map((p) => esc(p.name)).join(', ') : 'None yet'}</div><div class="text-[12px] mute mt-0.5">Group entries (e.g. old data) and keep them out of Board totals</div></div><button class="btn btn-sm" data-act="packages">Manage</button></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Profile</div><div class="flex items-center gap-2 font-semibold"><span style="width:10px;height:10px;border-radius:50%;background:${activeProfile().color}"></span>${esc(activeProfile().name)}</div><div class="text-[12px] mute mt-0.5">${profilesList().length} profile${profilesList().length === 1 ? '' : 's'} · everything below is for this profile only</div></div><button class="btn btn-sm" data-act="profiles">Manage</button></div></section>
     <button class="btn btn-amber w-full mt-3" data-act="designer">Invoice design — edit every detail of the PDF</button>
     ${sec('Business profile (prints on invoices)', `${field('business.owner', 'Your name (header)', b.owner)}${field('business.name', 'Business / brand', b.name)}<div><label class="fl">Address</label><textarea class="inp" rows="2" data-setting="business.address">${esc(b.address || '')}</textarea></div><div class="grid grid-cols-2 gap-2">${field('business.phone', 'Phone', b.phone, 'tel')}${field('business.email', 'Email', b.email, 'email')}</div>
@@ -2886,13 +3222,18 @@ const ACTIONS = {
   fStatus: (d) => { S.filters.status = d.v; S.anim = 'list'; render(true); },
   fStatusGo: (d) => { S.filters = { ...S.filters, status: d.v, client: '' }; S.scroll.ledger = 0; go('ledger'); },
   fRange: (d) => {
-    const f = S.filters; f.range = d.v; const t = new Date();
-    if (d.v === 'all') { f.from = ''; f.to = ''; }
-    if (d.v === 'month') { f.from = isoDate(new Date(t.getFullYear(), t.getMonth(), 1)); f.to = ''; }
-    if (d.v === 'last') { f.from = isoDate(new Date(t.getFullYear(), t.getMonth() - 1, 1)); f.to = isoDate(new Date(t.getFullYear(), t.getMonth(), 0)); }
-    if (d.v === 'fy') { const y = t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1; f.from = `${y}-04-01`; f.to = `${y + 1}-03-31`; }
-    render(true);
+    const f = S.filters; f.range = d.v;
+    if (d.v !== 'custom') [f.from, f.to] = periodRange(d.v);
+    S.anim = 'list'; render(true);
   },
+  clearProject: () => { S.filters.project = ''; render(true); },
+  bRange: (d) => { S.board.range = d.v; localStorage.setItem('studiolog.boardRange', d.v); S.anim = 'list'; render(true); },
+  bBy: (d) => { S.board.by = d.v; S.board.all = false; render(true); },
+  bAll: () => { S.board.all = !S.board.all; render(true); },
+  bOpen: (d) => openSlice(d.k, d.id),
+  selStart: () => { S.sel = S.sel ? null : new Set(); render(true); renderSelBar(); },
+  selToggle: (d) => { if (!S.sel) return; S.sel.has(d.id) ? S.sel.delete(d.id) : S.sel.add(d.id); if (!S.sel.size) S.sel = null; render(true); renderSelBar(); },
+  packages: () => openPackages(),
   invFilter: (d) => { S.invFilter = d.v; S.anim = 'list'; render(true); },
   openInvoice: (d) => openDocView(d.id),
   profiles: () => openProfiles(),
@@ -2925,6 +3266,7 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t.dataset.filter === 'reportFY') { S.reportFY = t.value; render(true); return; }
+  if (t.dataset.board) { S.board[t.dataset.board] = t.value; render(true); return; }
   if (t.dataset.filter) { S.filters[t.dataset.filter] = t.value; render(true); return; }
   if (t.dataset.seq) { const v = Math.max(1, parseInt(t.value, 10) || 1); const key = t.dataset.seqkey || 'invoiceSeq'; putSettings((st) => { st[key] = { ...(st[key] || {}), [t.dataset.seq]: v }; }); return; }
   if (t.dataset.setting) {
