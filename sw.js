@@ -1,6 +1,11 @@
 /* StudioLog service worker — app shell offline cache.
    Bump VERSION whenever you upload a new index.html so phones pick it up. */
-const VERSION = 'studiolog-v2.4.0';
+const VERSION = 'studiolog-v2.5.0';
+// The live app (/StudioLog/) and the test version (/StudioLog/beta/) each keep their own cache
+const SCOPE = new URL(self.registration.scope).pathname;
+const IS_BETA = SCOPE.endsWith('/beta/');
+const CACHE = `${VERSION}@${SCOPE}`;
+const mine = (url) => url.origin !== self.location.origin || (url.pathname.startsWith(SCOPE) && url.pathname.includes('/beta/') === IS_BETA);
 const SHELL = [
   './',
   './index.html',
@@ -34,13 +39,13 @@ const BYPASS_HOSTS = ['firestore.googleapis.com', 'identitytoolkit.googleapis.co
   'securetoken.googleapis.com', 'www.googleapis.com', 'firebaseinstallations.googleapis.com'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && (k.endsWith('@' + SCOPE) || !k.includes('@'))).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -49,22 +54,22 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (BYPASS_HOSTS.includes(url.hostname)) return;
+  if (BYPASS_HOSTS.includes(url.hostname) || !mine(url)) return;
 
   // Page loads: network first (fresh build), fall back to cached shell offline
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
-        .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)); return res; })
-        .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
+        .then((res) => { if (res.ok && (url.pathname === SCOPE || url.pathname === SCOPE + 'index.html')) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); } return res; })
+        .catch(() => caches.open(CACHE).then((c) => c.match('./index.html').then((r) => r || c.match('./'))))
     );
     return;
   }
 
   // Same-origin assets: cache first
   if (url.origin === self.location.origin) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+    e.respondWith(caches.open(CACHE).then((c) => c.match(req)).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     })));
     return;
@@ -72,7 +77,7 @@ self.addEventListener('fetch', (e) => {
 
   // CDN code: stale-while-revalidate
   if (RUNTIME_HOSTS.includes(url.hostname)) {
-    e.respondWith(caches.open(VERSION).then((c) => c.match(req).then((hit) => {
+    e.respondWith(caches.open(CACHE).then((c) => c.match(req).then((hit) => {
       const net = fetch(req).then((res) => { if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; }).catch(() => hit);
       return hit || net;
     })));

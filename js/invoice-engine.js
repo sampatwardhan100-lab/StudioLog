@@ -90,7 +90,7 @@ export function wrapText(font, str, size, maxW) {
 const deep = (o) => JSON.parse(JSON.stringify(o));
 export const PAGE_SIZES = { letter: [612, 792], a4: [595.28, 841.89], legal: [612, 1008] };
 
-/* Classic SP — geometry measured from Sameer's Google-Sheets invoice (US Letter). */
+/* Classic — geometry measured from a Google-Sheets invoice (US Letter). */
 export const CLASSIC_TEMPLATE = {
   name: 'Classic SP', page: { size: 'letter', ml: 50.1, mr: 50.1, mt: 0, mb: 30, autoFit: true },
   text: { family: 'sans', size: 8.22, color: '#000000', lineH: 9.5, indent: 2.5 },

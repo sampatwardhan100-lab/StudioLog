@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>StudioLog · mixbysameer</title>
-<meta name="description" content="Session hours, client balances, reimbursements and SP invoices for mixbysameer.">
+<title>StudioLog</title>
+<meta name="description" content="StudioLog — log sessions in plain words, track client hours and balances, and send GST-ready invoices. Made for audio engineers.">
 <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0f10" media="(prefers-color-scheme: dark)">
 <script>(function(){var t='auto';try{t=localStorage.getItem('studiolog.theme')||'auto'}catch(e){}var d=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;document.documentElement.dataset.theme=d})()</script>
@@ -142,6 +142,8 @@
   .sw>.row{position:relative;z-index:1;touch-action:pan-y;transition:transform .25s var(--ease),background var(--dur-fast)}
   .sw>.row.moving{transition:none}
   .swbg{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:24px;background:var(--success);color:var(--on-success);font-weight:700;font-size:15px}
+  #betaBar{display:block;text-align:center;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.04em;padding:calc(4px + var(--safe-t)) 12px 4px;background:var(--accent);color:var(--on-accent);text-decoration:none}
+  #betaBar~#app #appHeader{padding-top:0!important}
   .mini{display:inline-flex;align-items:center;font-size:12px;line-height:16px;font-weight:600;padding:1px 8px;border-radius:var(--radius-pill);background:var(--surface-2);color:var(--ink-muted);border:1px solid var(--border)}
   .row-out .tag,.row-out .num{opacity:.6}
   .selbox{width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--border-strong);display:grid;place-items:center}
@@ -336,7 +338,7 @@
       <div id="preview" class="hint"></div>
       <form id="quick" class="flex items-center gap-2 px-3 pt-2 pb-1" autocomplete="off">
         <button type="button" class="btn px-0 text-xl" style="width:48px;border-radius:24px" data-act="newEntry" aria-label="Add entry manually">+</button>
-        <textarea id="qInput" rows="1" class="inp flex-1" style="border-radius:24px;padding:12px 18px;min-height:48px;max-height:150px;line-height:22px;resize:none;overflow-y:auto" aria-label="Log a session in plain words" placeholder="Today TML 4h ep 15 edit" enterkeyhint="enter" autocapitalize="sentences"></textarea>
+        <textarea id="qInput" rows="1" class="inp flex-1" style="border-radius:24px;padding:12px 18px;min-height:48px;max-height:150px;line-height:22px;resize:none;overflow-y:auto" aria-label="Log a session in plain words" placeholder="Today Asha 3h vocal recording" enterkeyhint="enter" autocapitalize="sentences"></textarea>
         <button type="submit" class="btn btn-amber px-0" style="width:48px;border-radius:24px" aria-label="Log it">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
@@ -363,7 +365,7 @@
 <script type="module">
 import * as IE from './js/invoice-engine.js';
 /* =====================================================================
-   StudioLog · mixbysameer — v1.0.0
+   StudioLog
    1) Paste your Firebase web config below (Project settings → Your apps).
    2) Enable Email/Password in Firebase Auth, add Firestore rules (see README).
    Until configured, the app runs in local-only mode.
@@ -378,7 +380,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1143,6 +1145,78 @@ document.addEventListener('pointermove', (e) => { if (lp && (Math.abs(e.clientX 
 document.addEventListener('click', (e) => { if (lpFired) { lpFired = false; e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('#view .row')) e.preventDefault(); });
 
+
+/* ============================ publishing helpers ============================ */
+const IS_BETA = /\/beta\//.test(location.pathname);
+if (IS_BETA) {
+  document.title = 'StudioLog · test version';
+  addEventListener('DOMContentLoaded', () => {
+    const b = document.createElement('a'); b.id = 'betaBar'; b.href = '../'; b.textContent = 'TEST VERSION · real data · open live app →';
+    document.body.prepend(b);
+  });
+}
+/* quick-bar examples built from the user's own clients (neutral when there are none) */
+function quickExamples() {
+  const used = new Map(); S.entries.forEach((e) => used.set(e.clientId, (used.get(e.clientId) || 0) + 1));
+  const top = [...S.clients].filter((c) => !c.hidden).sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0));
+  const nm = (c) => (c?.aliases?.[0] || c?.name || '').trim();
+  const a = nm(top[0]) || 'Asha', b = nm(top[1]) || 'Blue Room', c = nm(top[2]) || a;
+  return [`Today ${a} 3h vocal recording`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
+}
+async function resendVerify() {
+  try { await fb.A.sendEmailVerification(fb.auth.currentUser); toast('Link sent — check your inbox (and spam).', { kind: 'info' }); }
+  catch (err) { toast(esc(AUTH_MSG[err.code] || err.message), { kind: 'err' }); }
+}
+/* every profile's data, for a full backup or account deletion */
+async function cloudPaths() { return profilesList().map((p) => ({ id: p.id, name: p.name, base: basePath(p.id) })); }
+async function exportEverything() {
+  const { F, db } = fb; const out = { app: 'StudioLog', version: APP_VERSION, exportedAt: new Date().toISOString(), profiles: [] };
+  for (const p of await cloudPaths()) {
+    const prof = { id: p.id, name: p.name };
+    for (const col of ['clients', 'entries', 'invoices']) prof[col] = (await F.getDocs(F.collection(db, ...p.base, col))).docs.map((d) => d.data());
+    const st = await F.getDoc(F.doc(db, ...p.base, 'meta', 'settings')); prof.settings = st.exists() ? st.data() : null;
+    out.profiles.push(prof);
+  }
+  saveFile(`studiolog-full-backup-${todayISO()}.json`, JSON.stringify(out, null, 2), 'application/json');
+}
+async function deleteAccount() {
+  if (S.mode !== 'cloud' || !fb?.auth?.currentUser) return;
+  const n = profilesList().length;
+  const w = openSheet(`${sheetHead('Delete account', esc(S.email))}
+    <div class="text-[15px] leading-relaxed">This permanently deletes your login and <b>all your data</b>${n > 1 ? ` in all ${n} profiles` : ''}: clients, entries, invoices and settings. It can’t be undone.</div>
+    <button class="btn w-full mt-4" data-x="backup">Download a full backup first</button>
+    <form id="delForm" class="space-y-3 mt-5">
+      <div><label class="fl" for="delPass">Your password</label><input class="inp" id="delPass" type="password" name="pass" autocomplete="current-password" required></div>
+      <div><label class="fl" for="delConfirm">Type DELETE to confirm</label><input class="inp" id="delConfirm" name="confirm" autocapitalize="characters" autocomplete="off" spellcheck="false" required></div>
+      <button class="btn btn-danger w-full">Delete my account and data</button>
+    </form>`);
+  $('[data-x=backup]', w).onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.innerHTML = '<span class="mc-spin"></span> Preparing…'; try { await exportEverything(); } catch (err) { toast('Backup failed: ' + esc(err.message), { kind: 'err' }); } b.disabled = false; b.textContent = 'Download a full backup first'; };
+  $('#delForm', w).onsubmit = async (ev) => {
+    ev.preventDefault(); const f = ev.target;
+    if (f.confirm.value.trim().toUpperCase() !== 'DELETE') { toast('Type DELETE to confirm.', { kind: 'warn' }); return; }
+    const btn = f.querySelector('button'); btn.disabled = true; btn.innerHTML = '<span class="mc-spin"></span> Deleting…';
+    try {
+      const user = fb.auth.currentUser; const { F, A, db } = fb;
+      await A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email, f.pass.value));
+      const paths = await cloudPaths(); stopCloud();
+      for (const p of paths) {
+        for (const col of ['clients', 'entries', 'invoices']) {
+          const docs = (await F.getDocs(F.collection(db, ...p.base, col))).docs;
+          for (let i = 0; i < docs.length; i += 400) { const b = F.writeBatch(db); docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
+        }
+        await F.deleteDoc(F.doc(db, ...p.base, 'meta', 'settings'));
+      }
+      await F.deleteDoc(F.doc(db, 'users', user.uid, 'meta', 'profiles'));
+      await A.deleteUser(user);
+      Object.keys(localStorage).filter((k) => k.startsWith('studiolog.') && k !== 'studiolog.theme').forEach((k) => localStorage.removeItem(k));
+      closeSheet(w); showAuth('Your account and all its data have been deleted.');
+    } catch (err) {
+      btn.disabled = false; btn.textContent = 'Delete my account and data';
+      toast(esc(AUTH_MSG[err.code] || err.message), { kind: 'err', timeout: 9000 });
+    }
+  };
+}
+
 /* ------------------------------ rendering ------------------------------ */
 let rafId = 0;
 function scheduleRender() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => render()); }
@@ -1157,6 +1231,7 @@ function render(force) {
   $$('#nav .navb').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view || (b.dataset.v === 'more' && MORE_VIEWS.includes(S.view))));
   $$('#nav .navb').forEach((b) => b.classList.contains('on') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('#viewTitle').textContent = title;
+  const qi = $('#qInput'); if (qi && !qi.value) qi.placeholder = quickExamples()[0];
   applySearch();
   if (S.anim) { const k = S.anim; S.anim = null; animateIn(k); }
   { const ap = activeProfile(); $('#bizName').innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${ap.color};display:inline-block"></span>${esc(ap.name)}<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`; $('#appHeader').style.borderTopColor = profilesList().length > 1 ? ap.color : 'transparent'; }
@@ -1227,7 +1302,7 @@ const VIEWS = {
           <div class="font-semibold mb-1">Nothing unbilled.</div>
           <div class="mute leading-relaxed">Log from the bar below, for example:</div>
           <div class="mt-3 space-y-1.5 num text-[12.5px]">
-            ${['Today Rajan Patel 3.5h UI mastering', 'Nov 28 Indus Creed 2.5h Pretty Child mix', 'Add ₹900 food reimbursement to Ranjit Barot', 'TML 4h ep 15 edit']
+            ${quickExamples()
               .map((x) => `<button class="block w-full text-left well px-3 py-2" data-act="fillQuick" data-v="${esc(x)}">${esc(x)}</button>`).join('')}
           </div>
           ${S.entries.length + S.clients.length === 0 ? `<button class="btn btn-sm mt-4" data-act="nav" data-v="settings">Load demo data in Settings →</button>` : ''}
@@ -1322,7 +1397,7 @@ const VIEWS = {
         <div class="card p-5 text-sm">
           <div class="font-semibold mb-1">No clients yet.</div>
           <div class="mute leading-relaxed mb-4">Clients are also created automatically the first time you log a new name from the bar.</div>
-          <button class="btn w-full" data-act="starterClients">Add starter clients (Rajan Patel, Indus Creed, Ranjit Barot, TML @ ₹500)</button>
+          <button class="btn w-full" data-act="goSettingsDemo">Try it with demo data first</button>
         </div>`}`;
   },
 
@@ -1344,7 +1419,7 @@ const VIEWS = {
 
       <section class="card p-4 mt-3 space-y-3">
         <div class="lbl">Invoice header</div>
-        <div><label class="fl">Invoice design</label><select class="inp" data-setting="invoiceStyle"><option value="classic" ${(st.invoiceStyle || 'classic') === 'classic' ? 'selected' : ''}>Classic SP (your current invoice layout)</option><option value="modern" ${st.invoiceStyle === 'modern' ? 'selected' : ''}>Modern (mixbysameer brand)</option></select></div>
+        <div><label class="fl">Invoice design</label><select class="inp" data-setting="invoiceStyle"><option value="classic" ${(st.invoiceStyle || 'classic') === 'classic' ? 'selected' : ''}>Classic SP (your current invoice layout)</option><option value="modern" ${st.invoiceStyle === 'modern' ? 'selected' : ''}>Modern</option></select></div>
         ${field('chargeLabel', 'Job description wording', st.chargeLabel || 'Sound Engineer Charges')}
         ${field('business.name', 'Brand', b.name)}
         ${field('business.owner', 'Name', b.owner)}
@@ -1387,7 +1462,7 @@ const VIEWS = {
         <div class="lbl mb-2">Install</div>
         ${installEvt ? `<button class="btn btn-amber w-full" data-act="install">Install StudioLog</button>` :
           `<div class="text-[13px] mute leading-relaxed">${isIOS ? 'Safari → Share → <b style="color:var(--text)">Add to Home Screen</b>.' : 'Browser menu → <b style="color:var(--text)">Install app</b> / Add to Home screen.'}</div>`}
-        <div class="text-[12px] mute mt-3 num">StudioLog v${APP_VERSION} · mixbysameer</div>
+        <div class="text-[12px] mute mt-3 num">StudioLog v${APP_VERSION}${IS_BETA ? " · test version" : ""}</div>
       </section>`;
   }
 };
@@ -1674,8 +1749,8 @@ function openClientModal(c) {
   const w = openSheet(`
     ${sheetHead(isNew ? 'New client' : 'Edit client', isNew ? '' : `${count} entries`)}
     <form class="space-y-3" id="clientForm">
-      <div><label class="fl">Name</label><input class="inp" name="name" value="${esc(c.name)}" required placeholder="The motherLords"></div>
-      <div><label class="fl">Short codes (comma separated)</label><input class="inp" name="aliases" value="${esc((c.aliases || []).join(', '))}" placeholder="TML, mothers"><div class="text-[12px] mute mt-1">The quick bar recognises these, e.g. “TML 4h ep 15 edit”.</div></div>
+      <div><label class="fl">Name</label><input class="inp" name="name" value="${esc(c.name)}" required placeholder="Asha Rao"></div>
+      <div><label class="fl">Short codes (comma separated)</label><input class="inp" name="aliases" value="${esc((c.aliases || []).join(', '))}" placeholder="Asha, AR"><div class="text-[12px] mute mt-1">The quick bar recognises these, e.g. “Asha 3h mix”.</div></div>
       <div><label class="fl">Default rate ₹/hr</label><input class="inp num" name="rate" type="number" inputmode="decimal" value="${esc(c.rate)}">
         <div class="hscroll mt-2">${presets.map(([v, l]) => `<button type="button" class="chip" data-rate="${v}">${l} · ${inr(v)}</button>`).join('')}</div></div>
       <div class="grid grid-cols-2 gap-2"><div><label class="fl">WhatsApp number</label><input class="inp" name="phone" type="tel" value="${esc(c.phone)}" placeholder="98XXXXXXXX"></div><div><label class="fl">Email</label><input class="inp" name="email" type="email" value="${esc(c.email || '')}"></div></div>
@@ -1836,18 +1911,18 @@ function buildDocx(bodyXml, page = { w: 11906, h: 16838, m: 1000 }) {
 const invFileBase = (inv) => `${inv.number.replace(/\//g, '-')} ${inv.clientName}`.replace(/[\\:*?"<>|]/g, '').trim();
 const itemDesc = (i) => i.type === 'session' ? [i.project, i.task].filter(Boolean).join(' — ') || 'Session' : (i.description || (i.type === 'flat' ? 'Flat fee' : 'Reimbursement'));
 
-/* ------------------------------ Classic SP invoice (matches Sameer's existing layout) ------------------------------ */
+/* ------------------------------ Classic invoice layout ------------------------------ */
 const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const fmtOrd = (iso, q = "'") => { if (!iso) return ''; const d = fromISO(iso); const m = d.getMonth() === 8 ? 'Sept' : MON[d.getMonth()]; return `${ordinal(d.getDate())} ${m} ${q}${String(d.getFullYear()).slice(2)}`; };
 const spacedNo = (no) => String(no || '').split('/').map((x) => x.trim()).join(' / ');
 const inrSp = (n) => { n = round2(n); return (n < 0 ? '− ' : '') + '₹ ' + nf2.format(Math.abs(n)); };
 const durTxt = (h) => (h === '' || h == null ? '' : typeof h === 'string' ? h : String(round2(h)));
-/* Geometry copied from Sameer's Google-Sheets PDF (US Letter, 612×792pt, sheet scaled 0.6327). Units: pt. */
+/* Geometry from a Google-Sheets invoice PDF (US Letter, 612×792pt, sheet scaled 0.6327). Units: pt. */
 const SPL = { pageW: 612, pageH: 792, padX: 50.1, padTop: 0, cols: [61.6, 256, 64, 130.2], rowHead: 31.6, row: 29.6, rowTotal: 31 };
 function invoiceDocxClassic(inv) {
   const b = S.settings.business; const lines = invoiceLines(inv); const meta = invoiceMeta(inv); const P = W.p, Rn = (t, o = {}) => W.run(t, { font: 'Arial', sz: 15, ...o });
   const C = 'Cambria'; let x = '';
-  x += P(Rn(b.owner || 'Sameer Patwardhan', { b: true, sz: 49, font: C }), { align: 'center', after: 40 });
+  x += P(Rn(b.owner || b.name || 'Your Name', { b: true, sz: 49, font: C }), { align: 'center', after: 40 });
   if (b.address) x += P(Rn(b.address.replace(/\n/g, ', '), { sz: 15, font: C }), { align: 'center', after: 20 });
   if (b.email || b.phone) x += P(Rn([b.email && 'Email: ' + b.email, b.phone && 'Ph: ' + b.phone].filter(Boolean).join(' · '), { sz: 15, font: C, color: '1155CC' }), { align: 'center', after: 120 });
   x += `<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="12" w:space="1" w:color="6FA8DC"/></w:pBdr><w:spacing w:after="120"/></w:pPr></w:p>`;
@@ -1875,7 +1950,7 @@ function invoiceDocxClassic(inv) {
 function invoiceXlsxClassic(inv) {
   const b = S.settings.business; const lines = invoiceLines(inv); const meta = invoiceMeta(inv);
   const R = [];
-  R.push(['', { v: b.owner || 'Sameer Patwardhan', s: XL.bigC }]);
+  R.push(['', { v: b.owner || b.name || 'Your Name', s: XL.bigC }]);
   if (b.address) R.push(['', { v: b.address.replace(/\n/g, ', '), s: XL.camSmallC }]);
   if (b.email || b.phone) R.push(['', { v: [b.email && 'Email: ' + b.email, b.phone && 'Ph: ' + b.phone].filter(Boolean).join(' · '), s: XL.camSmallC }]);
   R.push([]);
@@ -3079,7 +3154,7 @@ VIEWS.settings = function () {
     </section>
     <section class="card p-4">
       <div class="lbl mb-3">Account</div>
-      ${S.mode === 'cloud' ? `<div class="text-sm"><span class="mute">Signed in as</span> <b>${esc(S.email)}</b></div><div class="text-[12px] mute mt-1">Cloud is the source of truth · offline cache ${persistNote ? esc(persistNote) : 'on'}.</div><div class="flex gap-2 mt-3"><button class="btn btn-sm" data-act="signOut">Sign out</button><button class="btn btn-sm" data-act="onboard">Run setup again</button></div>`
+      ${S.mode === 'cloud' ? `<div class="text-sm"><span class="mute">Signed in as</span> <b>${esc(S.email)}</b></div>${fb?.auth?.currentUser && !fb.auth.currentUser.emailVerified ? `<div class="flex items-center justify-between gap-2 mt-2 text-[13px]"><span style="color:var(--warning)">Email not confirmed yet</span><button class="btn btn-sm" data-act="resendVerify">Resend link</button></div>` : ''}<div class="text-[12px] mute mt-1">Cloud is the source of truth · offline cache ${persistNote ? esc(persistNote) : 'on'}.</div><div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm" data-act="signOut">Sign out</button><button class="btn btn-sm" data-act="onboard">Run setup again</button><button class="btn btn-sm btn-danger" data-act="deleteAccount">Delete account</button></div>`
         : `<div class="text-sm">Local-only mode — data stays in this browser.</div>${FB_READY ? `<button class="btn btn-sm btn-amber mt-3" data-act="goSignIn">Sign in to sync</button>` : ''}`}
     </section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Packages</div><div class="text-[14px]">${packages().length ? packages().map((p) => esc(p.name)).join(', ') : 'None yet'}</div><div class="text-[12px] mute mt-0.5">Group entries (e.g. old data) and keep them out of Board totals</div></div><button class="btn btn-sm" data-act="packages">Manage</button></div></section>
@@ -3130,7 +3205,7 @@ function saveFile(name, text, mime) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function exportJSON() {
-  const data = { app: 'StudioLog', brand: 'mixbysameer', version: APP_VERSION, exportedAt: new Date().toISOString(), clients: S.clients, entries: S.entries, invoices: S.invoices, settings: S.settings };
+  const data = { app: 'StudioLog', brand: S.settings.business?.name || '', version: APP_VERSION, exportedAt: new Date().toISOString(), clients: S.clients, entries: S.entries, invoices: S.invoices, settings: S.settings };
   saveFile(`studiolog-backup-${activeProfile().name.replace(/[^\w-]+/g, '-')}-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
 }
 function exportCSV() {
@@ -3159,32 +3234,32 @@ async function importJSON(file) {
 function buildDemo() {
   const t = new Date(); const d = (n) => isoDate(addDays(t, -n));
   const C = (name, rate, aliases = []) => ({ id: newId(), name, rate, aliases, phone: '', billing: '', notes: '', demo: true });
-  const rajan = C('Rajan Patel', 800), indus = C('Indus Creed', 800), ranjit = C('Ranjit Barot', 800), tml = C('The motherLords', 500, ['TML']), blue = C('Blue Room Collective', 2800);
+  const asha = C('Asha Rao', 800, ['Asha']), band = C('The Nightjars', 800, ['Nightjars']), kabir = C('Kabir Sen', 800, ['Kabir']), pod = C('Chai & Chords Podcast', 500, ['CCP']), blue = C('Blue Room Collective', 2800);
   const E = (c, n, o) => { const e = { id: newId(), clientId: c.id, date: d(n), status: 'Unbilled', invoiceId: null, settledAt: null, project: '', task: '', hours: 0, rate: 0, amount: 0, description: '', demo: true, ...o }; if (e.type === 'session') e.amount = round2(e.hours * e.rate); return e; };
   const s = (c, n, project, task, h, rate, extra) => E(c, n, { type: 'session', project, task, hours: h, rate: rate ?? c.rate, ...extra });
   const x = (c, n, description, amount, extra) => E(c, n, { type: 'expense', description, amount, ...extra });
   const entries = [
-    s(rajan, 0, 'UI', 'Mastering', 3.5), s(rajan, 2, 'UI', 'Mixing', 5), x(rajan, 2, 'Cab to studio', 420),
-    s(indus, 0, 'Pretty Child', 'Mixing', 2.5), s(indus, 3, 'Pretty Child', 'Drum Dubs', 4), x(indus, 3, 'Plugin — Soothe2 licence', 2900),
-    x(ranjit, 1, 'Food', 900), s(ranjit, 5, 'Sketch 4', 'Recording', 6),
+    s(asha, 0, 'Monsoon EP', 'Mastering', 3.5), s(asha, 2, 'Monsoon EP', 'Mixing', 5), x(asha, 2, 'Cab to studio', 420),
+    s(band, 0, 'Paper Kites', 'Mixing', 2.5), s(band, 3, 'Paper Kites', 'Drum Dubs', 4), x(band, 3, 'Plugin licence', 2900),
+    x(kabir, 1, 'Food', 900), s(kabir, 5, 'Sketch 4', 'Recording', 6),
     s(blue, 6, 'Full day block', 'Facility Booking', 8, 2800),
-    E(rajan, 9, { type: 'flat', description: 'Single master — Monsoon Edit', amount: 6000, task: 'Mastering' })
+    E(asha, 9, { type: 'flat', description: 'Single master — Monsoon Edit', amount: 6000, task: 'Mastering' })
   ];
-  // TML — issued invoice
-  const tmlItems = [s(tml, 12, 'Ep 13', 'Editing', 4), s(tml, 11, 'Ep 14', 'Editing', 3.5), x(tml, 11, 'Hard drive', 4200)];
-  // Indus — paid invoice
-  const indItems = [s(indus, 20, 'Pretty Child', 'Recording', 6), s(indus, 18, 'Pretty Child', 'Editing', 3)];
+  // podcast — issued invoice
+  const podItems = [s(pod, 12, 'Ep 13', 'Editing', 4), s(pod, 11, 'Ep 14', 'Editing', 3.5), x(pod, 11, 'Hard drive', 4200)];
+  // band — paid invoice
+  const bandItems = [s(band, 20, 'Paper Kites', 'Recording', 6), s(band, 18, 'Paper Kites', 'Editing', 3)];
   const mkInv = (c, number, seq, items, n, extra) => {
     const tt = invoiceTotals(items, false, false);
     return { id: newId(), number, fy: fyOf(d(n)), seq, date: d(n), clientId: c.id, clientName: c.name, clientBilling: '', clientPhone: '', items: items.map((e) => ({ id: e.id, type: e.type, date: e.date, project: e.project, task: e.task, description: e.description, hours: e.hours, rate: e.rate, amount: e.amount })), ...tt, gstOn: false, tdsOn: false, note: '', status: 'issued', paidAt: null, paymentMode: null, paymentRef: '', amountReceived: null, demo: true, ...extra };
   };
   const fy = fyOf(todayISO());
-  const invPaid = mkInv(indus, `${S.settings.invoicePrefix || 'SP'}/${fy}/018`, 18, indItems, 16, { status: 'paid', paidAt: d(4), paymentMode: 'Bank Transfer' });
+  const invPaid = mkInv(band, `${S.settings.invoicePrefix || 'SP'}/${fy}/018`, 18, bandItems, 16, { status: 'paid', paidAt: d(4), paymentMode: 'Bank Transfer' });
   invPaid.amountReceived = invPaid.net;
-  const invOpen = mkInv(tml, `${S.settings.invoicePrefix || 'SP'}/${fy}/019`, 19, tmlItems, 10);
-  indItems.forEach((e) => Object.assign(e, { status: 'Settled', invoiceId: invPaid.id, settledAt: d(4) }));
-  tmlItems.forEach((e) => Object.assign(e, { status: 'Invoiced', invoiceId: invOpen.id }));
-  return { clients: [rajan, indus, ranjit, tml, blue], entries: [...entries, ...tmlItems, ...indItems], invoices: [invPaid, invOpen] };
+  const invOpen = mkInv(pod, `${S.settings.invoicePrefix || 'SP'}/${fy}/019`, 19, podItems, 10);
+  bandItems.forEach((e) => Object.assign(e, { status: 'Settled', invoiceId: invPaid.id, settledAt: d(4) }));
+  podItems.forEach((e) => Object.assign(e, { status: 'Invoiced', invoiceId: invOpen.id }));
+  return { clients: [asha, band, kabir, pod, blue], entries: [...entries, ...podItems, ...bandItems], invoices: [invPaid, invOpen] };
 }
 async function loadDemo() {
   if (S.mode === 'cloud' && !S.synced.entries) { toast('Still syncing with the cloud — try again once the chip says Synced.', { kind: 'warn' }); return; }
@@ -3203,7 +3278,7 @@ async function removeDemo() {
   commit(ops); toast(`Removed ${ops.length} demo records.`, { kind: 'info' });
 }
 function starterClients() {
-  const want = [['Rajan Patel', 800, []], ['Indus Creed', 800, []], ['Ranjit Barot', 800, []], ['The motherLords', 500, ['TML']]];
+  const want = [];
   const ops = want.filter(([n]) => !S.clients.some((c) => c.name.toLowerCase() === n.toLowerCase()))
     .map(([name, rate, aliases]) => ({ col: 'clients', obj: { id: newId(), name, rate, aliases, phone: '', billing: '', notes: '' } }));
   commit(ops); toast(`Added ${ops.length} clients.`);
@@ -3213,6 +3288,9 @@ function starterClients() {
 const ACTIONS = {
   nav: (d) => { if (d.v === S.view) { scrollTo({ top: 0, behavior: RM.matches ? 'auto' : 'smooth' }); return; } go(d.v); },
   go: (d) => go(d.v),
+  goSettingsDemo: () => go('settings'),
+  resendVerify: () => resendVerify(),
+  deleteAccount: () => deleteAccount(),
   more: () => openMore(),
   newEntry: () => openEntryModal(),
   editEntry: (d) => { const e = S.entries.find((x) => x.id === d.id); if (e) openEntryModal(e); },
@@ -3282,7 +3360,7 @@ $('#importFile').addEventListener('change', (e) => { const f = e.target.files[0]
 /* ------------------------------ auth & boot ------------------------------ */
 function show(id) { ['splash', 'auth', 'app'].forEach((x) => $('#' + x).classList.toggle('hidden', x !== id)); }
 function authError(msg) { const el = $('#authErr'); el.textContent = msg; el.classList.toggle('hidden', !msg); }
-const AUTH_MSG = { 'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email.', 'auth/email-already-in-use': 'That email already has an account — sign in instead.', 'auth/weak-password': 'Password needs at least 6 characters.', 'auth/invalid-email': 'That email looks off.', 'auth/network-request-failed': 'No connection — try again online.', 'auth/too-many-requests': 'Too many attempts. Wait a minute and retry.', 'auth/operation-not-allowed': 'Enable Email/Password sign-in in Firebase Auth.' };
+const AUTH_MSG = { 'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email.', 'auth/email-already-in-use': 'That email already has an account — sign in instead.', 'auth/weak-password': 'Password needs at least 6 characters.', 'auth/invalid-email': 'That email looks off.', 'auth/network-request-failed': 'No connection — try again online.', 'auth/too-many-requests': 'Too many attempts. Wait a minute and retry.', 'auth/operation-not-allowed': 'Enable Email/Password sign-in in Firebase Auth.', 'auth/requires-recent-login': 'For safety, sign out and back in, then try again.', 'auth/missing-password': 'Enter your password.' };
 
 function showAuth(notice) {
   stopCloud(); S.mode = null; show('auth');
@@ -3309,7 +3387,7 @@ $('#authForm').addEventListener('submit', async (e) => {
 $('#aSignUp').addEventListener('click', async () => {
   authError(''); const email = $('#aEmail').value.trim(), pass = $('#aPass').value;
   if (!email || pass.length < 6) { authError('Enter an email and a password of 6+ characters.'); return; }
-  try { await withPersistence(); await fb.A.createUserWithEmailAndPassword(fb.auth, email, pass); }
+  try { await withPersistence(); const cred = await fb.A.createUserWithEmailAndPassword(fb.auth, email, pass); fb.A.sendEmailVerification(cred.user).catch(() => {}); toast('Account created — we sent a link to confirm your email.', { kind: 'info', timeout: 8000 }); }
   catch (err) { authError(AUTH_MSG[err.code] || err.message); }
 });
 $('#aReset').addEventListener('click', async () => {
