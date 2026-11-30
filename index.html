@@ -90,6 +90,7 @@
   .pill-overdue{--pc:var(--danger)}
   .pill-cancelled,.pill-declined{--pc:var(--ink-muted);background:transparent}
   .pill-later{--pc:var(--ink-muted);border-style:dashed;background:transparent}
+  .pill-booked{--pc:var(--info);border-style:dashed;background:transparent}
 
   /* ================= buttons ================= */
   .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);padding:0 16px;border-radius:var(--radius-md);font-weight:600;font-size:15px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);transition:transform var(--dur-fast) var(--ease),background var(--dur-fast),opacity var(--dur-fast);white-space:nowrap}
@@ -218,6 +219,21 @@
   [data-theme=light] .navb.on{color:var(--accent-ink)}
   .navb.on .navp{background:var(--accent-soft);animation:mc-pill-in .32s var(--ease)}
   .navb.rail-only{display:none}
+  @media (max-width:420px){.navp{width:48px}.navb{font-size:11.5px}}
+  /* ================= Quick tiles (Google Home style) ================= */
+  .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media (min-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (min-width:1100px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;min-height:108px;padding:14px;border-radius:24px;background:var(--surface-2);border:1px solid var(--border);text-align:left;color:var(--ink);transition:transform var(--dur-fast) var(--ease),background var(--dur-fast)}
+  .tile:active{transform:scale(.96)}
+  .tile .ti{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--tc,var(--accent)) 18%,transparent);color:var(--tc,var(--accent-ink))}
+  .tile .ti svg{width:21px;height:21px}
+  .tile .tt{display:block;font-size:15px;line-height:20px;font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .tile .ts{display:block;font-size:12.5px;line-height:17px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .tile .tv{font-size:20px;line-height:24px;font-weight:700;font-variant-numeric:tabular-nums}
+  .tile.lit{background:color-mix(in srgb,var(--tc,var(--accent)) 14%,var(--surface-2));border-color:color-mix(in srgb,var(--tc,var(--accent)) 35%,var(--border))}
+  .tile.add{border-style:dashed;background:transparent;align-items:center;justify-content:center;color:var(--ink-muted)}
+  .tile .tbadge{position:absolute;top:12px;right:12px;font-size:11px;line-height:16px;padding:2px 8px;border-radius:99px;background:var(--surface);color:var(--ink-muted);border:1px solid var(--border)}
   @media (min-width:1024px){
     #app{padding-left:80px}
     #dock{left:80px;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface)}
@@ -384,6 +400,7 @@
       </form>
       <nav id="nav" aria-label="Sections">
         <button class="navb" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span>Board</button>
+        <button class="navb" data-act="nav" data-v="quick"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>Quick</button>
         <button class="navb" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Ledger</button>
         <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span>Invoices</button>
         <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span>Clients</button>
@@ -420,7 +437,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.11.0';
+const APP_VERSION = '2.13.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -467,7 +484,7 @@ function inWords(n) {
 
 /* ------------------------------ constants ------------------------------ */
 const TASKS = ['Sound Engineering', 'Recording', 'Drum Dubs', 'Mixing', 'Mastering', 'Live Sound', 'Live Rehearsal', 'Editing', 'Facility Booking', 'Other'];
-const STATUSES = ['Unbilled', 'Invoiced', 'Settled', 'Later'];
+const STATUSES = ['Unbilled', 'Invoiced', 'Settled', 'Later', 'Booked'];
 const BILLED = (e) => e.status === 'Invoiced' || e.status === 'Settled';
 const PAY_MODES = ['Bank Transfer', 'UPI', 'Cash'];
 const TYPE_LABEL = { session: 'Session', expense: 'Reimbursement', flat: 'Flat Deal' };
@@ -546,6 +563,7 @@ function parseQuick(text, ctx) {
   // 2. explicit rate: "@600", "@ ₹2,800/hr", "₹600/hr"
   const PER_H = String.raw`\s*\(?\s*(?:\/|per|an?)\s*(?:hour|hr|h)\b\s*\)?`;
   mark(new RegExp(String.raw`@\s*(?:₹|rs\.?\s*|inr\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k)?(?:${PER_H})?`, 'i'), 'R', (m) => { out.rate = money(m[1], m[2]); });
+  if (out.rate == null) mark(new RegExp(String.raw`\bat\s+(?:₹\s*|rs\.?\s*|inr\s*)?(\d{3}[\d,]*|\d+(?:\.\d+)?\s*k)(?!\s*(?:am|pm|a\.m|p\.m|:|\.\d|hrs?\b|h\b))\s*(?:${PER_H})?`, 'i'), 'R', (m) => { const k = /k$/i.test(m[1].trim()); out.rate = money(m[1].replace(/\s*k$/i, ''), k ? 'k' : ''); });
   if (out.rate == null) mark(new RegExp(String.raw`(?:₹|\brs\.?\s*|\binr\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k)?${PER_H}`, 'i'), 'R', (m) => { out.rate = money(m[1], m[2]); });
   // discount: "discount ₹500", "less Rs 300", "₹500 off"
   mark(/(?:flat\s+)?(?:discount|disc\.?|less)\s*(?:of\s*)?(?:₹|rs\.?\s*|inr\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k)?/i, 'X', (m) => { out.discount = money(m[1], m[2]); }) ||
@@ -567,7 +585,15 @@ function parseQuick(text, ctx) {
   const monIdx = (w) => MONTH_IDX[w.slice(0, 3).toLowerCase()];
   mark(/\b(?:today|tonight|tdy)\b/i, 'D', () => setDate(today)) ||
   mark(/\b(?:yesterday|yday)\b/i, 'D', () => setDate(addDays(today, -1))) ||
+  mark(/\b(?:day\s+after\s+tomorrow|overmorrow)\b/i, 'D', () => setDate(addDays(today, 2))) ||
   mark(/\btomorrow\b/i, 'D', () => setDate(addDays(today, 1))) ||
+  mark(/\bin\s+(\d{1,3})\s+days?\b/i, 'D', (m) => setDate(addDays(today, +m[1]))) ||
+  mark(/\bnext\s+week\b/i, 'D', () => setDate(addDays(today, 7))) ||
+  mark(/\b(?:next|this|coming)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i, 'D', (m) => {
+    const target = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].indexOf(m[1].toLowerCase());
+    let fwd = (target - today.getDay() + 7) % 7; if (fwd === 0) fwd = 7;
+    return setDate(addDays(today, fwd));
+  }) ||
   mark(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/, 'D', (m) => setDate(new Date(+m[1], +m[2] - 1, +m[3]))) ||
   mark(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(${MONTH_RX})\\.?(?![a-z])(?:,?\\s*(\\d{4}))?`, 'i'), 'D', (m) => setDate(fixYear(+m[1], monIdx(m[2]), m[3]))) ||
   mark(new RegExp(`\\b(${MONTH_RX})\\.?\\s*(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)(?:,?\\s*(\\d{4}))?`, 'i'), 'D', (m) => setDate(fixYear(+m[2], monIdx(m[1]), m[3]))) ||
@@ -675,7 +701,7 @@ function extractRanges(line, segs, ownLine) {
     // a label is a slot word ("Show", "Soundcheck") — or anything, when the range sits on its own line ("Day 2 9am to 1pm")
     if (!inParens && lw && /^[A-Za-z][A-Za-z+&'’\-]*$/.test(lw) && !DATEW.test(lw) && (SLOT.test(lw) || (ownLine && segs.length >= 0 && words.length <= 2 && before.trim() === words.join(' ')))) label = ownLine && words.length === 2 && before.trim() === words.join(' ') && !DATEW.test(words[0]) ? words.join(' ') : lw;
     const labelOut = label ? label.charAt(0).toUpperCase() + label.slice(1) : '';
-    segs.push({ label: labelOut, from: fmtT(h1, m1, A1), to: fmtT(h2, m2, A2), hours: (en - st) / 60 });
+    segs.push({ label: labelOut, from: fmtT(h1, m1, A1), to: fmtT(h2, m2, A2), hours: (en - st) / 60, st, en });
     // task words stay in the text so the task is still recognised ("ROM edit 11am to 4pm" → Editing)
     const dropLabel = label && !taskish(label);
     outLine += (dropLabel ? before.slice(0, before.lastIndexOf(label)) : before.replace(/\(\s*$/, '')) + ' ';
@@ -693,7 +719,7 @@ const S = {
   synced: { clients: false, entries: false, invoices: false, settings: false },
   pending: false, unsubs: [],
   board: { range: localStorage.getItem('studiolog.boardRange') || 'month', by: 'client', all: false, from: '', to: '' }, sel: null,
-  view: ['dash', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
+  view: ['dash', 'quick', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
   filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' },
   invFilter: 'all'
 };
@@ -785,7 +811,7 @@ const rangeLabel = (key, r) => key === 'all' ? 'All time' : key === 'custom' ? `
 /* totals for any slice of entries over a period */
 // docPred: which invoices' payments count as "received"; without one, settled entries' amounts are used
 function periodTotals(pred, r, docPred) {
-  const es = S.entries.filter((e) => e.status !== 'Later' && pred(e) && inRange(e.date, r));
+  const es = S.entries.filter((e) => e.status !== 'Later' && e.status !== 'Booked' && pred(e) && inRange(e.date, r));
   const received = docPred
     ? sum(allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && docPred(d)).flatMap((d) => d.payments || []).filter((p) => inRange(p.date, r)), (p) => p.amount)
       + sum(S.entries.filter((e) => pred(e) && e.status === 'Settled' && !e.invoiceId && inRange(e.settledAt || e.date, r)), (e) => e.amount)
@@ -830,7 +856,7 @@ function rateFor(c, task) {
 
 
 /* ============================ Mobile Core helpers ============================ */
-const VIEW_TITLES = { dash: 'Board', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
+const VIEW_TITLES = { dash: 'Board', quick: 'Quick', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
 const MORE_VIEWS = ['files', 'reports', 'settings'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const LS_THEME = 'studiolog.theme', LS_SWIPED = 'studiolog.swipeHint';
@@ -949,7 +975,7 @@ function boardOverview(k) {
   const T = periodTotals(counts, r, docCounts);
   const pr = prevRange(B.range); const P = pr ? periodTotals(counts, pr, docCounts) : null;
   const delta = P && P.value ? Math.round(((T.value - P.value) / P.value) * 100) : null;
-  const out = S.entries.filter((e) => !counts(e) && e.status !== 'Later');
+  const out = S.entries.filter((e) => !counts(e) && e.status !== 'Later' && e.status !== 'Booked');
   // breakdown
   const rows = new Map();
   T.es.forEach((e) => {
@@ -961,6 +987,7 @@ function boardOverview(k) {
   const list = [...rows.values()].sort((a, b) => b.value - a.value); const max = list[0]?.value || 1;
   const shown = B.all ? list : list.slice(0, 6);
   return `
+<!--§period-->
     <div class="hscroll" style="margin-top:-4px">${PERIODS.map(([v, l]) => `<button class="chip ${B.range === v ? 'on' : ''}" data-act="bRange" data-v="${v}">${l}</button>`).join('')}</div>
     ${B.range === 'custom' ? `<div class="grid grid-cols-2 gap-2 mt-2"><input type="date" class="inp" data-board="from" value="${B.from}" aria-label="From"><input type="date" class="inp" data-board="to" value="${B.to}" aria-label="To"></div>` : ''}
     <section class="card p-4 mt-2">
@@ -971,15 +998,16 @@ function boardOverview(k) {
         ${[['Unbilled', T.unbilled, 'var(--accent)'], ['Invoiced/paid', T.billed, 'var(--info)'], ['Received', T.received, 'var(--success)']].map(([l, v, c]) => `<div class="well px-2.5 py-2"><div class="lbl" style="font-size:12px;letter-spacing:.03em">${l}</div><div class="num text-[15px] font-semibold mt-0.5" style="color:${c}">${inr(v)}</div></div>`).join('')}
       </div>
     </section>
+<!--§now-->
     <div class="lbl mt-5 mb-2 px-1">Right now</div>
     <section class="grid grid-cols-2 gap-2.5">
       ${kpi('Unbilled', inr(k.unAmt), `${k.unCount} item${k.unCount === 1 ? '' : 's'} · <span class="num">${hrs(k.unHrs)}</span>`, 'var(--amber)')}
       ${kpi('Pending invoices', inr(k.pending), `${k.pendingCount} awaiting payment`, 'var(--sky)')}
     </section>
-    ${followUps()}
-    ${backupNudge()}
     ${out.length ? `<button class="w-full text-left text-[13px] mute mt-2 px-1 flex items-center gap-1.5" style="min-height:40px" data-act="packages"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/></svg><span>Not counted: <b class="num">${out.length}</b> entries · <span class="num">${inr(sum(out, (e) => e.amount))}</span> kept apart or hidden — manage</span></button>` : ''}
-<!--split-->
+<!--§followups-->${followUps()}
+<!--§backup-->${backupNudge()}
+<!--§totals-->
     <div class="flex items-center justify-between mt-5 mb-2 gap-2">
       <div class="lbl px-1">Totals by</div>
       <div class="seg" style="width:200px">${[['client', 'Client'], ['project', 'Project']].map(([v, l]) => `<button class="${B.by === v ? 'on' : ''}" data-act="bBy" data-v="${v}" style="min-height:36px">${l}</button>`).join('')}</div>
@@ -1160,10 +1188,16 @@ function renderSelBar() {
         <div class="lbl mb-2">Set status</div>
         <div class="grid grid-cols-2 gap-2">${STATUSES.map((st) => `<button class="btn" data-st="${st}">${st}</button>`).join('')}</div>
         <div class="text-[13px] mute mt-2">Settled marks them paid today; Unbilled removes any invoice link.</div>
-        <button class="btn btn-danger w-full mt-5" data-st="__del">Delete ${n} entr${n === 1 ? 'y' : 'ies'}</button>`);
+        <button class="btn w-full mt-4" data-st="__quote">Make a quotation from these</button>
+        <button class="btn btn-danger w-full mt-3" data-st="__del">Delete ${n} entr${n === 1 ? 'y' : 'ies'}</button>`);
       w.addEventListener('click', async (ev) => {
         const st = ev.target.closest('[data-st]')?.dataset.st; if (!st) return;
         const before = S.entries.filter((x) => S.sel?.has(x.id)).map((x) => ({ ...x }));
+        if (st === '__quote') {
+          const cids = [...new Set(before.map((x) => x.clientId))];
+          if (cids.length !== 1 || !cids[0]) { toast('Pick entries for one client to quote.', { kind: 'warn' }); return; }
+          closeSheet(w); end(); setTimeout(() => openDocEditor({ type: 'quote', clientId: cids[0], entryIds: before.map((x) => x.id) }), 80); return;
+        }
         if (st === '__del') {
           closeSheet(w);
           if (!(await confirmSheet(`Delete ${n} entries?`, 'Issued invoices keep their own copy of the lines.', 'Delete', true))) return;
@@ -1913,7 +1947,7 @@ async function docFilesBox(el, doc) {
   const fs = (S.files || []).filter((f) => f.invoiceId === doc.id);
   el.innerHTML = `<div class="lbl mt-4 mb-2">Files</div>
     ${fs.length ? `<div class="card overflow-hidden">${fs.map((f) => `<button class="row" data-x="fileOpen" data-id="${f.id}" style="min-height:56px"><span style="width:32px;height:40px;flex:none;border-radius:3px;overflow:hidden;background:#fff;border:1px solid var(--border)">${f.thumb ? `<img src="${f.thumb}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top">` : ''}</span><span class="flex-1 min-w-0"><span class="block font-semibold text-[14px] truncate">${esc(f.name)}</span><span class="block text-[12px] mute">${fmtSize(f.size)} · added ${fmtDate(f.uploadedAt)}</span></span></button>`).join('')}</div>` : ''}
-    <div class="flex gap-2 mt-2 flex-wrap"><button class="btn btn-sm" data-x="fileAttach">Attach a PDF</button><button class="btn btn-sm" data-x="fileCopy">Save this PDF to Files</button></div>`;
+    <div class="flex gap-2 mt-2 flex-wrap">${doc.docType === 'invoice' && doc.totals?.outstanding > 0.5 && doc.status !== 'draft' ? '<button class="btn btn-sm" data-x="calDue">Payment reminder in calendar</button>' : ''}<button class="btn btn-sm" data-x="fileAttach">Attach a PDF</button><button class="btn btn-sm" data-x="fileCopy">Save this PDF to Files</button></div>`;
 }
 /* everything as one ZIP (a portable backup of the vault) */
 async function downloadAllFiles() {
@@ -2015,6 +2049,198 @@ document.addEventListener('keydown', (e) => {
   if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); openSearch(); }
 });
 
+
+/* ============================ Board layout, shortcuts, bookings, calendar, quotes, links ============================ */
+const BOARD_SECTIONS = { shortcuts: 'Shortcuts', period: 'Work logged (this month, 6 months…)', now: 'Right now: unbilled & pending', followups: 'To follow up', upcoming: 'Upcoming bookings', backup: 'Backup reminder', later: 'Later · to finish', backlog: 'Backlog by client', totals: 'Totals by client / project', latest: 'Latest entries' };
+const BOARD_LEFT = ['shortcuts', 'period', 'now', 'followups', 'upcoming', 'backup'];
+function boardLayout() {
+  const b = S.settings.board || {}; const all = Object.keys(BOARD_SECTIONS);
+  const order = [...(b.order || []).filter((x) => all.includes(x)), ...all.filter((x) => !(b.order || []).includes(x))];
+  return { order, hidden: b.hidden || [] };
+}
+let bWide = window.innerWidth >= 1100; addEventListener('resize', () => { const w = window.innerWidth >= 1100; if (w !== bWide) { bWide = w; if (S.view === 'dash') render(true); } });
+function openBoardCustomise() {
+  let L = boardLayout();
+  const w = openSheet(`${sheetHead('Customise Board', 'Show, hide and reorder what you see first')}<div id="bcList"></div>
+    <div class="flex gap-2 mt-4"><button class="btn flex-1" data-bc="reset">Reset</button><button class="btn btn-amber flex-1" data-close>Done</button></div>`);
+  const draw = () => { $('#bcList', w).innerHTML = `<div class="card overflow-hidden">${L.order.map((id, i) => `<div class="row" style="gap:8px;min-height:56px">
+      <label class="flex-1 flex items-center gap-3" style="min-height:44px"><span class="switch"><input type="checkbox" data-bc="tog" data-id="${id}" ${L.hidden.includes(id) ? '' : 'checked'} aria-label="Show ${esc(BOARD_SECTIONS[id])}"><span></span></span><span class="text-[15px]">${esc(BOARD_SECTIONS[id])}</span></label>
+      <button class="btn btn-sm px-0" style="width:40px" data-bc="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button class="btn btn-sm px-0" style="width:40px" data-bc="down" data-i="${i}" ${i === L.order.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button></div>`).join('')}</div>
+    <div class="text-[12px] mute mt-2">On iPad landscape and Mac the first six sit in the left column.</div>`; };
+  const save = () => { putSettings((st) => { st.board = { order: L.order, hidden: L.hidden }; }); };
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-bc]'); if (!b || b.type === 'checkbox') return; const i = +b.dataset.i;
+    if (b.dataset.bc === 'up' || b.dataset.bc === 'down') { const j = b.dataset.bc === 'up' ? i - 1 : i + 1; [L.order[i], L.order[j]] = [L.order[j], L.order[i]]; save(); draw(); }
+    if (b.dataset.bc === 'reset') { L = { order: Object.keys(BOARD_SECTIONS), hidden: [] }; save(); draw(); } });
+  w.addEventListener('change', (e) => { const t = e.target; if (t.dataset.bc !== 'tog') return; L.hidden = t.checked ? L.hidden.filter((x) => x !== t.dataset.id) : [...L.hidden, t.dataset.id]; save(); });
+  draw();
+}
+
+/* ---------- shortcuts: your own + learned from what you log most ---------- */
+const DEFAULT_SHORTCUTS = [{ id: 'd1', label: 'New quotation', action: 'quote' }, { id: 'd2', label: 'Upload PDFs', action: 'open', view: 'upload' }, { id: 'd3', label: 'Search', action: 'open', view: 'search' }];
+const SC_ACTIONS = { log: 'Log it straight away', fill: 'Put it in the bar (I’ll finish it)', quote: 'New quotation', invoice: 'New invoice', open: 'Open a screen' };
+const SC_SCREENS = { ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings', search: 'Search', upload: 'Upload PDFs', templates: 'Invoice templates', newEntry: 'Manual entry' };
+const shortcuts = () => S.settings.shortcuts || DEFAULT_SHORTCUTS;
+function frequentEntries(limit = 4) {
+  const since = isoDate(addDays(new Date(), -120)); const m = new Map();
+  S.entries.filter((e) => e.date >= since && e.type === 'session' && e.clientId && e.hours > 0 && ['Unbilled', 'Invoiced', 'Settled'].includes(e.status)).forEach((e) => {
+    const k = [e.clientId, e.task, e.hours, e.rate].join('|'); const g = m.get(k) || { n: 0, last: '', e }; g.n++; if (e.date >= g.last) { g.last = e.date; g.e = e; } m.set(k, g);
+  });
+  return [...m.values()].filter((g) => g.n >= 2).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0, limit).map((g) => {
+    const c = client(g.e.clientId); const nm = c?.aliases?.[0] || c?.name || ''; const t = (g.e.task || '').toLowerCase().replace('sound engineering', 'session');
+    const rate = c && +g.e.rate !== +rateFor(c, g.e.task) ? ` at Rs ${g.e.rate}` : '';
+    return { label: `${nm} · ${hrs(g.e.hours)} ${t}`, text: `Today ${nm} ${g.e.hours}h ${t}${g.e.project ? ' ' + g.e.project : ''}${rate}`, n: g.n };
+  });
+}
+function shortcutsSection() {
+  const mine = shortcuts(); S.freq = frequentEntries();
+  return `<div class="flex items-end justify-between mb-1.5"><div class="lbl px-1">Shortcuts</div><button class="text-[13px] font-semibold" style="color:var(--accent-ink);min-height:32px" data-act="scManage">Edit</button></div>
+    <div class="hscroll" style="padding-top:2px">${mine.map((x) => `<button class="chip" data-act="sc" data-id="${x.id}" style="border-color:var(--border-strong);color:var(--ink)">${esc(x.label)}</button>`).join('')}
+    ${S.freq.map((f, i) => `<button class="chip" data-act="scFreq" data-i="${i}" title="You’ve logged this ${f.n} times" style="border-style:dashed">↻ ${esc(f.label)}</button>`).join('')}
+    <button class="chip" data-act="scManage" aria-label="Add a shortcut">＋</button></div>`;
+}
+function fillQuick(text) { const q = $('#qInput'); q.value = text; q.dispatchEvent(new Event('input')); q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch {} }
+function runShortcut(id) {
+  const x = shortcuts().find((y) => y.id === id); if (!x) return;
+  if (x.action === 'log') { if (x.text) quickLog(x.text); return; }
+  if (x.action === 'fill') return fillQuick(x.text || '');
+  if (x.action === 'quote' || x.action === 'invoice') return openDocEditor({ type: x.action, clientId: x.clientId || '' });
+  const v = x.view;
+  if (v === 'search') return openSearch(); if (v === 'upload') return pickAndUpload({}); if (v === 'templates') return openTemplates(); if (v === 'newEntry') return openEntryModal();
+  go(v);
+}
+function openShortcuts() {
+  let list = shortcuts().map((x) => ({ ...x }));
+  const save = () => putSettings((st) => { st.shortcuts = list; });
+  const w = openSheet(`${sheetHead('Shortcuts', 'One tap for the things you do most')}<div id="scList"></div>
+    <button class="btn btn-amber w-full mt-3" data-sc="new">+ New shortcut</button>
+    ${S.freq?.length ? `<div class="lbl mt-5 mb-2">Suggested from your entries</div><div class="card overflow-hidden">${S.freq.map((f, i) => `<div class="row" style="min-height:56px"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(f.label)}</span><span class="block text-[12px] mute truncate">${esc(f.text)} · used ${f.n}×</span></span><button class="btn btn-sm" data-sc="adopt" data-i="${i}">Add</button></div>`).join('')}</div>` : ''}
+    <div class="text-[12px] mute mt-3 leading-relaxed">Tip: on iPhone, the Shortcuts app can open a link like <span class="num">…/StudioLog/?log=Today TML 4h edit</span> — add it to your Home Screen for a one-tap icon.</div>`);
+  const draw = () => { $('#scList', w).innerHTML = list.length ? `<div class="card overflow-hidden">${list.map((x, i) => `<div class="row" style="gap:6px;min-height:56px"><button class="flex-1 min-w-0 text-left" data-sc="edit" data-i="${i}" style="min-height:44px"><span class="block font-semibold truncate">${esc(x.label)}</span><span class="block text-[12px] mute truncate">${esc(SC_ACTIONS[x.action] || '')}${x.text ? ' · ' + esc(x.text) : x.view ? ' · ' + esc(SC_SCREENS[x.view] || x.view) : x.clientId ? ' · ' + esc(clientName(x.clientId)) : ''}</span></button>
+      <button class="btn btn-sm px-0" style="width:40px" data-sc="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button class="btn btn-sm px-0" style="width:40px" data-sc="down" data-i="${i}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button></div>`).join('')}</div>` : '<div class="card empty"><div class="text-[14px] mute">No shortcuts yet.</div></div>'; };
+  const edit = (x, isNew) => {
+    const fw = openSheet(`${sheetHead(isNew ? 'New shortcut' : 'Edit shortcut')}
+      <form id="scF" class="space-y-3">
+        <div><label class="fl">Name on the button</label><input class="inp" name="label" value="${esc(x.label || '')}" placeholder="TML edit day" required></div>
+        <div><label class="fl">What it does</label><select class="inp" name="action">${Object.entries(SC_ACTIONS).map(([k, l]) => `<option value="${k}" ${x.action === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div data-scf="log fill"><label class="fl">Text, like you’d type in the bar</label><input class="inp" name="text" value="${esc(x.text || '')}" placeholder="Today TML 4h ep edit"><div class="text-[12px] mute mt-1">Dates like “today” are worked out when you tap it.</div></div>
+        <div data-scf="quote invoice"><label class="fl">For client</label><select class="inp" name="clientId"><option value="">Ask each time</option>${[...S.clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => `<option value="${c.id}" ${x.clientId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+        <div data-scf="open"><label class="fl">Screen</label><select class="inp" name="view">${Object.entries(SC_SCREENS).map(([k, l]) => `<option value="${k}" ${x.view === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="flex gap-2 pt-1">${isNew ? '' : '<button type="button" class="btn btn-danger" data-del>Delete</button>'}<button type="button" class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1">Save</button></div>
+      </form>`);
+    const f = $('#scF', fw); const sync = () => $$('[data-scf]', fw).forEach((d) => d.classList.toggle('hidden', !d.dataset.scf.split(' ').includes(f.action.value))); f.action.onchange = sync; sync();
+    if (!isNew) $('[data-del]', fw).onclick = () => { list = list.filter((y) => y !== x); save(); closeSheet(fw); draw(); };
+    f.onsubmit = (ev) => { ev.preventDefault(); Object.assign(x, { label: f.label.value.trim(), action: f.action.value, text: f.text.value.trim(), clientId: f.clientId.value, view: f.view.value });
+      if (isNew) list.push(x); save(); closeSheet(fw); draw(); };
+  };
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-sc]'); if (!b) return; const i = +b.dataset.i;
+    if (b.dataset.sc === 'new') edit({ id: newId(), action: 'log' }, true);
+    if (b.dataset.sc === 'edit') edit(list[i], false);
+    if (b.dataset.sc === 'adopt') { const f = S.freq[i]; list.push({ id: newId(), label: f.label, action: 'log', text: f.text }); save(); draw(); b.disabled = true; b.textContent = 'Added'; }
+    if (b.dataset.sc === 'up' || b.dataset.sc === 'down') { const j = b.dataset.sc === 'up' ? i - 1 : i + 1; [list[i], list[j]] = [list[j], list[i]]; save(); draw(); } });
+  draw();
+}
+
+/* ---------- bookings (future entries) ---------- */
+const fmtTime = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; const hh = h % 12 || 12; return `${hh}${m ? ':' + pad2(m) : ''}${ap}`; };
+const bookingWhen = (e) => `${fmtDate(e.date, true)}${e.start ? ` · ${fmtTime(e.start)}${e.end ? '–' + fmtTime(e.end) : ''}` : ''}`;
+function bookedToast(e, newClient) {
+  toast(`Booked · <b>${esc(clientName(e.clientId))}</b><br><span class="mute">${esc(bookingWhen(e).replace(/ 20\d\d/, ''))}</span>${newClient ? `<br><span class="mute">New client @ ${inr(newClient.rate)}/hr</span>` : ''}`, {
+    timeout: 9000, actions: [{ label: 'Add to calendar', fn: () => addToCalendar(bookingEvent(S.entries.find((x) => x.id === e.id) || e)) }, { label: 'Undo', fn: () => { const o = [{ col: 'entries', id: e.id, del: true }]; if (newClient) o.push({ col: 'clients', id: newClient.id, del: true }); commit(o); } }]
+  });
+}
+function upcomingSection() {
+  const t = todayISO(); const all = S.entries.filter((e) => e.status === 'Booked').sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+  if (!all.length) return '';
+  const past = all.filter((e) => e.date < t), next = all.filter((e) => e.date >= t);
+  const row = (e, done) => `<div class="row" style="gap:8px">
+      <button class="flex-1 min-w-0 text-left" data-act="editEntry" data-id="${e.id}" style="min-height:44px"><span class="block font-semibold truncate">${esc(clientName(e.clientId))}${e.project ? ' · ' + esc(e.project) : ''}</span><span class="block text-[12px] mute truncate">${esc(bookingWhen(e))}${e.hours ? ` · ${hrs(e.hours)}` : ''}${e.task && e.task !== 'Sound Engineering' ? ' · ' + esc(e.task) : ''}</span></button>
+      ${done ? `<button class="btn btn-sm btn-amber" data-act="bookDone" data-id="${e.id}">Done</button><button class="btn btn-sm" data-act="bookCancel" data-id="${e.id}" aria-label="Didn’t happen">✕</button>` : `<button class="btn btn-sm" data-act="bookCal" data-id="${e.id}" aria-label="Add to calendar">📅</button>`}
+    </div>`;
+  return `${past.length ? `<div class="flex items-end justify-between mt-5 mb-2 px-1"><div class="lbl">Did these happen?</div><div class="text-[12px] mute">${past.length} to confirm</div></div><div class="card overflow-hidden">${past.slice(0, 5).map((e) => row(e, true)).join('')}</div>` : ''}
+    ${next.length ? `<div class="flex items-end justify-between mt-5 mb-2 px-1"><div class="lbl">Upcoming</div><div class="text-[12px] mute">${next.length} booked</div></div><div class="card overflow-hidden">${next.slice(0, 6).map((e) => row(e, false)).join('')}</div>${next.length > 6 ? `<button class="btn btn-ghost btn-sm mt-1" data-act="fStatusGo" data-v="Booked">All ${next.length} →</button>` : ''}` : ''}`;
+}
+function bookingDone(id) {
+  const e = S.entries.find((x) => x.id === id); if (!e) return;
+  const ready = e.clientId && (e.type !== 'session' || (e.hours > 0 && e.rate > 0));
+  if (!ready) { openEntryModal({ ...e, status: 'Unbilled' }); return toast('Add the client, hours and rate, then save.', { kind: 'info' }); }
+  commit([{ col: 'entries', obj: { ...e, status: 'Unbilled' } }]);
+  toast(`Moved to Unbilled · <b class="num">${inr(e.amount)}</b>`, { actions: [{ label: 'Edit hours', fn: () => openEntryModal(S.entries.find((x) => x.id === id)) }, { label: 'Undo', fn: () => commit([{ col: 'entries', obj: e }]) }] });
+}
+function bookingCancel(id) {
+  const e = S.entries.find((x) => x.id === id); if (!e) return;
+  commit([{ col: 'entries', id, del: true }]);
+  toast('Booking removed.', { kind: 'info', actions: [{ label: 'Undo', fn: () => commit([{ col: 'entries', obj: e }]) }] });
+}
+
+/* ---------- calendars: Google (one tap) or Apple / others (.ics) ---------- */
+const CAL_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'; } catch { return 'Asia/Kolkata'; } })();
+function bookingEvent(e) {
+  const c = client(e.clientId);
+  return { title: `${e.task && e.task !== 'Sound Engineering' ? e.task : 'Session'}: ${c?.name || 'TBC'}${e.project ? ' · ' + e.project : ''}`, date: e.date, start: e.start, end: e.end, hours: e.hours,
+    details: [e.hours ? `${hrs(e.hours)}${e.rate ? ` × ${inr(e.rate)}` : ''}` : '', e.description, c?.phone ? `Phone: ${c.phone}` : '', 'Booked in StudioLog'].filter(Boolean).join('\n'), alarmMin: 60 };
+}
+function dueEvent(d) {
+  const due = d.dueDate && d.dueDate >= todayISO() ? d.dueDate : isoDate(addDays(new Date(), 3));
+  return { title: `Payment due: ${d.client.name} · ${inr(d.totals.outstanding)}`, date: due, allDay: true, details: `${d.number} · sent ${fmtDate(d.date, true)}\nOpen StudioLog → To follow up → Remind`, alarmAt: '10:00' };
+}
+const calStamp = (date, time) => date.replace(/-/g, '') + (time ? 'T' + time.replace(':', '') + '00' : '');
+function evTimes(ev) {
+  if (ev.allDay || !ev.start) { const nx = isoDate(addDays(fromISO(ev.date), 1)); return { s: calStamp(ev.date), e: calStamp(nx), allDay: true }; }
+  let endDate = ev.date, end = ev.end;
+  if (!end) { const [h, m] = ev.start.split(':').map(Number); const mins = h * 60 + m + Math.round((ev.hours || 1) * 60); end = `${pad2(Math.floor(mins / 60) % 24)}:${pad2(mins % 60)}`; if (mins >= 1440) endDate = isoDate(addDays(fromISO(ev.date), 1)); }
+  else if (end <= ev.start) endDate = isoDate(addDays(fromISO(ev.date), 1));
+  return { s: calStamp(ev.date, ev.start), e: calStamp(endDate, end), allDay: false };
+}
+function gcalUrl(ev) { const t = evTimes(ev); return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(ev.title)}&dates=${t.s}/${t.e}&details=${encodeURIComponent(ev.details || '')}${t.allDay ? '' : `&ctz=${encodeURIComponent(CAL_TZ)}`}`; }
+function icsText(ev) {
+  const t = evTimes(ev); const x = (v) => String(v || '').replace(/[\\,;]/g, (m) => '\\' + m).replace(/\n/g, '\\n');
+  const alarm = ev.alarmAt ? `TRIGGER:PT${+ev.alarmAt.split(':')[0]}H` : `TRIGGER:-PT${ev.alarmMin || 60}M`;
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//StudioLog//EN', 'BEGIN:VEVENT', `UID:${newId()}@studiolog`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`,
+    t.allDay ? `DTSTART;VALUE=DATE:${t.s}` : `DTSTART;TZID=${CAL_TZ}:${t.s}`, t.allDay ? `DTEND;VALUE=DATE:${t.e}` : `DTEND;TZID=${CAL_TZ}:${t.e}`,
+    `SUMMARY:${x(ev.title)}`, `DESCRIPTION:${x(ev.details)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${x(ev.title)}`, alarm, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}
+function addToCalendar(ev) {
+  const pref = localStorage.getItem('studiolog.calPref');
+  const google = () => window.open(gcalUrl(ev), '_blank');
+  const apple = () => { const blob = new Blob([icsText(ev)], { type: 'text/calendar' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${ev.title.replace(/[^\w ·-]+/g, '').slice(0, 60)}.ics`; document.body.appendChild(a); a.click(); a.remove(); };
+  if (pref === 'google') return google(); if (pref === 'apple') return apple();
+  const w = openSheet(`${sheetHead('Add to calendar', esc(ev.title))}
+    <div class="text-[14px] mute mb-3">${esc(fmtDate(ev.date, true))}${ev.start && !ev.allDay ? ' · ' + esc(fmtTime(ev.start)) + (ev.end ? '–' + esc(fmtTime(ev.end)) : '') : ''} · ${ev.alarmAt ? 'reminder at 10am that day' : 'reminder 1 hour before'}</div>
+    <div class="grid gap-2"><button class="btn btn-amber" data-c="google">Google Calendar</button><button class="btn" data-c="apple">Apple Calendar / other (.ics)</button></div>
+    <label class="flex items-center gap-3 mt-3 text-[15px]" style="min-height:44px"><input type="checkbox" id="calRemember" style="width:20px;height:20px;accent-color:var(--accent)"> Always use this calendar</label>`);
+  w.addEventListener('click', (e) => { const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return; if ($('#calRemember', w).checked) localStorage.setItem('studiolog.calPref', c); closeSheet(w); c === 'google' ? google() : apple(); });
+}
+
+/* ---------- quotations straight from the bar: "quote Asha 20h mixing at 900" ---------- */
+function quickQuote(rest) {
+  const p = parseQuick(rest, { clients: S.clients, today: new Date() });
+  const c = client(p.clientId);
+  const d = newDocDraft({ type: 'quote', clientId: c?.id || '' });
+  const st = S.settings; const lines = [];
+  if (p.type === 'session' && p.hours) { const rate = p.amount != null ? round2(p.amount / p.hours) : (p.rate ?? (c ? rateFor(c, p.task || 'Sound Engineering') : +st.standardRate || 800)); lines.push({ id: newId(), kind: 'service', desc: `${p.task || st.chargeLabel || 'Sound Engineering'}${p.project ? ' — ' + p.project : ''}`, sac: st.business?.sac || '', qty: round2(p.hours), unit: 'hrs', rate, amount: round2(p.hours * rate), entryIds: [] }); }
+  else if (p.amount) lines.push({ id: newId(), kind: 'flat', desc: p.description || p.project || 'Project fee', sac: st.business?.sac || '', qty: 1, unit: '', rate: p.amount, amount: p.amount, entryIds: [] });
+  if (lines.length) d.lines = lines; if (p.project) d.projectName = p.project;
+  openDocEditor({ draft: d });
+  if (!c) toast(p.newClientName ? `Pick or add “${esc(p.newClientName)}” as the client.` : 'Pick the client for this quotation.', { kind: 'info' });
+  return true;
+}
+
+/* ---------- links into the app: ?log= ?new=quote|invoice ?search= ---------- */
+const START_VIEW = location.hash.slice(1);
+function handleDeepLink() {
+  if (START_VIEW && START_VIEW !== 'dash' && VIEW_TITLES[START_VIEW] && S.view !== START_VIEW) setTimeout(() => go(START_VIEW), 50);
+  const u = new URL(location.href); const q = u.searchParams; if (![...q.keys()].length) return;
+  const log = q.get('log'), nw = q.get('new'), sr = q.get('search') ?? q.get('q'), fill = q.get('fill');
+  ['log', 'new', 'search', 'q', 'fill'].forEach((k) => q.delete(k)); history.replaceState(history.state, '', u.pathname + (q.toString() ? '?' + q : '') + u.hash);
+  setTimeout(() => {
+    if (log) fillQuick(log);
+    if (fill) fillQuick(fill);
+    if (nw === 'quote' || nw === 'invoice') openDocEditor({ type: nw });
+    if (nw === 'entry') openEntryModal();
+    if (sr != null) openSearch(sr);
+  }, 400);
+}
+
 /* ------------------------------ rendering ------------------------------ */
 let rafId = 0;
 function scheduleRender() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => render()); }
@@ -2089,26 +2315,34 @@ const VIEWS = {
   dash() {
     const k = kpis(); const groups = backlog();
     const recent = [...S.entries].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
-    const [bTop, bBreak] = boardOverview(k).split('<!--split-->');
-    return `<div class="cols"><div>${bTop}</div><div>` + `
-      ${(() => { const later = S.entries.filter((e) => e.status === 'Later').sort((a, b) => b.date.localeCompare(a.date)); return later.length ? `
+    const secs = {}; boardOverview(k).split(/<!--§(\w+)-->/).forEach((part, i, arr) => { if (i % 2 === 1) secs[part] = arr[i + 1]; });
+    secs.shortcuts = shortcutsSection();
+    secs.upcoming = upcomingSection();
+    secs.later = (() => { const later = S.entries.filter((e) => e.status === 'Later').sort((a, b) => b.date.localeCompare(a.date)); return later.length ? `
       <div class="flex items-end justify-between mt-6 mb-2.5"><div class="lbl">Later · to finish</div><div class="text-[12px] mute">${later.length} entr${later.length === 1 ? 'y' : 'ies'} · <span class="num">${hrs(sum(later, (e) => e.hours))}</span></div></div>
       <div class="card overflow-hidden">${later.slice(0, 6).map((e) => entryRow(e, true, true)).join('')}</div>
       ${later.length > 6 ? `<button class="btn btn-ghost btn-sm mt-1" data-act="fStatusGo" data-v="Later">See all ${later.length} →</button>` : ''}
-      <div class="text-[13px] mute mt-2 px-1">Tap one to add the client and rate — it moves to Unbilled.</div>` : ''; })()}
+      <div class="text-[13px] mute mt-2 px-1">Tap one to add the client and rate — it moves to Unbilled.</div>` : ''; })();
+    secs.backlog = `
       <div class="flex items-end justify-between mt-6 mb-2.5"><div class="lbl">Backlog by client</div><div class="text-[12px] mute">${groups.length} with open balance</div></div>
       ${groups.length ? groups.map(clientCard).join('') : `
         <div class="card p-5 text-sm">
           <div class="font-semibold mb-1">Nothing unbilled.</div>
           <div class="mute leading-relaxed">Log from the bar below, for example:</div>
           <div class="mt-3 space-y-1.5 num text-[12.5px]">
-            ${quickExamples()
-              .map((x) => `<button class="block w-full text-left well px-3 py-2" data-act="fillQuick" data-v="${esc(x)}">${esc(x)}</button>`).join('')}
+            ${quickExamples().map((x) => `<button class="block w-full text-left well px-3 py-2" data-act="fillQuick" data-v="${esc(x)}">${esc(x)}</button>`).join('')}
           </div>
           ${S.entries.length + S.clients.length === 0 ? `<button class="btn btn-sm mt-4" data-act="nav" data-v="settings">Load demo data in Settings →</button>` : ''}
-        </div>`}
-      ${bBreak}
-      ${recent.length ? `<div class="lbl mt-6 mb-2.5">Latest entries</div><div class="card overflow-hidden">${recent.map((e) => entryRow(e, true, true)).join('')}</div>` : ''}</div></div>`;
+        </div>`}`;
+    secs.latest = recent.length ? `<div class="lbl mt-6 mb-2.5">Latest entries</div><div class="card overflow-hidden">${recent.map((e) => entryRow(e, true, true)).join('')}</div>` : '';
+    const L = boardLayout(); const shown = L.order.filter((id) => !L.hidden.includes(id) && secs[id]);
+    const wrapS = (id) => `<div class="bsec" data-sec="${id}">${secs[id]}</div>`;
+    const foot = `<button class="btn btn-ghost btn-sm mt-5" data-act="boardCustomise">Customise Board</button>`;
+    if (window.innerWidth >= 1100) {
+      const left = shown.filter((id) => BOARD_LEFT.includes(id)), right = shown.filter((id) => !BOARD_LEFT.includes(id));
+      return `<div class="cols"><div>${left.map(wrapS).join('')}</div><div>${right.map(wrapS).join('')}${foot}</div></div>`;
+    }
+    return shown.map(wrapS).join('') + foot;
   },
 
   ledger() {
@@ -2127,7 +2361,7 @@ const VIEWS = {
     return `<div class="cols cols-side"><div class="side">
       <div class="space-y-2.5">
         ${searchField('ledger', 'Search client, project, task')}
-        <div class="seg">${[['', 'All'], ...STATUSES.map((s) => [s, s])].map(([v, l]) => `<button class="${f.status === v ? 'on' : ''}" data-act="fStatus" data-v="${v}">${l}</button>`).join('')}</div>
+        <div class="hscroll">${[['', 'All'], ...STATUSES.map((s) => [s, s])].map(([v, l]) => `<button class="chip ${f.status === v ? 'on' : ''}" data-act="fStatus" data-v="${v}">${l}</button>`).join('')}</div>
         <div class="grid grid-cols-2 gap-2">
           <select class="inp" data-filter="client"><option value="">All clients</option>${clients.map((c) => `<option value="${c.id}" ${f.client === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
           <select class="inp" data-filter="type"><option value="">All types</option>${Object.entries(TYPE_LABEL).map(([v, l]) => `<option value="${v}" ${f.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -2394,11 +2628,17 @@ $('#quick').addEventListener('submit', (e) => {
 // no client named and no price → park it as "Later"; "later:" / "note:" prefix forces it
 const isLater = (p) => p.type === 'session' && (p.later || (!p.clientId && !p.newClientName && p.rate == null && p.amount == null));
 function quickLog(text) {
+  const qm = String(text).match(/^\s*(?:quote|quotation|estimate)\b\s*(?:for\s+)?[:\-–]?\s*/i);
+  if (qm) return quickQuote(text.slice(qm[0].length));
   const p = parseQuick(text, { clients: S.clients, today: new Date() });
+  const future = p.date > todayISO();
+  const hhmm = (m) => `${pad2(Math.floor((m % 1440) / 60))}:${pad2(m % 60)}`;
+  const times = p.segs?.length ? { start: hhmm(p.segs[0].st), end: hhmm(p.segs[p.segs.length - 1].en) } : {};
   if (isLater(p)) {
     const c = client(p.clientId);
-    const e = { id: newId(), type: 'session', date: p.date, clientId: c ? c.id : '', status: 'Later', invoiceId: null, settledAt: null, project: p.project || '', task: p.task || 'Sound Engineering', hours: round2(p.hours || 0), rate: p.rate ?? 0, discount: 0, amount: round2((p.hours || 0) * (p.rate ?? 0)), description: p.times, source: text };
+    const e = { id: newId(), type: 'session', date: p.date, clientId: c ? c.id : '', status: future ? 'Booked' : 'Later', ...times, invoiceId: null, settledAt: null, project: p.project || '', task: p.task || 'Sound Engineering', hours: round2(p.hours || 0), rate: p.rate ?? 0, discount: 0, amount: round2((p.hours || 0) * (p.rate ?? 0)), description: p.times, source: text };
     commit([{ col: 'entries', obj: e }]);
+    if (future) { bookedToast(e); return true; }
     toast(`Saved for later · ${esc(e.project || 'entry')}${e.hours ? ` · <span class="num">${hrs(e.hours)}</span>` : ''}<br><span class="mute">Add the client & rate when you know — it’s on the Board.</span>`, {
       timeout: 7000,
       actions: [{ label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === e.id) || e) }, { label: 'Undo', fn: () => { commit([{ col: 'entries', id: e.id, del: true }]); toast('Removed.', { kind: 'info', timeout: 2500 }); } }]
@@ -2409,7 +2649,7 @@ function quickLog(text) {
   if (!p.type) { openEntryModal(draft); toast('Couldn’t spot hours (e.g. <b>3h</b>) or an amount (<b>₹900</b>) — finish it here.', { kind: 'warn' }); return true; }
   const ops = []; let c = client(p.clientId); let created = false;
   if (!c) {
-    if (!p.newClientName) { openEntryModal(draft); toast('Which client? Pick one here.', { kind: 'warn' }); return true; }
+    if (!p.newClientName) { if (future) draft.status = 'Booked'; openEntryModal(draft); toast('Which client? Pick one here.', { kind: 'warn' }); return true; }
     c = S.clients.find((x) => x.name.toLowerCase() === p.newClientName.toLowerCase());
     if (!c) { c = { id: newId(), name: p.newClientName, aliases: [], rate: (p.type === 'session' && p.rate) || +S.settings.standardRate || 800, phone: '', address: '', gstin: '', pan: '', notes: '' }; ops.push({ col: 'clients', obj: c }); created = true; }
   }
@@ -2419,9 +2659,12 @@ function quickLog(text) {
     if (p.amount != null) { e.amount = round2(p.amount); e.rate = round2(p.amount / (p.hours || 1)); }
     else { e.rate = p.rate ?? rateFor(c, e.task); e.discount = round2(p.discount || 0); e.amount = round2(e.hours * e.rate - e.discount); }
     e.description = p.times || '';
+    Object.assign(e, times);
   } else { e.amount = round2(p.amount); e.description = p.description || (p.type === 'flat' ? 'Flat fee' : 'Reimbursement'); if (p.task && p.type === 'flat') e.task = p.task; }
+  if (future) e.status = 'Booked';
   ops.push({ col: 'entries', obj: e });
   commit(ops);
+  if (future) { bookedToast(e, created ? c : null); return true; }
   const what = e.type === 'session' ? `<span class="num">${hrs(e.hours)}</span> ${esc(e.task)}` : esc(e.description);
   toast(`Logged ${what} · ${esc(c.name)} · <b class="num">${inr(e.amount)}</b>${created ? `<br><span class="mute">New client @ ${inr(c.rate)}/hr</span>` : ''}`, {
     timeout: 7000,
@@ -2457,12 +2700,17 @@ function openEntryModal(entry, opts = {}) {
         <div><label class="fl">Hours</label><input class="inp num" name="hours" type="number" step="0.25" min="0" inputmode="decimal" value="${esc(e.hours)}"></div>
         <div><label class="fl">Rate ₹/hr</label><input class="inp num" name="rate" type="number" step="50" min="0" inputmode="decimal" value="${esc(e.rate)}"></div>
       </div>
+      <div data-for="session" class="grid grid-cols-2 gap-2">
+        <div><label class="fl">Start time <span class="mute font-normal">(optional)</span></label><input class="inp" type="time" name="start" value="${esc(e.start || '')}"></div>
+        <div><label class="fl">End time</label><input class="inp" type="time" name="end" value="${esc(e.end || '')}"></div>
+      </div>
       <div data-for="session"><label class="fl">Discount ₹ (optional)</label><input class="inp num" name="discount" type="number" min="0" step="1" inputmode="decimal" value="${esc(e.discount || '')}"></div>
       <div><label class="fl" data-desc-label>Description</label><input class="inp" name="description" value="${esc(e.description)}" placeholder="Cab, plugin, food… / Album mix deal"></div>
       <div data-for="expense flat"><label class="fl">Amount ₹</label><input class="inp num" name="amount" type="number" min="0" step="1" inputmode="decimal" value="${esc(e.amount)}"></div>
       <div class="well flex items-center justify-between px-4 py-3"><span class="lbl">Total</span><span class="num text-xl font-semibold" id="eTotal">₹0</span></div>
       ${packages().length ? `<div><label class="fl">Package</label><select class="inp" name="pkg"><option value="">None</option>${packages().map((p) => `<option value="${p.id}" ${e.pkg === p.id ? 'selected' : ''}>${esc(p.name)}${p.separate ? ' (kept apart)' : ''}</option>`).join('')}</select></div>` : ''}
       <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide from Board totals</span><span class="block text-[13px] mute">Stays in the Ledger, marked Hidden</span></span><span class="switch"><input type="checkbox" name="hidden" ${e.hidden ? 'checked' : ''}><span></span></span></label>
+      ${existing ? `<div class="grid grid-cols-2 gap-2"><button type="button" class="btn btn-sm" id="eCal">Add to calendar</button><button type="button" class="btn btn-sm" id="eQuote">Make quotation</button></div>` : ''}
       <div class="flex gap-2 pt-1">
         ${existing ? `<button type="button" class="btn btn-danger" id="eDel">Delete</button>` : ''}
         <button type="button" class="btn flex-1" data-close>Cancel</button>
@@ -2470,6 +2718,10 @@ function openEntryModal(entry, opts = {}) {
       </div>
     </form>`);
   const f = $('#entryForm', w);
+  if (existing) {
+    $('#eCal', w).onclick = () => addToCalendar(bookingEvent(S.entries.find((x) => x.id === existing.id) || existing));
+    $('#eQuote', w).onclick = () => { const x = S.entries.find((y) => y.id === existing.id) || existing; if (!x.clientId) return toast('Pick a client first.', { kind: 'warn' }); closeSheet(w); setTimeout(() => openDocEditor({ type: 'quote', clientId: x.clientId, entryIds: [x.id] }), 60); };
+  }
   let type = e.type, task = e.task || 'Sound Engineering', rateTouched = !!existing || e.rate !== '';
   const curClient = () => client(f.clientId.value);
   const calc = () => {
@@ -2507,7 +2759,7 @@ function openEntryModal(entry, opts = {}) {
     ev.preventDefault();
     const ops = []; let cid = f.clientId.value;
     let status = f.status.value;
-    const parked = status === 'Later' && (cid === '' || (cid === '__new' && !f.newClient.value.trim()));
+    const parked = (status === 'Later' || status === 'Booked') && (cid === '' || (cid === '__new' && !f.newClient.value.trim()));
     if (parked) cid = '';
     else if (cid === '__new' || !cid) {
       const name = f.newClient.value.trim();
@@ -2516,11 +2768,12 @@ function openEntryModal(entry, opts = {}) {
       if (found) cid = found.id; else { const c = { id: newId(), name, aliases: [], rate: +S.settings.standardRate || 800, phone: '', billing: '', notes: '' }; ops.push({ col: 'clients', obj: c }); cid = c.id; }
     }
     const total = calc();
-    if (status !== 'Later' && type === 'session' && !(toNum(f.hours.value) > 0)) { toast('Hours must be more than 0.', { kind: 'warn' }); return; }
-    if (status !== 'Later' && type !== 'session' && !(total > 0)) { toast('Enter an amount.', { kind: 'warn' }); return; }
+    if (status !== 'Later' && status !== 'Booked' && type === 'session' && !(toNum(f.hours.value) > 0)) { toast('Hours must be more than 0.', { kind: 'warn' }); return; }
+    if (status !== 'Later' && status !== 'Booked' && type !== 'session' && !(total > 0)) { toast('Enter an amount.', { kind: 'warn' }); return; }
     // a Later entry that now has a client and a price moves to Unbilled
     let promoted = false;
     if (existing?.status === 'Later' && status === 'Later' && cid && total > 0) { status = 'Unbilled'; promoted = true; }
+    if (status === 'Booked' && !cid) cid = ''; 
     const base = existing ? { ...existing } : { id: newId(), invoiceId: null, settledAt: null, source: 'manual' };
     const obj = {
       ...base, type, date: f.date.value || todayISO(), clientId: cid, status,
@@ -2531,7 +2784,8 @@ function openEntryModal(entry, opts = {}) {
       discount: type === 'session' ? round2(toNum(f.discount.value)) : 0,
       amount: total,
       description: type === 'session' ? f.description.value.trim() : f.description.value.trim() || (type === 'flat' ? 'Flat fee' : 'Reimbursement'),
-      hidden: f.hidden.checked || undefined, pkg: (f.pkg ? f.pkg.value : base.pkg) || undefined
+      hidden: f.hidden.checked || undefined, pkg: (f.pkg ? f.pkg.value : base.pkg) || undefined,
+      start: type === 'session' ? f.start.value || undefined : undefined, end: type === 'session' ? f.end.value || undefined : undefined
     };
     if (status === 'Settled' && !obj.settledAt) obj.settledAt = todayISO();
     if (status !== 'Settled') obj.settledAt = null;
@@ -3579,6 +3833,7 @@ function openDocView(id) {
     const b = ev.target.closest('button'); if (!b) return;
     const x = b.dataset.x; const cur = normalizeDoc(S.invoices.find((i) => i.id === id) || raw);
     if (x === 'fileOpen') return openFileViewer(b.dataset.id);
+    if (x === 'calDue') return addToCalendar(dueEvent(cur));
     if (x === 'fileAttach') return pickAndUpload({ invoiceId: cur.id, clientId: cur.clientId }, () => docFilesBox($('#dvFiles', w), cur));
     if (x === 'fileCopy') { b.disabled = true; try { const bytes = await docPDF(cur); await uploadFiles([new File([bytes], `${docFileBase(cur)}.pdf`, { type: 'application/pdf' })], { invoiceId: cur.id, clientId: cur.clientId, kind: 'invoice' }); docFilesBox($('#dvFiles', w), cur); } finally { b.disabled = false; } return; }
     if (x === 'share') sharePDF(cur, 'share');
@@ -3705,6 +3960,54 @@ VIEWS.invoices = function () {
 
 /* ---------- Reports tab ---------- */
 VIEWS.files = filesView;
+const TI = {
+  money: '<path d="M6 4h12M6 9h12M14.5 20 8 13h2.5a4 4 0 000-8"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', check: '<path d="M4 12.5l5 5L20 6.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  quote: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h4"/><path d="M14 3v4h5"/>', inv: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', up: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', down: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', redo: '<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>', bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  files: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', chart: '<path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/>'
+};
+const tIcon = (k) => `<span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI[k] || TI.bolt}</svg></span>`;
+const tile = ({ act, attrs = '', icon, title, sub = '', value = '', color = '', lit = false, badge = '' }) => `<button class="tile ${lit ? 'lit' : ''}" data-act="${act}" ${attrs} ${color ? `style="--tc:var(--${color})"` : ''}>${badge ? `<span class="tbadge">${esc(badge)}</span>` : ''}${tIcon(icon)}<span class="min-w-0 w-full">${value ? `<span class="tv num block">${value}</span>` : ''}<span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}</span></button>`;
+const SC_ICON = { log: 'bolt', fill: 'bolt', quote: 'quote', invoice: 'inv', open: 'bolt' };
+const SCREEN_ICON = { ledger: 'chart', invoices: 'inv', clients: 'people', files: 'files', reports: 'chart', settings: 'bolt', search: 'search', upload: 'up', templates: 'quote', newEntry: 'plus' };
+VIEWS.quick = function () {
+  const k = kpis(); const t = todayISO();
+  const booked = S.entries.filter((e) => e.status === 'Booked').sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+  const next = booked.find((e) => e.date >= t); const toConfirm = booked.filter((e) => e.date < t).length;
+  const later = S.entries.filter((e) => e.status === 'Later').length;
+  const freq = (S.freq = frequentEntries(6));
+  const head = (title, extra = '') => `<div class="flex items-end justify-between mt-6 mb-2.5 px-1"><div class="lbl">${title}</div>${extra}</div>`;
+  const glance = [
+    tile({ act: 'nav', attrs: 'data-v="dash"', icon: 'money', value: inr(k.unAmt), title: 'Unbilled', sub: k.unCount ? `${k.unCount} entr${k.unCount === 1 ? 'y' : 'ies'} · ${k.unClients} client${k.unClients === 1 ? '' : 's'}` : 'All billed', color: 'accent', lit: k.unAmt > 0 }),
+    tile({ act: 'nav', attrs: 'data-v="invoices"', icon: 'bell', value: inr(k.pending), title: 'Pending payments', sub: k.pendingCount ? `${k.pendingCount} invoice${k.pendingCount === 1 ? '' : 's'}${k.overdue ? ` · ${k.overdue} overdue` : ''}` : 'Nothing pending', color: k.overdue ? 'danger' : 'warning', lit: k.overdue > 0 }),
+    next ? tile({ act: 'editEntry', attrs: `data-id="${next.id}"`, icon: 'cal', title: `Next: ${clientName(next.clientId)}`, sub: bookingWhen(next).replace(/ 20\d\d/, ''), color: 'info', lit: next.date === t, badge: booked.filter((e) => e.date >= t).length > 1 ? `${booked.filter((e) => e.date >= t).length} booked` : '' })
+         : tile({ act: 'qFill', attrs: 'data-v="Tomorrow "', icon: 'cal', title: 'No bookings', sub: 'Tap to book a session', color: 'info' }),
+    tile({ act: 'nav', attrs: 'data-v="dash"', icon: 'money', value: inr(k.settledMonth), title: 'Received this month', sub: new Date().toLocaleString('en-IN', { month: 'long' }), color: 'success' })
+  ];
+  if (toConfirm) glance.push(tile({ act: 'nav', attrs: 'data-v="dash"', icon: 'check', value: String(toConfirm), title: 'Bookings to confirm', sub: 'Did they happen?', color: 'info', lit: true }));
+  if (later) glance.push(tile({ act: 'fStatusGo', attrs: 'data-v="Later"', icon: 'clock', value: String(later), title: 'Later · to finish', sub: 'Add client & rate', color: 'violet' }));
+  const mine = shortcuts().map((x) => tile({ act: 'sc', attrs: `data-id="${x.id}"`, icon: x.action === 'open' ? SCREEN_ICON[x.view] || 'bolt' : SC_ICON[x.action], title: x.label,
+    sub: (() => { const v = x.action === 'log' ? 'Logs it now' : x.action === 'fill' ? 'Opens in the bar' : x.action === 'open' ? (SC_SCREENS[x.view] || '') : x.clientId ? clientName(x.clientId) : 'Pick the client'; return v.toLowerCase() === (x.label || '').toLowerCase() ? '' : v; })() }));
+  const have = new Set(shortcuts().map((x) => (x.action === 'quote' || x.action === 'invoice') && !x.clientId ? x.action : x.action === 'open' ? x.view : ''));
+  const again = freq.map((f, i) => tile({ act: 'qLog', attrs: `data-i="${i}"`, icon: 'redo', title: f.label, sub: `Logs today · used ${f.n}×`, color: 'success' }));
+  const create = [
+    have.has('newEntry') ? '' : tile({ act: 'newEntry', icon: 'plus', title: 'New entry', sub: 'Fill in a form' }),
+    tile({ act: 'qFill', attrs: 'data-v="Tomorrow "', icon: 'cal', title: 'Book a session', sub: 'Future date → Booked', color: 'info' }),
+    have.has('quote') ? '' : tile({ act: 'qNew', attrs: 'data-v="quote"', icon: 'quote', title: 'New quotation' }),
+    have.has('invoice') ? '' : tile({ act: 'qNew', attrs: 'data-v="invoice"', icon: 'inv', title: 'New invoice' }),
+    have.has('upload') ? '' : tile({ act: 'qUpload', icon: 'up', title: 'Upload PDFs', sub: 'To Files' }),
+    have.has('search') ? '' : tile({ act: 'qSearch', icon: 'search', title: 'Search', sub: 'Entries, invoices, files' }),
+    S.mode === 'demo' ? '' : tile({ act: 'backupNow', icon: 'down', title: 'Back up now', sub: (() => { const l = localStorage.getItem(bkKey('last')); return l ? `Last ${agoTxt(daysSince(l))}` : 'Not backed up yet'; })(), color: 'warning' })
+  ];
+  return `<div class="pt-1">
+    <div class="lbl mb-2.5 px-1">At a glance</div><div class="tiles">${glance.join('')}</div>
+    ${head('My shortcuts', '<button class="text-[13px] font-semibold" style="color:var(--accent-ink);min-height:32px" data-act="scManage">Edit</button>')}
+    <div class="tiles">${mine.join('')}<button class="tile add" data-act="scManage" aria-label="Add a shortcut"><span class="text-[28px] leading-none">＋</span><span class="ts">Add shortcut</span></button></div>
+    ${again.length ? `${head('Log again', '<span class="text-[12px] mute">your most repeated · tap to log for today</span>')}<div class="tiles">${again.join('')}</div>` : ''}
+    ${head('Create')}<div class="tiles">${create.join('')}</div>
+  </div>`;
+};
 VIEWS.reports = function () {
   const fy = S.reportFY || fyOf(todayISO());
   const fys = [...new Set([fyOf(todayISO()), ...S.invoices.map((i) => i.fy || fyOf(i.date || todayISO()))])].sort().reverse();
@@ -4113,6 +4416,18 @@ const ACTIONS = {
   go: (d) => go(d.v),
   goSettingsDemo: () => go('settings'),
   linkGoogle: () => linkGoogle(),
+  boardCustomise: () => openBoardCustomise(),
+  sc: (d) => runShortcut(d.id),
+  scFreq: (d) => { const f = (S.freq || [])[+d.i]; if (f) fillQuick(f.text); },
+  scManage: () => openShortcuts(),
+  qFill: (d) => fillQuick(d.v),
+  qLog: (d) => { const f = (S.freq || [])[+d.i]; if (f) quickLog(f.text); },
+  qNew: (d) => openDocEditor({ type: d.v }),
+  qUpload: () => pickAndUpload({}),
+  qSearch: () => openSearch(),
+  bookDone: (d) => bookingDone(d.id),
+  bookCancel: (d) => bookingCancel(d.id),
+  bookCal: (d) => { const e = S.entries.find((x) => x.id === d.id); if (e) addToCalendar(bookingEvent(e)); },
   search: () => openSearch(),
   fileUpload: () => pickAndUpload({}),
   fileOpen: (d) => openFileViewer(d.id),
@@ -4332,7 +4647,7 @@ function startLocal() {
   try { S.profiles = JSON.parse(localStorage.getItem(LS_PROFILES) || '[]'); } catch { S.profiles = []; }
   if (S.profile !== 'main' && !S.profiles.some((x) => x.id === S.profile)) { S.profile = 'main'; localStorage.setItem(LS_ACTIVE, 'main'); }
   loadLocal();
-  show('app'); render(true);
+  show('app'); render(true); if (!window.__dl) { window.__dl = 1; handleDeepLink(); }
 }
 function stopCloud() { S.unsubs.forEach((u) => { try { u(); } catch {} }); S.unsubs = []; }
 function startCloud(user) {
@@ -4358,7 +4673,7 @@ function startCloud(user) {
     if (!snap.metadata.fromCache) S.synced.settings = true;
     scheduleRender();
   }, (err) => console.warn(err)));
-  show('app'); render(true);
+  show('app'); render(true); if (!window.__dl) { window.__dl = 1; handleDeepLink(); }
 }
 
 async function initFirebase() {
