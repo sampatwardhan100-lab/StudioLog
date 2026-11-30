@@ -144,6 +144,10 @@
   .swbg{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:24px;background:var(--success);color:var(--on-success);font-weight:700;font-size:15px}
   #betaBar{display:block;text-align:center;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.04em;padding:calc(4px + var(--safe-t)) 12px 4px;background:var(--accent);color:var(--on-accent);text-decoration:none}
   #betaBar~#app #appHeader{padding-top:0!important}
+  #bizName,#syncChip{white-space:nowrap}
+  #bizName{max-width:58vw;overflow:hidden}
+  #demoBar{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;line-height:18px;padding:6px 12px;background:var(--accent-soft);color:var(--accent-ink);border-bottom:1px solid var(--border)}
+  #demoBar button{min-height:32px;padding:0 12px;border-radius:var(--radius-pill);background:var(--accent);color:var(--on-accent);font-weight:700;font-size:13px}
   .mini{display:inline-flex;align-items:center;font-size:12px;line-height:16px;font-weight:600;padding:1px 8px;border-radius:var(--radius-pill);background:var(--surface-2);color:var(--ink-muted);border:1px solid var(--border)}
   .row-out .tag,.row-out .num{opacity:.6}
   .selbox{width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--border-strong);display:grid;place-items:center}
@@ -337,7 +341,13 @@
       </div>
       <div id="authErr" class="text-sm hidden" style="color:var(--rose)"></div>
     </form>
-    <button id="aLocal" class="btn btn-ghost w-full mt-4 text-sm mute">Use offline on this device only (no sync)</button>
+    <div class="card p-4 mt-4 space-y-2">
+      <div class="text-[15px] font-semibold">New here?</div>
+      <button id="aDemo" class="btn btn-amber w-full" type="button">Try the demo</button>
+      <div class="text-[13px] mute">A sample studio with clients, sessions and invoices. Explore everything — nothing is saved.</div>
+      <button id="aLocal" class="btn w-full mt-2" type="button">Continue as guest</button>
+      <div class="text-[13px] mute">Use StudioLog without an account. Your data stays on this device; create an account later and it comes with you.</div>
+    </div>
     <p class="text-xs mute mt-6 leading-relaxed">Signed-in data lives in your Firestore account and is cached on the device for offline use. The cloud copy always wins on sign-in.</p>
   </div>
 </div>
@@ -406,7 +416,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.8.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1299,7 +1309,7 @@ function readRetainer(f, c) {
 }
 let retChecked = '';
 function runRetainers(force) {
-  const ready = S.mode === 'local' || (S.mode === 'cloud' && S.synced.clients && S.synced.invoices && S.synced.settings);
+  const ready = S.mode === 'local' || S.mode === 'demo' || (S.mode === 'cloud' && S.synced.clients && S.synced.invoices && S.synced.settings);
   if (!ready) return;
   const t = new Date(); const ym = isoDate(t).slice(0, 7); const key = `${S.profile}:${ym}:${t.getDate()}`;
   if (retChecked === key && !force) return; retChecked = key;
@@ -1315,12 +1325,13 @@ function runRetainers(force) {
     saveDocRaw(doc, [{ col: 'clients', obj: { ...c, retainer: { ...r, last: ym } } }]);
     made.push(doc);
   });
-  if (made.length) toast(`${made.length === 1 ? `Retainer invoice drafted for <b>${esc(client(made[0].clientId)?.name || '')}</b>` : `${made.length} retainer invoices drafted`} — check and issue.`, { timeout: 9000, actions: [{ label: 'Open', fn: () => openDocView(made[0].id) }] });
+  if (made.length && S.mode !== 'demo') toast(`${made.length === 1 ? `Retainer invoice drafted for <b>${esc(client(made[0].clientId)?.name || '')}</b>` : `${made.length} retainer invoices drafted`} — check and issue.`, { timeout: 9000, actions: [{ label: 'Open', fn: () => openDocView(made[0].id) }] });
 }
 
 /* backup nudge: every two weeks, snooze for a week */
 const bkKey = (k) => `studiolog.backup.${k}.${S.profile}`;
 function backupNudge() {
+  if (S.mode === 'demo') return '';
   if (S.entries.length + S.invoices.length < 10) return '';
   const last = localStorage.getItem(bkKey('last')); const snooze = localStorage.getItem(bkKey('snooze'));
   if ((last && daysSince(last) < 14) || (snooze && snooze > todayISO())) return '';
@@ -1367,6 +1378,71 @@ function signInMethods() {
   return `<div class="text-[13px] mute mt-2">Sign-in: ${names.join(' · ')}</div>${p.includes('google.com') ? '' : '<button class="btn btn-sm mt-2" data-act="linkGoogle">Link Google</button>'}`;
 }
 
+
+/* ============================ demo mode & guest → account ============================ */
+const DEMO_SETTINGS = {
+  onboarded: true, invoicePrefix: 'DS', standardRate: 800, dueDays: 7,
+  business: { owner: 'Alex Mehta', name: 'Demo Sound Studio', address: '12 Example Road, Andheri West\nMumbai 400053', email: 'hello@example.com', phone: '98XXXXXX00', state: '27', sac: '999611',
+    payment: 'Bank: Demo Bank · A/c 000000000000 · IFSC DEMO0000001\nUPI: demo@upi' }
+};
+function buildDemoRich() {
+  const d = buildDemo(); const t = new Date(); const day = (n) => isoDate(addDays(t, -n));
+  const [asha, band, kabir, pod, blue] = d.clients;
+  const E = (c, n, o) => ({ id: newId(), clientId: c.id, date: day(n), status: 'Settled', invoiceId: null, settledAt: day(Math.max(0, n - 5)), project: '', task: 'Sound Engineering', hours: 0, rate: 0, amount: 0, description: '', demo: true, ...o });
+  const S_ = (c, n, project, task, h, rate = c.rate) => E(c, n, { type: 'session', project, task, hours: h, rate, amount: h * rate });
+  // five months of settled history so periods, comparisons and reports have something to show
+  for (let m = 1; m <= 5; m++) {
+    const b = m * 30;
+    d.entries.push(S_(asha, b + 2, 'Monsoon EP', 'Recording', 6), S_(asha, b + 9, 'Monsoon EP', 'Mixing', 4 + (m % 3)), S_(kabir, b + 14, 'Film score demos', 'Editing', 3 + m),
+      S_(band, b + 20, 'Paper Kites', 'Drum Dubs', 5), E(pod, b + 6, { type: 'flat', description: `Episodes ${m * 4}-${m * 4 + 3} edit package`, amount: 6000, task: 'Editing' }));
+  }
+  // a gig saved for later, waiting for a client and rate
+  d.entries.push({ id: newId(), clientId: '', date: day(1), status: 'Later', invoiceId: null, settledAt: null, type: 'session', project: 'City Jazz Night (soundcheck+show)', task: 'Live Sound', hours: 7, rate: 0, amount: 0, description: 'Soundcheck 3pm–6pm · Show 8pm–12am', demo: true });
+  // a monthly retainer, so the Board shows a ready-to-issue draft
+  blue.retainer = { on: true, amount: 30000, day: 1, label: 'Retainer', billFor: 'prev', last: isoDate(new Date(t.getFullYear(), t.getMonth() - 1, 1)).slice(0, 7) };
+  blue.billing = 'Blue Room Collective, 4 Demo Lane, Bandra West, Mumbai 400050'; asha.phone = ''; asha.billing = 'Asha Rao, Mumbai';
+  return d;
+}
+function startDemo() {
+  stopCloud();
+  Object.assign(S, { mode: 'demo', uid: null, email: null, profiles: [], profile: 'main', board: { ...S.board, range: 'month' }, filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' } });
+  S.settings = mergeSettings(DEMO_SETTINGS);
+  const d = buildDemoRich(); S.clients = d.clients; S.entries = d.entries; S.invoices = d.invoices;
+  if (!$('#demoBar')) {
+    const b = document.createElement('div'); b.id = 'demoBar';
+    b.innerHTML = '<span><b>DEMO</b> · nothing is saved</span><button data-act="exitDemo">Create free account</button>';
+    $('#appHeader').prepend(b);
+  }
+  show('app'); go('dash'); render(true);
+  toast('Welcome! Try the bar below, e.g. <b>Today Asha 3h mix</b> — or tap around. Nothing here is saved.', { kind: 'info', timeout: 9000 });
+}
+function exitDemo() {
+  $('#demoBar')?.remove();
+  S.clients = []; S.entries = []; S.invoices = []; S.settings = mergeSettings();
+  while ($('#sheets').lastElementChild) { const t = $('#sheets').lastElementChild; t._popped = true; closeSheet(t); }
+  showAuth();
+}
+/* guest data comes along when a guest creates an account or signs in */
+let guestAsked = false;
+function maybeGuestImport() {
+  if (guestAsked || S.mode !== 'cloud' || !(S.synced.clients && S.synced.entries && S.synced.invoices && S.synced.settings)) return;
+  guestAsked = true;
+  let g = null; try { g = JSON.parse(localStorage.getItem(LS.local) || 'null'); } catch {}
+  if (!g || localStorage.getItem('studiolog.guestMoved') === S.uid) return;
+  const real = (a) => (a || []).filter((x) => !x.demo);
+  const cs = real(g.clients), es = real(g.entries), ds = real(g.invoices);
+  if (!cs.length && !es.length && !ds.length) return;
+  const have = new Set([...S.clients, ...S.entries, ...S.invoices].map((x) => x.id));
+  confirmSheet('Bring your guest data?', `This device has <b>${es.length}</b> entries, <b>${cs.length}</b> clients and <b>${ds.length}</b> invoices from guest mode. Add them to <b>${esc(activeProfile().name)}</b> in your account?`, 'Add to my account').then((ok) => {
+    localStorage.setItem('studiolog.guestMoved', S.uid);
+    if (!ok) return;
+    const ops = [...cs.map((obj) => ({ col: 'clients', obj })), ...es.map((obj) => ({ col: 'entries', obj })), ...ds.map((obj) => ({ col: 'invoices', obj }))].filter((o) => !have.has(o.obj.id));
+    const b = S.settings.business || {};
+    if (!S.settings.onboarded && !b.owner && !b.name && g.settings) ops.push({ settings: { ...g.settings, onboarded: true } });
+    commit(ops); toast(`Added your guest data — ${es.length} entries, ${cs.length} clients, ${ds.length} invoices.`);
+  });
+}
+
 /* ------------------------------ rendering ------------------------------ */
 let rafId = 0;
 function scheduleRender() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => render()); }
@@ -1384,7 +1460,7 @@ function render(force) {
   const qi = $('#qInput'); if (qi && !qi.value) qi.placeholder = quickExamples()[0];
   applySearch();
   if (S.anim) { const k = S.anim; S.anim = null; animateIn(k); }
-  runRetainers();
+  runRetainers(); maybeGuestImport();
   { const ap = activeProfile(); $('#bizName').innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${ap.color};display:inline-block"></span>${esc(ap.name)}<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`; $('#appHeader').style.borderTopColor = profilesList().length > 1 ? ap.color : 'transparent'; }
   maybeOnboard();
   renderSync();
@@ -1393,7 +1469,7 @@ document.addEventListener('focusout', () => setTimeout(() => { if (S.dirty) rend
 
 function renderSync() {
   $('#offline')?.classList.toggle('hidden', S.mode !== 'cloud' || navigator.onLine);
-  let c = 'var(--ink-muted)', t = 'Local only';
+  let c = 'var(--ink-muted)', t = S.mode === 'demo' ? 'Demo' : 'Guest';
   if (S.mode === 'cloud') {
     const ready = S.synced.entries && S.synced.clients;
     if (!navigator.onLine) { c = 'var(--amber)'; t = 'Offline'; }
@@ -3313,7 +3389,8 @@ VIEWS.settings = function () {
     <section class="card p-4">
       <div class="lbl mb-3">Account</div>
       ${S.mode === 'cloud' ? `<div class="text-sm"><span class="mute">Signed in as</span> <b>${esc(S.email)}</b></div>${fb?.auth?.currentUser && !fb.auth.currentUser.emailVerified ? `<div class="flex items-center justify-between gap-2 mt-2 text-[13px]"><span style="color:var(--warning)">Email not confirmed yet</span><button class="btn btn-sm" data-act="resendVerify">Resend link</button></div>` : ''}<div class="text-[12px] mute mt-1">Cloud is the source of truth · offline cache ${persistNote ? esc(persistNote) : 'on'}.</div>${signInMethods()}<div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm" data-act="signOut">Sign out</button><button class="btn btn-sm" data-act="onboard">Run setup again</button><button class="btn btn-sm btn-danger" data-act="deleteAccount">Delete account</button></div>`
-        : `<div class="text-sm">Local-only mode — data stays in this browser.</div>${FB_READY ? `<button class="btn btn-sm btn-amber mt-3" data-act="goSignIn">Sign in to sync</button>` : ''}`}
+        : S.mode === 'demo' ? `<div class="text-sm"><b>You’re exploring the demo.</b> Changes aren’t saved — try anything.</div><div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm btn-amber" data-act="exitDemo">Create free account</button><button class="btn btn-sm" data-act="exitDemo">Exit demo</button></div>`
+        : `<div class="text-sm"><b>Guest mode</b> — your data stays on this device only.</div><div class="text-[13px] mute mt-1">Create an account to sync across devices and keep it safe. Your guest data comes with you.</div>${FB_READY ? `<button class="btn btn-sm btn-amber mt-3" data-act="goSignIn">Create account or sign in</button>` : ''}`}
     </section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Packages</div><div class="text-[14px]">${packages().length ? packages().map((p) => esc(p.name)).join(', ') : 'None yet'}</div><div class="text-[12px] mute mt-0.5">Group entries (e.g. old data) and keep them out of Board totals</div></div><button class="btn btn-sm" data-act="packages">Manage</button></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Profile</div><div class="flex items-center gap-2 font-semibold"><span style="width:10px;height:10px;border-radius:50%;background:${activeProfile().color}"></span>${esc(activeProfile().name)}</div><div class="text-[12px] mute mt-0.5">${profilesList().length} profile${profilesList().length === 1 ? '' : 's'} · everything below is for this profile only</div></div><button class="btn btn-sm" data-act="profiles">Manage</button></div></section>
@@ -3478,7 +3555,8 @@ const ACTIONS = {
   packages: () => openPackages(),
   invFilter: (d) => { S.invFilter = d.v; S.anim = 'list'; render(true); },
   openInvoice: (d) => openDocView(d.id),
-  profiles: () => openProfiles(),
+  profiles: () => (S.mode === 'demo' ? toast('Profiles keep studio, live and personal work apart — available once you create an account.', { kind: 'info' }) : openProfiles()),
+  exitDemo: () => exitDemo(),
   docType: (d) => { S.docType = d.v; S.invFilter = 'all'; S.anim = 'list'; render(true); },
   newDoc: (d) => openDocEditor({ type: d.v }),
   designer: () => openDesigner(),
@@ -3560,6 +3638,7 @@ $('#aReset').addEventListener('click', async () => {
   catch (err) { authError(AUTH_MSG[err.code] || err.message); }
 });
 $('#aGoogle').addEventListener('click', () => googleSignIn());
+$('#aDemo').addEventListener('click', () => startDemo());
 $('#aLocal').addEventListener('click', () => { localStorage.setItem(LS.mode, 'local'); startLocal(); });
 
 /* ---------- profiles: separate workspaces under one login ---------- */
