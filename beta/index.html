@@ -384,6 +384,7 @@
         <button class="navb" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Ledger</button>
         <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span>Invoices</button>
         <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span>Clients</button>
+        <button class="navb rail-only" data-act="nav" data-v="files"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></span>Files</button>
         <button class="navb rail-only" data-act="nav" data-v="reports"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg></span>Reports</button>
         <button class="navb rail-only" data-act="nav" data-v="settings"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>Settings</button>
         <button class="navb more-only" data-act="more" data-v="more"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>More</button>
@@ -416,7 +417,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.10.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -689,7 +690,7 @@ const S = {
   synced: { clients: false, entries: false, invoices: false, settings: false },
   pending: false, unsubs: [],
   board: { range: localStorage.getItem('studiolog.boardRange') || 'month', by: 'client', all: false, from: '', to: '' }, sel: null,
-  view: ['dash', 'ledger', 'invoices', 'clients', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
+  view: ['dash', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
   filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' },
   invFilter: 'all'
 };
@@ -826,8 +827,8 @@ function rateFor(c, task) {
 
 
 /* ============================ Mobile Core helpers ============================ */
-const VIEW_TITLES = { dash: 'Board', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', reports: 'Reports', settings: 'Settings' };
-const MORE_VIEWS = ['reports', 'settings'];
+const VIEW_TITLES = { dash: 'Board', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
+const MORE_VIEWS = ['files', 'reports', 'settings'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const LS_THEME = 'studiolog.theme', LS_SWIPED = 'studiolog.swipeHint';
 /* theme: system / light / dark */
@@ -863,6 +864,7 @@ function openMore() {
   const item = (act, v, icon, label, sub) => `<button class="row" data-act="${act}" ${v ? `data-v="${v}"` : ''}><span class="tag" style="--tc:var(--accent)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span><span class="flex-1 min-w-0"><span class="block font-semibold">${label}</span><span class="block text-[14px] mute">${sub}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mute" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
   const w = openSheet(`${sheetHead('More')}
     <div class="card overflow-hidden">
+      ${item('go', 'files', '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', 'Files', 'Old PDFs, receipts and contracts — all in one place')}
       ${item('go', 'reports', '<path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>', 'Reports', 'Billed vs received, GST, TDS, CA pack')}
       ${item('go', 'settings', '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', 'Settings', 'Business details, invoice design, backup')}
       ${item('packages', '', '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>', 'Packages', packages().length ? `${packages().length} · kept-apart groups like old data` : 'Keep old or side work apart')}
@@ -1241,7 +1243,7 @@ async function deleteAccount() {
       else await A.reauthenticateWithPopup(user, new A.GoogleAuthProvider());
       const paths = await cloudPaths(); stopCloud();
       for (const p of paths) {
-        for (const col of ['clients', 'entries', 'invoices']) {
+        for (const col of ['clients', 'entries', 'invoices', 'files', 'fileChunks']) {
           const docs = (await F.getDocs(F.collection(db, ...p.base, col))).docs;
           for (let i = 0; i < docs.length; i += 400) { const b = F.writeBatch(db); docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
         }
@@ -1681,6 +1683,250 @@ function reviewImportedInvoice(info, fname, done) {
 }
 function imageToLogo(src) {
   return new Promise((res) => { const img = new Image(); img.onload = () => { const max = 600; const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); res({ data: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height }); }; img.onerror = () => res(null); img.src = src; });
+}
+
+
+/* ============================ Files vault: old PDFs, receipts, contracts ============================ */
+/* Storage. Cloud: metadata in "files", the bytes in ~512 KB pieces in "fileChunks" (fits the free plan).
+   Guest: IndexedDB on this device. Demo: memory only. */
+const CHUNK = 512 * 1024, MAX_FILE = 10 * 1024 * 1024;
+const b64enc = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const b64dec = (b) => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+let idbP = null;
+const idb = () => idbP || (idbP = new Promise((res, rej) => { const r = indexedDB.open('studiolog-files', 1); r.onupgradeneeded = () => { r.result.createObjectStore('meta', { keyPath: 'key' }); r.result.createObjectStore('blob'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const idbDo = async (store, mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction(store, mode); const st = tx.objectStore(store); const out = fn(st); tx.oncomplete = () => res(out?.result ?? out); tx.onerror = () => rej(tx.error); }); };
+const memFiles = { meta: new Map(), blob: new Map() };
+const FileStore = {
+  async list() {
+    if (S.mode === 'cloud') { const { F, db } = fb; return (await F.getDocs(F.collection(db, ...basePath(), 'files'))).docs.map((d) => d.data()); }
+    if (S.mode === 'demo') return [...memFiles.meta.values()];
+    const all = await idbDo('meta', 'readonly', (st) => st.getAll()); return (all || []).filter((m) => m.profile === S.profile).map(({ key, ...m }) => m);
+  },
+  async put(meta, bytes, onProgress) {
+    const n = Math.max(1, Math.ceil(bytes.length / CHUNK)); meta.chunks = n;
+    if (S.mode === 'cloud') {
+      const { F, db } = fb;
+      for (let i = 0; i < n; i++) { await F.setDoc(F.doc(db, ...basePath(), 'fileChunks', `${meta.id}_${i}`), { fileId: meta.id, i, data: b64enc(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }); onProgress?.((i + 1) / n); }
+      await F.setDoc(F.doc(db, ...basePath(), 'files', meta.id), clean(meta)); return;
+    }
+    if (S.mode === 'demo') { memFiles.meta.set(meta.id, meta); memFiles.blob.set(meta.id, bytes); return; }
+    await idbDo('blob', 'readwrite', (st) => st.put(bytes, `${S.profile}:${meta.id}`));
+    await idbDo('meta', 'readwrite', (st) => st.put({ ...meta, key: `${S.profile}:${meta.id}`, profile: S.profile }));
+  },
+  async update(meta) {
+    if (S.mode === 'cloud') { const { F, db } = fb; return F.setDoc(F.doc(db, ...basePath(), 'files', meta.id), clean(meta)); }
+    if (S.mode === 'demo') { memFiles.meta.set(meta.id, meta); return; }
+    await idbDo('meta', 'readwrite', (st) => st.put({ ...meta, key: `${S.profile}:${meta.id}`, profile: S.profile }));
+  },
+  async get(meta) {
+    if (S.mode === 'cloud') {
+      const { F, db } = fb; const parts = [];
+      for (let i = 0; i < (meta.chunks || 1); i++) { const d = await F.getDoc(F.doc(db, ...basePath(), 'fileChunks', `${meta.id}_${i}`)); if (!d.exists()) throw new Error('Part of this file is missing — it may still be uploading from another device.'); parts.push(b64dec(d.data().data)); }
+      const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; parts.forEach((p) => { out.set(p, o); o += p.length; }); return out;
+    }
+    if (S.mode === 'demo') return memFiles.blob.get(meta.id);
+    return idbDo('blob', 'readonly', (st) => st.get(`${S.profile}:${meta.id}`));
+  },
+  async remove(meta) {
+    if (S.mode === 'cloud') { const { F, db } = fb; for (let i = 0; i < (meta.chunks || 1); i++) await F.deleteDoc(F.doc(db, ...basePath(), 'fileChunks', `${meta.id}_${i}`)); return F.deleteDoc(F.doc(db, ...basePath(), 'files', meta.id)); }
+    if (S.mode === 'demo') { memFiles.meta.delete(meta.id); memFiles.blob.delete(meta.id); return; }
+    await idbDo('blob', 'readwrite', (st) => st.delete(`${S.profile}:${meta.id}`)); await idbDo('meta', 'readwrite', (st) => st.delete(`${S.profile}:${meta.id}`));
+  }
+};
+S.files = null; let filesKey = '';
+async function loadFiles(force) {
+  const key = `${S.mode}:${S.uid || ''}:${S.profile}`;
+  if (!force && S.files && filesKey === key) return S.files;
+  try { S.files = await FileStore.list(); filesKey = key; } catch (e) { console.error(e); S.files = S.files || []; }
+  return S.files;
+}
+
+/* PDF.js, loaded only when a PDF is first opened (then cached for offline) */
+let pdfjsP = null;
+const PDFJS_BASE = new URL('js/vendor/pdfjs/', location.href).href;
+function pdfjs() {
+  return pdfjsP || (pdfjsP = import(PDFJS_BASE + 'pdf.min.mjs').then((m) => { m.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.mjs'; return m; }).catch((e) => { pdfjsP = null; throw new Error('Couldn’t load the PDF reader — check your connection once, after that it works offline.'); }));
+}
+const openPdf = async (bytes) => (await pdfjs()).getDocument({ data: bytes.slice(), standardFontDataUrl: PDFJS_BASE + 'standard_fonts/', isEvalSupported: false }).promise;
+async function renderPage(page, scale) {
+  const vp = page.getViewport({ scale }); const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, canvas: c, viewport: vp }).promise; return c;
+}
+
+/* read a new file: pages, text for search, a small thumbnail, and guesses for client / invoice / kind / date */
+const normNo = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+async function analyseFile(file, bytes) {
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  const out = { pages: 0, text: '', thumb: '' };
+  if (isPdf) {
+    const pdf = await openPdf(bytes); out.pages = pdf.numPages; const bits = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, 6); i++) { const pg = await pdf.getPage(i); const tc = await pg.getTextContent(); bits.push(tc.items.map((t) => t.str).join(' ')); if (i === 1) { const vp = pg.getViewport({ scale: 1 }); const c = await renderPage(pg, 220 / vp.width); out.thumb = c.toDataURL('image/jpeg', 0.72); } }
+    out.text = bits.join('\n').replace(/\s+/g, ' ').trim().slice(0, 6000); pdf.destroy?.();
+  } else if (/^image\//.test(file.type)) {
+    out.pages = 1; out.thumb = await new Promise((res) => { const img = new Image(); img.onload = () => { const k = 220 / img.width; const c = document.createElement('canvas'); c.width = 220; c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.72)); }; img.onerror = () => res(''); img.src = URL.createObjectURL(new Blob([bytes], { type: file.type })); });
+  }
+  const hay = `${file.name} ${out.text}`;
+  // invoice number: any existing invoice whose number appears in the name or text
+  const hayN = normNo(hay); const inv = [...S.invoices].sort((a, b) => String(b.number || '').length - String(a.number || '').length).find((i) => i.number && normNo(i.number).length >= 5 && hayN.includes(normNo(i.number)));
+  // client: longest name / short code found (not your own business)
+  const me = [S.settings.business?.name, S.settings.business?.owner].filter(Boolean).map((x) => x.toLowerCase());
+  const lc = hay.toLowerCase(); const terms = [];
+  S.clients.forEach((c) => [c.name, ...(c.aliases || [])].forEach((t) => { t = String(t || '').trim(); if (t.length >= 3 && !me.includes(t.toLowerCase())) terms.push({ c, t }); }));
+  terms.sort((a, b) => b.t.length - a.t.length);
+  const hit = terms.find(({ t }) => new RegExp(`(^|[^\\p{L}\\p{N}])${escRx(t.toLowerCase())}(?=[^\\p{L}\\p{N}]|$)`, 'u').test(lc));
+  const kind = inv || /\b(tax\s+)?invoice\b|\bbill\s+no\b/i.test(hay) ? 'invoice' : /\breceipt\b|\bpaid\b|\border\s+(no|id|#)\b|\bpayment\s+(received|successful)\b/i.test(hay) ? 'receipt' : /\bagreement\b|\bcontract\b|\bterms\s+of\b|\bnda\b/i.test(hay) ? 'contract' : 'other';
+  let date = ''; const m1 = hay.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})\b/); const m2 = hay.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(${MONTH_RX})\\.?[,']?\\s*'?(\\d{2,4})\\b`, 'i'));
+  if (inv?.date) date = inv.date; else if (m1 && +m1[2] <= 12) date = `${m1[3]}-${pad2(+m1[2])}-${pad2(+m1[1])}`; else if (m2) { const y = m2[3].length === 2 ? '20' + m2[3] : m2[3]; date = `${y}-${pad2(MONTH_IDX[m2[2].slice(0, 3).toLowerCase()] + 1)}-${pad2(+m2[1])}`; }
+  return { ...out, invoiceId: inv?.id || '', clientId: inv?.clientId || hit?.c.id || '', kind, date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '' };
+}
+async function sha256(bytes) { const h = await crypto.subtle.digest('SHA-256', bytes); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+
+function pickAndUpload(preset = {}, done) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = !preset.invoiceId; inp.accept = 'application/pdf,.pdf,image/*';
+  inp.onchange = async () => { if (inp.files.length) { await uploadFiles([...inp.files], preset); done?.(); } };
+  inp.click();
+}
+async function uploadFiles(files, preset = {}) {
+  await loadFiles(); const have = new Set((S.files || []).map((f) => f.hash));
+  const bar = document.createElement('div'); bar.className = 'toast'; bar.setAttribute('role', 'status'); $('#toasts').appendChild(bar);
+  const say = (t) => { bar.innerHTML = `<span class="mc-spin" aria-hidden="true"></span><div class="flex-1">${t}</div>`; };
+  const added = [], skipped = [];
+  try {
+    for (let k = 0; k < files.length; k++) {
+      const f = files[k]; const label = `${k + 1} of ${files.length}`;
+      if (f.size > MAX_FILE) { skipped.push(`${f.name} (over 10 MB)`); continue; }
+      say(`Reading <b>${esc(f.name)}</b> · ${label}`);
+      const bytes = new Uint8Array(await f.arrayBuffer()); const hash = await sha256(bytes);
+      if (have.has(hash)) { skipped.push(`${f.name} (already in Files)`); continue; }
+      let info = { pages: 0, text: '', thumb: '', kind: 'other', clientId: '', invoiceId: '', date: '' };
+      try { info = await analyseFile(f, bytes); } catch (e) { console.warn(e); }
+      const meta = { id: newId(), name: f.name, type: f.type || 'application/pdf', size: bytes.length, hash, uploadedAt: todayISO(), pages: info.pages, text: info.text, thumb: info.thumb,
+        kind: preset.kind || info.kind, clientId: preset.clientId || info.clientId, invoiceId: preset.invoiceId || info.invoiceId, date: info.date || todayISO(), notes: '' };
+      meta.fy = fyOf(meta.date);
+      await FileStore.put(meta, bytes, (p) => say(`Saving <b>${esc(f.name)}</b> · ${label} · ${Math.round(p * 100)}%`));
+      S.files.push(meta); have.add(hash); added.push(meta);
+    }
+  } catch (err) { toast(`Upload stopped: ${esc(err.message || String(err))}`, { kind: 'err', timeout: 9000 }); }
+  finally { bar.remove(); }
+  const linked = added.filter((m) => m.invoiceId).length;
+  if (added.length) toast(`Added ${added.length} file${added.length === 1 ? '' : 's'}${linked ? ` · ${linked} matched to invoices` : ''}.${skipped.length ? `<br><span class="mute">Skipped: ${esc(skipped.slice(0, 3).join(', '))}${skipped.length > 3 ? '…' : ''}</span>` : ''}`, { timeout: 7000 });
+  else if (skipped.length) toast(`Nothing new added. ${esc(skipped.slice(0, 3).join(', '))}`, { kind: 'warn', timeout: 7000 });
+  if (S.view === 'files') render(true);
+  return added;
+}
+
+/* ---------- Files screen ---------- */
+const FILE_KINDS = { invoice: 'Invoices', receipt: 'Receipts', contract: 'Contracts', other: 'Other' };
+const fmtSize = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+function filesView() {
+  if (!S.files || filesKey !== `${S.mode}:${S.uid || ''}:${S.profile}`) { loadFiles().then(() => { if (S.view === 'files') render(true); }); return `<div class="card empty"><span class="mc-spin" style="margin:0 auto"></span><div class="text-[14px] mute mt-3">Loading your files…</div></div>`; }
+  const k = S.fileKind || 'all'; const all = S.files; const list = all.filter((f) => k === 'all' || f.kind === k).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.uploadedAt || '').localeCompare(a.uploadedAt || ''));
+  const total = sum(all, (f) => f.size);
+  const row = (f) => { const inv = f.invoiceId ? S.invoices.find((i) => i.id === f.invoiceId) : null; return `
+    <button class="row" data-act="fileOpen" data-id="${f.id}" data-s="${esc([f.name, clientName(f.clientId), inv?.number || '', f.kind, f.fy, f.notes, (f.text || '').slice(0, 3000)].join(' ').toLowerCase())}">
+      <span style="width:44px;height:56px;flex:none;border-radius:4px;overflow:hidden;background:#fff;border:1px solid var(--border);display:grid;place-items:center">${f.thumb ? `<img src="${f.thumb}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top">` : '<span class="text-[12px] font-bold" style="color:#b42318">PDF</span>'}</span>
+      <span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(f.name)}</span>
+        <span class="block text-[12px] mute truncate mt-0.5">${f.clientId ? esc(clientName(f.clientId)) + ' · ' : ''}${fmtDate(f.date)} · FY ${esc(f.fy || '')} · ${fmtSize(f.size)}${f.pages ? ` · ${f.pages}p` : ''}</span>
+        <span class="flex gap-1.5 mt-1"><span class="mini">${esc((FILE_KINDS[f.kind] || 'Other').replace(/s$/, ''))}</span>${inv ? `<span class="mini" style="color:var(--info)">${esc(inv.number)}</span>` : ''}</span></span>
+    </button>`; };
+  return `
+    <div class="cols cols-side"><div class="side">
+      <div class="grid grid-cols-2 gap-2"><button class="btn btn-amber" data-act="fileUpload">Upload PDFs</button><button class="btn" data-act="fileZip" ${all.length ? '' : 'disabled'}>Download all</button></div>
+      <div class="text-[12px] mute mt-2 px-1">${all.length} file${all.length === 1 ? '' : 's'} · ${fmtSize(total)} · PDFs and photos up to 10 MB each. ${S.mode === 'cloud' ? 'Saved to your account.' : S.mode === 'demo' ? 'Demo — not saved.' : 'Guest mode — saved on this device only.'}</div>
+      ${all.length ? `<div class="mt-3">${searchField('files', 'Search names, clients, invoice no. or text inside')}</div>
+      <div class="hscroll mt-2">${[['all', 'All'], ...Object.entries(FILE_KINDS)].map(([v, l]) => `<button class="chip ${k === v ? 'on' : ''}" data-act="fileKind" data-v="${v}">${l} <span class="mute" style="margin-left:4px">${v === 'all' ? all.length : all.filter((f) => f.kind === v).length}</span></button>`).join('')}</div>` : ''}
+    </div><div>
+      ${list.length ? `<div class="card overflow-hidden mt-3 ${list.length > 1 ? 'rows2' : ''}">${list.map(row).join('')}</div>${noMatch()}`
+      : emptyState('M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z', all.length ? 'Nothing in this group.' : 'Keep every old invoice, receipt and contract here — searchable, in one place.', all.length ? '' : '<button class="btn btn-amber mt-4" data-act="fileUpload">Upload PDFs</button><div class="text-[13px] mute mt-3">Tip: name files with the invoice number (e.g. “SP 26-27 019.pdf”) and they link to that invoice automatically.</div>')}
+    </div></div>`;
+};
+
+/* ---------- viewer ---------- */
+async function openFileViewer(id) {
+  await loadFiles(); const meta = S.files.find((f) => f.id === id); if (!meta) return toast('That file isn’t here any more.', { kind: 'warn' });
+  const inv = meta.invoiceId ? S.invoices.find((i) => i.id === meta.invoiceId) : null; let zoom = 1; let bytes = null; let pdf = null;
+  const w = openSheet(`<div class="flex items-start justify-between gap-3 mb-3">
+      <div class="min-w-0"><div class="text-[18px] font-semibold truncate">${esc(meta.name)}</div><div class="text-[13px] mute">${meta.clientId ? esc(clientName(meta.clientId)) + ' · ' : ''}${fmtDate(meta.date, true)}${inv ? ` · <span class="num">${esc(inv.number)}</span>` : ''} · ${fmtSize(meta.size)}</div></div>
+      <button class="btn btn-ghost btn-sm" data-close aria-label="Close">Close</button></div>
+    <div class="flex gap-2 flex-wrap mb-3">
+      <button class="btn btn-sm" data-v="share">Share</button><button class="btn btn-sm" data-v="download">Download</button><button class="btn btn-sm" data-v="details">Details</button>
+      ${inv ? '<button class="btn btn-sm" data-v="invoice">Open invoice</button>' : ''}
+      <span class="flex-1"></span>
+      <button class="btn btn-sm px-0" style="width:40px" data-v="zout" aria-label="Zoom out">−</button><button class="btn btn-sm" data-v="zfit" aria-label="Fit width">Fit</button><button class="btn btn-sm px-0" style="width:40px" data-v="zin" aria-label="Zoom in">+</button>
+    </div>
+    <div id="fvPages" style="overflow:auto;-webkit-overflow-scrolling:touch;background:var(--surface-2);border-radius:8px;padding:10px;min-height:50vh"><div class="empty"><span class="mc-spin" style="margin:0 auto"></span><div class="text-[14px] mute mt-3">Opening…</div></div></div>`, { full: true });
+  const box = $('#fvPages', w);
+  const draw = async () => {
+    const fitW = Math.max(200, box.clientWidth - 20);
+    if (!/pdf/.test(meta.type) && !/\.pdf$/i.test(meta.name)) { box.innerHTML = `<img src="${URL.createObjectURL(new Blob([bytes], { type: meta.type }))}" alt="${esc(meta.name)}" style="width:${Math.round(fitW * zoom)}px;max-width:none;background:#fff;display:block;margin:0 auto">`; return; }
+    box.innerHTML = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const holder = document.createElement('div'); holder.style.cssText = 'margin:0 auto 10px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);width:max-content'; box.appendChild(holder);
+      const pg = await pdf.getPage(i); const vp = pg.getViewport({ scale: 1 }); const scale = (fitW / vp.width) * zoom; const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      const c = await renderPage(pg, scale * dpr); c.style.width = `${Math.round(vp.width * scale)}px`; c.style.display = 'block'; c.setAttribute('aria-label', `Page ${i} of ${pdf.numPages}`); holder.appendChild(c);
+      if (!w.isConnected) return;
+    }
+  };
+  try { bytes = await FileStore.get(meta); if (!bytes) throw new Error('This file’s contents aren’t on this device.'); if (/pdf/.test(meta.type) || /\.pdf$/i.test(meta.name)) pdf = await openPdf(bytes); await draw(); }
+  catch (err) { box.innerHTML = `<div class="empty"><div class="text-[15px]">Couldn’t open this file.</div><div class="text-[13px] mute mt-1">${esc(err.message || String(err))}</div></div>`; }
+  w.addEventListener('sheetclose', () => pdf?.destroy?.());
+  w.addEventListener('click', async (e) => {
+    const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
+    if (['zin', 'zout', 'zfit'].includes(v) && (pdf || bytes)) { zoom = v === 'zfit' ? 1 : Math.min(4, Math.max(0.5, zoom * (v === 'zin' ? 1.25 : 0.8))); draw(); }
+    if (v === 'share' && bytes) { const file = new File([bytes], meta.name, { type: meta.type }); if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file], title: meta.name }).catch(() => {}); else saveFile(meta.name, new Blob([bytes], { type: meta.type }), meta.type); }
+    if (v === 'download' && bytes) saveFile(meta.name, new Blob([bytes], { type: meta.type }), meta.type);
+    if (v === 'invoice' && inv) { closeSheet(w); setTimeout(() => openDocView(inv.id), 50); }
+    if (v === 'details') openFileDetails(meta, () => { closeSheet(w); setTimeout(() => openFileViewer(id), 50); }, () => closeSheet(w));
+  });
+}
+function openFileDetails(meta, saved, deleted) {
+  const clients = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
+  const invs = allDocs().filter((d) => d.status !== 'cancelled' && d.number).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const w = openSheet(`${sheetHead('File details', esc(meta.name))}
+    <form id="fdF" class="space-y-3">
+      <div><label class="fl">Name</label><input class="inp" name="name" value="${esc(meta.name)}" required></div>
+      <div class="grid grid-cols-2 gap-2"><div><label class="fl">Type</label><select class="inp" name="kind">${Object.entries(FILE_KINDS).map(([k, l]) => `<option value="${k}" ${meta.kind === k ? 'selected' : ''}>${l.replace(/s$/, '')}</option>`).join('')}</select></div>
+        <div><label class="fl">Date</label><input class="inp" type="date" name="date" value="${esc(meta.date || '')}"></div></div>
+      <div><label class="fl">Client</label><select class="inp" name="clientId"><option value="">None</option>${clients.map((c) => `<option value="${c.id}" ${meta.clientId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div><label class="fl">Linked invoice / document</label><select class="inp" name="invoiceId"><option value="">None</option>${invs.map((d) => `<option value="${d.id}" ${meta.invoiceId === d.id ? 'selected' : ''}>${esc(d.number)} · ${esc(d.client.name)}</option>`).join('')}</select></div>
+      <div><label class="fl">Notes</label><textarea class="inp" name="notes" rows="2">${esc(meta.notes || '')}</textarea></div>
+      <div class="flex gap-2 pt-1"><button type="button" class="btn btn-danger" data-del>Delete</button><button type="button" class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1">Save</button></div>
+    </form>`);
+  $('[data-del]', w).onclick = async () => {
+    if (!(await confirmSheet('Delete file?', `<b>${esc(meta.name)}</b> is removed from Files${S.mode === 'cloud' ? ' and your account' : ''}. This can’t be undone.`, 'Delete', true))) return;
+    try { await FileStore.remove(meta); S.files = S.files.filter((f) => f.id !== meta.id); closeSheet(w); deleted?.(); toast('File deleted.', { kind: 'info' }); if (S.view === 'files') render(true); } catch (e) { toast(esc(e.message), { kind: 'err' }); }
+  };
+  $('#fdF', w).onsubmit = async (ev) => {
+    ev.preventDefault(); const f = ev.target;
+    const upd = { ...meta, name: f.name.value.trim() || meta.name, kind: f.kind.value, date: f.date.value || meta.date, clientId: f.clientId.value, invoiceId: f.invoiceId.value, notes: f.notes.value.trim() };
+    upd.fy = fyOf(upd.date || todayISO()); if (upd.invoiceId && !upd.clientId) upd.clientId = S.invoices.find((i) => i.id === upd.invoiceId)?.clientId || '';
+    try { await FileStore.update(upd); Object.assign(meta, upd); closeSheet(w); saved?.(); toast('Saved.', { timeout: 2000 }); if (S.view === 'files') render(true); } catch (e) { toast(esc(e.message), { kind: 'err' }); }
+  };
+}
+/* files linked to an invoice, shown in the invoice view */
+async function docFilesBox(el, doc) {
+  if (!el) return; await loadFiles(); if (!el.isConnected) return;
+  const fs = (S.files || []).filter((f) => f.invoiceId === doc.id);
+  el.innerHTML = `<div class="lbl mt-4 mb-2">Files</div>
+    ${fs.length ? `<div class="card overflow-hidden">${fs.map((f) => `<button class="row" data-x="fileOpen" data-id="${f.id}" style="min-height:56px"><span style="width:32px;height:40px;flex:none;border-radius:3px;overflow:hidden;background:#fff;border:1px solid var(--border)">${f.thumb ? `<img src="${f.thumb}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top">` : ''}</span><span class="flex-1 min-w-0"><span class="block font-semibold text-[14px] truncate">${esc(f.name)}</span><span class="block text-[12px] mute">${fmtSize(f.size)} · added ${fmtDate(f.uploadedAt)}</span></span></button>`).join('')}</div>` : ''}
+    <div class="flex gap-2 mt-2 flex-wrap"><button class="btn btn-sm" data-x="fileAttach">Attach a PDF</button><button class="btn btn-sm" data-x="fileCopy">Save this PDF to Files</button></div>`;
+}
+/* everything as one ZIP (a portable backup of the vault) */
+async function downloadAllFiles() {
+  await loadFiles(); if (!S.files.length) return;
+  const bar = document.createElement('div'); bar.className = 'toast'; $('#toasts').appendChild(bar);
+  try {
+    const out = []; const used = new Set();
+    for (let i = 0; i < S.files.length; i++) {
+      const m = S.files[i]; bar.innerHTML = `<span class="mc-spin"></span><div class="flex-1">Collecting ${i + 1} of ${S.files.length}…</div>`;
+      const bytes = await FileStore.get(m); if (!bytes) continue;
+      let name = `${m.fy || 'misc'}/${(m.name || 'file').replace(/[\\/:*?"<>|]/g, '_')}`; while (used.has(name)) name = name.replace(/(\.\w+)?$/, ' (2)$1'); used.add(name);
+      out.push({ name, data: bytes });
+    }
+    saveFile(`studiolog-files-${todayISO()}.zip`, zipFiles(out, 'application/zip'), 'application/zip');
+  } catch (e) { toast('Couldn’t make the ZIP: ' + esc(e.message), { kind: 'err' }); }
+  finally { bar.remove(); }
 }
 
 /* ------------------------------ rendering ------------------------------ */
@@ -3237,13 +3483,18 @@ function openDocView(id) {
     </div>` : ''}
     ${type === 'credit' && doc.refNumber ? `<div class="text-[12px] mute mt-3">Against invoice <span class="num">${esc(doc.refNumber)}</span></div>` : ''}
     </div><div>
+    <div id="dvFiles"></div>
     <div class="lbl mt-4 mb-2 flex justify-between"><span>Preview</span><span class="mute normal-case tracking-normal font-normal">exactly as the PDF</span></div>
     <div id="dvPrev" style="border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.35)"></div>
     </div></div>`, { full: window.innerWidth > 900 });
   mountPreview($('#dvPrev', w), doc);
+  docFilesBox($('#dvFiles', w), doc);
   w.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     const x = b.dataset.x; const cur = normalizeDoc(S.invoices.find((i) => i.id === id) || raw);
+    if (x === 'fileOpen') return openFileViewer(b.dataset.id);
+    if (x === 'fileAttach') return pickAndUpload({ invoiceId: cur.id, clientId: cur.clientId }, () => docFilesBox($('#dvFiles', w), cur));
+    if (x === 'fileCopy') { b.disabled = true; try { const bytes = await docPDF(cur); await uploadFiles([new File([bytes], `${docFileBase(cur)}.pdf`, { type: 'application/pdf' })], { invoiceId: cur.id, clientId: cur.clientId, kind: 'invoice' }); docFilesBox($('#dvFiles', w), cur); } finally { b.disabled = false; } return; }
     if (x === 'share') sharePDF(cur, 'share');
     if (x === 'download') sharePDF(cur, 'download');
     if (x === 'open') sharePDF(cur, 'open');
@@ -3367,6 +3618,7 @@ VIEWS.invoices = function () {
 };
 
 /* ---------- Reports tab ---------- */
+VIEWS.files = filesView;
 VIEWS.reports = function () {
   const fy = S.reportFY || fyOf(todayISO());
   const fys = [...new Set([fyOf(todayISO()), ...S.invoices.map((i) => i.fy || fyOf(i.date || todayISO()))])].sort().reverse();
@@ -3775,6 +4027,10 @@ const ACTIONS = {
   go: (d) => go(d.v),
   goSettingsDemo: () => go('settings'),
   linkGoogle: () => linkGoogle(),
+  fileUpload: () => pickAndUpload({}),
+  fileOpen: (d) => openFileViewer(d.id),
+  fileKind: (d) => { S.fileKind = d.v; S.anim = 'list'; render(true); },
+  fileZip: () => downloadAllFiles(),
   templates: () => openTemplates(),
   remindDoc: (d) => remindNow(d.id),
   backupNow: () => backupNow(),
