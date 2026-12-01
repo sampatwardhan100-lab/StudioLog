@@ -5,14 +5,15 @@
 | | Version | Link |
 |---|---|---|
 | **Live app** | 2.13.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.13.1 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Test version** | 2.14.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
 **Install it:** open the link in Safari (iPhone/iPad) → Share → *Add to Home Screen*. On Android or a Mac/PC in Chrome, use *Install app*. The test version shares the same account and data as the live app, so test with care.
 
 ## What's inside
-- **Quick bar** — type it like a message: `Asha 8 hours at Rs 800 on 25th Nov` · `Soundcheck 9am to 1pm` · `Add ₹900 cab reimbursement to Asha` · `discount Rs 500` · `note:` for entries to finish later.
+- **Quick bar** — type it like a message: `4 hours spent for Asha on Dhun EP` · `client: Asha, project: Dhun EP, 3 hours` · `Asha 8 hours at Rs 800 on 25th Nov`. A preview shows Hours, Client, Project, Rate and Total engineering fees before you save · `Soundcheck 9am to 1pm` · `Add ₹900 cab reimbursement to Asha` · `discount Rs 500` · `note:` for entries to finish later.
+- **Rates** — a default engineering fee in Settings; a rate you type once (`at Rs 1000`) is kept for that project (or that client) until you change it. Settings → *Saved rates* lists and edits them.
 - **Bookings** — a future date (`tomorrow`, `next Friday`, `in 3 days`) saves a *Booked* entry. It doesn't count in totals until you confirm it happened.
 - **Calendar reminders** — add bookings and invoice due dates to Google Calendar or Apple Calendar (.ics) in one tap.
 - **Quotations** — `quote Asha 20h mixing at 900`, or make one from a booking or from selected Ledger entries.
@@ -27,7 +28,8 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
-- **2.13.1** (test) — check-pass fixes: bookings no longer counted in the Ledger "All" total; bookings show "Booked for"; a plain number in a quote is the price (`quote Asha 25000 album mix`); clearer shortcut descriptions; Files screen wording.
+- **2.14.0** (test) — quick bar understands “4 hours spent for *client* on *project*” in any order, including new clients; clear preview card with the rate used; default engineering fee plus remembered project and client rates; changing an invoiced entry back to Unbilled (or deleting it) now takes it off the invoice and recalculates; tidier form boxes on iPhone; pop-ups no longer pile up over panels.
+- **2.13.1** — check-pass fixes: bookings no longer counted in the Ledger "All" total; bookings show "Booked for"; a plain number in a quote is the price (`quote Asha 25000 album mix`); clearer shortcut descriptions; Files screen wording.
 - **2.13.0** — Quick tab with tiles; opens straight to Quick from the app-icon shortcut.
 - **2.12.0** — Board shortcuts and *Customise Board*; bookings (future entries) with start/end times; Google/Apple Calendar reminders; quotations from the quick bar, bookings and the Ledger; links into the app and app-icon shortcuts.
 - **2.11.0** — search everywhere.
