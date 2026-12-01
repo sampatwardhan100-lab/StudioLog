@@ -1,14 +1,43 @@
 # StudioLog — sessions, hours & invoices for audio engineers
 
-Log sessions in plain words, track client hours and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
+### ▶ [Open the app](https://sampatwardhan100-lab.github.io/StudioLog/) · [Test version](https://sampatwardhan100-lab.github.io/StudioLog/beta/)
 
-- **Live app:** `https://<username>.github.io/StudioLog/`
-- **Test version:** `https://<username>.github.io/StudioLog/beta/` — new changes land here first. It uses the same account and data as the live app, so test with care.
+| | Version | Link |
+|---|---|---|
+| **Live app** | 2.13.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
+| **Test version** | 2.13.1 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+
+Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
+
+**Install it:** open the link in Safari (iPhone/iPad) → Share → *Add to Home Screen*. On Android or a Mac/PC in Chrome, use *Install app*. The test version shares the same account and data as the live app, so test with care.
+
+## What's inside
+- **Quick bar** — type it like a message: `Asha 8 hours at Rs 800 on 25th Nov` · `Soundcheck 9am to 1pm` · `Add ₹900 cab reimbursement to Asha` · `discount Rs 500` · `note:` for entries to finish later.
+- **Bookings** — a future date (`tomorrow`, `next Friday`, `in 3 days`) saves a *Booked* entry. It doesn't count in totals until you confirm it happened.
+- **Calendar reminders** — add bookings and invoice due dates to Google Calendar or Apple Calendar (.ics) in one tap.
+- **Quotations** — `quote Asha 20h mixing at 900`, or make one from a booking or from selected Ledger entries.
+- **Quick tab** — Google Home–style tiles: live totals, your own shortcuts, your most repeated entries (tap to log again), and one-tap create actions.
+- **Board** — totals for this month, last month, 6 months, this FY or custom dates, by client or by project; upcoming bookings; follow-ups; packages to keep old or side work apart; hide entries, clients or projects. *Customise Board* lets you show, hide and reorder sections.
+- **Invoices, quotations, credit notes** — fully editable, with GST (CGST+SGST or IGST), SAC, TDS, round-off, partial payments and reminders. Several invoice designs, or import your own invoice (Word, Excel or XML) as a template.
+- **PDF engine** — StudioLog writes the PDF itself with embedded fonts, so it looks the same everywhere.
+- **Files** — keep old invoice PDFs, receipts and contracts in one place (cloud backup when signed in), with a built-in PDF reader.
+- **Search** — across entries, clients, invoices and files.
+- **Reports** — billed vs received, by client, ageing, GST summary, hours by task, CA pack Excel.
+- **Account** — email or Google sign-in, guest mode, demo mode, profiles for separate kinds of work, import from CSV/Excel/XML, full backup, delete account and all data. Light and dark themes; layouts for phone, iPad and Mac.
+- **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
+
+## What's new
+- **2.13.1** (test) — check-pass fixes: bookings no longer counted in the Ledger "All" total; bookings show "Booked for"; a plain number in a quote is the price (`quote Asha 25000 album mix`); clearer shortcut descriptions; Files screen wording.
+- **2.13.0** — Quick tab with tiles; opens straight to Quick from the app-icon shortcut.
+- **2.12.0** — Board shortcuts and *Customise Board*; bookings (future entries) with start/end times; Google/Apple Calendar reminders; quotations from the quick bar, bookings and the Ledger; links into the app and app-icon shortcuts.
+- **2.11.0** — search everywhere.
+- Earlier — files vault with PDF reader, invoice templates and importing your own invoice, guest and demo modes, Google sign-in, larger-screen layouts, retainers and follow-ups, packages, period totals.
 
 ## Releasing a change
 1. Put the new files in `beta/` and bump `VERSION` in `beta/sw.js`.
 2. Try it on your phone at `/StudioLog/beta/`.
 3. When it's good, copy `beta/` over the top-level files (keep the top-level `manifest.json`) and bump `VERSION` in `sw.js`.
+4. Update the version table and *What's new* above, and the repo's About description.
 
 The live app and the test version keep separate offline caches, so one never overwrites the other.
 
@@ -17,21 +46,12 @@ The live app and the test version keep separate offline caches, so one never ove
 **Never upload** backups or import files (`*.json` exports) — they hold your clients and bank details.
 
 ## Firebase (one time)
-1. Authentication → Sign-in method → enable **Email/Password**; Settings → Authorized domains → add `<username>.github.io`.
+1. Authentication → Sign-in method → enable **Email/Password** and **Google**; Settings → Authorized domains → add `sampatwardhan100-lab.github.io`.
 2. Firestore → Rules → paste `firestore.rules` → Publish (each user can only read and write their own `users/{uid}` data).
 3. The web config is in `index.html` (`FIREBASE_CONFIG`). Publishing your own copy? Replace it with your project's config.
-
-## What's inside
-- **Quick bar**: `Asha 8 hours at Rs 800 on 25th Nov` · a price next to hours is per hour unless you say *flat / total / project fee* · `discount Rs 500` · `Add ₹900 cab reimbursement to Asha` · time ranges like `Soundcheck 9am to 1pm` · `note:` for entries to finish later.
-- **Board**: totals for this month, last month, 6 months, this FY or custom dates, by client or by project; packages to keep old or side work apart; hide entries, clients or projects.
-- **Invoices, quotations, credit notes** — fully editable, with GST (CGST+SGST or IGST), SAC, TDS, round-off, partial payments, reminders.
-- **PDF engine**: StudioLog writes the PDF itself with embedded fonts, so it looks the same everywhere. Every part of the design is editable.
-- **Reports**: billed vs received, by client, ageing, GST summary, hours by task, CA pack Excel.
-- **Profiles** for separate kinds of work; **import** CSV/Excel/XML; JSON backup; light and dark themes.
-- **Account**: email confirmation, password reset, full backup, delete account and all data.
 
 ## Before inviting others
 - Consider Firebase **App Check** and a budget alert on the Blaze plan.
 - Add a privacy policy & terms page (you store users' client data). As the Firebase project owner you can see stored data in the console — say so.
-- Fonts are open-licensed — keep `fonts/LICENSES.txt`.
+- Fonts are open-licensed — keep `fonts/LICENSES.txt`. The PDF reader (PDF.js) is Apache-2.0 — keep `js/vendor/pdfjs/LICENSE`.
 - GST/TDS logic follows common practice for service invoices in India; have a CA review it before you advertise compliance.
