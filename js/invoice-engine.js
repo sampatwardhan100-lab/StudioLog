@@ -74,7 +74,7 @@ export function textWidth(font, str, size) {
 }
 export function wrapText(font, str, size, maxW) {
   const out = [];
-  for (const para of String(str ?? '').split('\n')) {
+  for (const para of String(str ?? '').split(/\r?\n|\u2028|\u2029/)) {
     const words = para.split(/(\s+)/); let line = '';
     for (const w of words) {
       const test = line + w;
@@ -234,7 +234,7 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
   // place text so that its glyph box top ≈ y (matches pdftotext yMin convention: baseline − ascent·size)
   const put = (str, x, yTop, o = {}) => {
     const f = F(o.family, o.bold, o.italic); const size = +o.size || +T.size;
-    const s = String(str ?? ''); if (!s) return 0;
+    const s = String(str ?? '').replace(/[\u2028\u2029\r\n\t]/g, ' '); if (!s) return 0;
     const w = textWidth(f, s, size);
     let X = x; if (o.align === 'center') X = x + (o.w - w) / 2; else if (o.align === 'right') X = x + o.w - w;
     ops.push({ t: 'text', x: X, y: yTop + asc(f) * size, size, font: f.key, css: f.css, bold: f.bold, italic: f.italic, color: o.color || T.color, str: s });
@@ -246,7 +246,11 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
   const titleText = doc.docType === 'quote' ? label('quote') : doc.docType === 'credit' ? label('credit') : (doc.taxMode === 'gst' ? label('taxInvoice') : label('invoice'));
   const noLabel = doc.docType === 'quote' ? label('quoteNo') : doc.docType === 'credit' ? label('creditNo') : label('invoiceNo');
 
-  let y = +tpl.page.mt || 0;
+  // letterhead: a full-page picture behind everything; content starts below its header space
+  const LH = biz.letterhead?.data && tpl.letterhead?.on !== false ? biz.letterhead : null;
+  const lhTop = LH ? +tpl.letterhead?.top || 0 : 0, lhBottom = LH ? +tpl.letterhead?.bottom || 0 : 0;
+  if (LH) ops.push({ t: 'image', x: 0, y: 0, w: PW, h: PH, data: LH.data, iw: LH.w, ih: LH.h, bg: true, allPages: tpl.letterhead?.allPages !== false });
+  let y = (+tpl.page.mt || 0) + lhTop;
   const items = tpl.blocks.find((b) => b.id === 'items');
   const colsOn = items.cols.filter((c) => c.on);
   const scaleCols = CW / colsOn.reduce((a, c) => a + +c.w, 0);
@@ -315,7 +319,7 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
         const c = doc.client || {}; let yy = Y0; const L = lineOf(b);
         put(label('to'), tx, yy, {}); yy += L + 3.8;
         put(c.name || '', tx, yy, { bold: true }); yy += L + 3.6;
-        const addr = String(c.address || '').split('\n').map((s) => s.trim()).filter(Boolean);
+        const addr = String(c.address || '').split(/\r?\n|\u2028|\u2029/).map((s) => s.trim()).filter(Boolean);
         if (addr.length && b.showAddressLabel) { put(label('address'), tx, yy, { bold: true }); yy += L; }
         const fR = F(T.family, false, false);
         addr.forEach((ln) => wrapText(fR, ln, T.size, tw * 0.6).forEach((wl) => { put(wl, tx, yy, {}); yy += L; }));
@@ -382,12 +386,20 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
       case 'signature': {
         const s = String(b.text || '').replace('{owner}', biz.owner || '').replace('{business}', biz.name || '');
         const f = F(T.family, b.bold, false);
-        if (b.position === 'amountCol') put(s, X0 - ML + amountCol.x, Y0, { bold: b.bold, align: 'center', w: amountCol.w });
-        else put(s, tx, Y0, { bold: b.bold, align: b.position === 'left' ? 'left' : 'right', w: tw });
-        hgt = (asc(f) + dsc(f)) * T.size; break;
+        let ty = Y0;
+        const sig = b.image !== false && biz.signature?.data ? biz.signature : null;
+        if (sig) {
+          const sw = +b.signW || 96; const sh = Math.min(+b.signMaxH || 42, sw * (sig.h / sig.w)); const sw2 = sh * (sig.w / sig.h);
+          const cx = b.position === 'amountCol' ? X0 - ML + amountCol.x + amountCol.w / 2 - sw2 / 2 : b.position === 'left' ? tx : tx + tw - sw2;
+          ops.push({ t: 'image', x: cx, y: Y0, w: sw2, h: sh, data: sig.data, iw: sig.w, ih: sig.h });
+          ty = Y0 + sh + 3;
+        }
+        if (b.position === 'amountCol') put(s, X0 - ML + amountCol.x, ty, { bold: b.bold, align: 'center', w: amountCol.w });
+        else put(s, tx, ty, { bold: b.bold, align: b.position === 'left' ? 'left' : 'right', w: tw });
+        hgt = (ty - Y0) + (asc(f) + dsc(f)) * T.size; break;
       }
       case 'bank': {
-        const linesB = String(biz.payment || '').split('\n').filter((s) => s.trim() !== ''); if (!linesB.length) { hgt = 0; break; }
+        const linesB = String(biz.payment || '').split(/\r?\n|\u2028|\u2029/).filter((s) => s.trim() !== ''); if (!linesB.length) { hgt = 0; break; }
         const ft = F(b.family, b.titleBold, false); const fl = F(b.family, false, false);
         put(linesB[0], tx, Y0, { family: b.family, bold: b.titleBold, size: b.titleSize });
         let yy = Y0 + (asc(ft) + dsc(ft)) * b.titleSize + (+b.firstGap) - (b.lineH - (asc(fl) + dsc(fl)) * b.lineSize) * 0;
@@ -397,7 +409,7 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
       case 'notes': {
         const L = lineOf(b); const f = F(T.family, false, false); let yy = Y0;
         put(b.title, tx, yy, { bold: true }); yy += L;
-        [doc.notes, doc.terms].filter(Boolean).join('\n').split('\n').forEach((p) => wrapText(f, p, +b.size || T.size, tw).forEach((ln) => { put(ln, tx, yy, { size: b.size }); yy += L; }));
+        [doc.notes, doc.terms].filter(Boolean).join('\n').split(/\r?\n|\u2028|\u2029/).forEach((p) => wrapText(f, p, +b.size || T.size, tw).forEach((ln) => { put(ln, tx, yy, { size: b.size }); yy += L; }));
         hgt = yy - Y0; break;
       }
       case 'footer': {
@@ -409,19 +421,27 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
     boxes.push({ id: b.id, x: X0, y: Y0 - 2, w: CW, h: hgt + 4 });
     y += hgt;
   }
+  // free-floating logo, placed anywhere on the first page
+  const LF = tpl.logoFree; let freeLogo = null;
+  if (LF?.on && biz.logo?.data) {
+    const lw = Math.max(10, +LF.w || 90); const lh = lw * (biz.logo.h / biz.logo.w);
+    freeLogo = { t: 'image', x: +LF.x || 0, y: +LF.y || 0, w: lw, h: lh, data: biz.logo.data, iw: biz.logo.w, ih: biz.logo.h, abs: true };
+    ops.push(freeLogo); boxes.push({ id: 'logoFree', x: freeLogo.x, y: freeLogo.y, w: lw, h: lh });
+  }
   // Auto-fit: if content is up to 20% taller than the page, shrink it (centred) to one page — like "fit to page" in a print dialog.
-  const limit = PH - (+tpl.page.mb || 0); let fit = 1;
+  const limit = PH - (+tpl.page.mb || 0) - lhBottom; let fit = 1;
   if (tpl.page.autoFit !== false && y > limit && y <= limit * 1.2) {
     fit = limit / y; const cx = PW / 2; const X = (v) => cx + (v - cx) * fit, Y = (v) => v * fit;
     for (const o of ops) {
+      if (o.bg || o.abs) continue;
       if (o.t === 'text') { o.x = X(o.x); o.y = Y(o.y); o.size *= fit; }
       else if (o.t === 'line') { o.x1 = X(o.x1); o.x2 = X(o.x2); o.y1 = Y(o.y1); o.y2 = Y(o.y2); o.w *= fit; }
       else { o.x = X(o.x); o.y = Y(o.y); o.w *= fit; o.h *= fit; if (o.lw) o.lw *= fit; }
     }
-    for (const b of boxes) { b.x = X(b.x); b.y = Y(b.y); b.w *= fit; b.h *= fit; }
+    for (const b of boxes) { if (b.id === 'logoFree') continue; b.x = X(b.x); b.y = Y(b.y); b.w *= fit; b.h *= fit; }
     y = limit;
   }
-  return { w: PW, h: Math.max(PH, y + (+tpl.page.mb || 0)), pageH: PH, ops, boxes, fit, overflow: y > limit };
+  return { w: PW, h: Math.max(PH, y + (+tpl.page.mb || 0) + lhBottom), pageH: PH, ops, boxes, fit, overflow: y > limit, lhTop, lhBottom };
 }
 
 /* ============================== SVG preview ============================== */
@@ -534,14 +554,17 @@ export async function renderPDF(pages, fonts, meta = {}) {
 /* Split a tall layout into pages (simple: shift ops below page bottom onto next pages). */
 export function paginate(L, tpl) {
   if (L.h <= L.pageH + 0.5) return [L];
-  tpl = normalizeTemplate(tpl); const top = 40, bottom = L.pageH - (+tpl.page.mb || 30);
+  tpl = normalizeTemplate(tpl); const top = 40 + (L.lhTop || 0), bottom = L.pageH - (+tpl.page.mb || 30) - (L.lhBottom || 0);
   const pages = []; const usable = bottom - top;
   const first = { ...L, h: L.pageH, ops: [] }; pages.push(first);
+  const bg = L.ops.find((o) => o.bg);
+  const newPage = () => ({ ...L, h: L.pageH, ops: bg && bg.allPages ? [bg] : [] });
   for (const op of L.ops) {
+    if (op.bg || op.abs) { first.ops.push(op); continue; }
     const y = op.t === 'line' ? Math.min(op.y1, op.y2) : op.y;
     if (y <= bottom) { first.ops.push(op); continue; }
     const pi = Math.floor((y - bottom) / usable) + 1; const shift = bottom + (pi - 1) * usable - top;
-    while (pages.length <= pi) pages.push({ ...L, h: L.pageH, ops: [] });
+    while (pages.length <= pi) pages.push(newPage());
     const o2 = { ...op }; if (op.t === 'line') { o2.y1 -= shift; o2.y2 -= shift; } else o2.y -= shift;
     pages[pi].ops.push(o2);
   }
