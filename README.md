@@ -4,7 +4,7 @@
 
 | | Version | Link |
 |---|---|---|
-| **Live app** | 2.13.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
+| **Live app** | 2.14.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
 | **Test version** | 2.14.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
@@ -28,7 +28,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
-- **2.14.0** (test) — quick bar understands “4 hours spent for *client* on *project*” in any order, including new clients; clear preview card with the rate used; default engineering fee plus remembered project and client rates; changing an invoiced entry back to Unbilled (or deleting it) now takes it off the invoice and recalculates; tidier form boxes on iPhone; pop-ups no longer pile up over panels.
+- **2.14.0** — quick bar understands “4 hours spent for *client* on *project*” in any order, including new clients; clear preview card with the rate used; default engineering fee plus remembered project and client rates; changing an invoiced entry back to Unbilled (or deleting it) now takes it off the invoice and recalculates; tidier form boxes on iPhone; pop-ups no longer pile up over panels.
 - **2.13.1** — check-pass fixes: bookings no longer counted in the Ledger "All" total; bookings show "Booked for"; a plain number in a quote is the price (`quote Asha 25000 album mix`); clearer shortcut descriptions; Files screen wording.
 - **2.13.0** — Quick tab with tiles; opens straight to Quick from the app-icon shortcut.
 - **2.12.0** — Board shortcuts and *Customise Board*; bookings (future entries) with start/end times; Google/Apple Calendar reminders; quotations from the quick bar, bookings and the Ledger; links into the app and app-icon shortcuts.
