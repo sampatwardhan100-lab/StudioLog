@@ -5,7 +5,7 @@
 | | Version | Link |
 |---|---|---|
 | **Live app** | 2.14.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.15.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Test version** | 2.16.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -14,6 +14,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 ## What's inside
 - **Quick bar** — type it like a message: `4 hours spent for Asha on Dhun EP` · `client: Asha, project: Dhun EP, 3 hours` · `Asha 8 hours at Rs 800 on 25th Nov`. A preview shows Hours, Client, Project, Rate and Total engineering fees before you save · `Soundcheck 9am to 1pm` · `Add ₹900 cab reimbursement to Asha` · `discount Rs 500` · `note:` for entries to finish later.
 - **Rate card per profile** — each profile (you, your studio, any business) has its own services: name, invoice wording, the words you type for it (any language, e.g. `dub, dubbing, डबिंग`), rate per hour / song / session / day / minute or flat, and GST (none, +18% on top, or included). Ready-made templates for freelance engineers, recording studios, rehearsal spaces, dubbing/post, teachers and general freelancers.
+- **Projects** — each project is billed *Hourly* (default), as a *Flat deal* or *Not billed*. Hours are always tracked; for a deal you see value at your rates vs the deal and your real hourly rate. Advance / part invoices, then *bill the deal* (optionally listing the hours) or *bill the hours instead*. Project rates per service. Type `flat deal Rs 25000 for Asha on Dhun EP` to set one up. More → Projects.
 - **Signature** — draw, type or upload your signature once; it's printed above “Authorised signatory” on every invoice, quotation and credit note.
 - **Rates** — a default engineering fee in Settings; a rate you type once (`at Rs 1000`) is kept for that project (or that client) until you change it. Settings → *Saved rates* lists and edits them.
 - **Bookings** — a future date (`tomorrow`, `next Friday`, `in 3 days`) saves a *Booked* entry. It doesn't count in totals until you confirm it happened.
@@ -30,7 +31,8 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
-- **2.15.0** (test) — rate card per profile with your own words, units and GST; quick bar picks the service and shows GST in the preview; per-song / per-day / flat services; invoices group lines by service and turn on GST automatically; project and client rates per service; Hindi/Marathi hours (घंटे, तास); signature pad (draw / type / upload) printed on PDFs.
+- **2.16.0** (test) — projects with Hourly / Flat deal / Not billed; deal vs hours, effective hourly rate, planned hours; advance invoices; bill the deal with hours listed, or bill the hours instead; project rates per service; Projects list in More.
+- **2.15.0** — rate card per profile with your own words, units and GST; quick bar picks the service and shows GST in the preview; per-song / per-day / flat services; invoices group lines by service and turn on GST automatically; project and client rates per service; Hindi/Marathi hours (घंटे, तास); signature pad (draw / type / upload) printed on PDFs.
 - **2.14.0** — quick bar understands “4 hours spent for *client* on *project*” in any order, including new clients; clear preview card with the rate used; default engineering fee plus remembered project and client rates; changing an invoiced entry back to Unbilled (or deleting it) now takes it off the invoice and recalculates; tidier form boxes on iPhone; pop-ups no longer pile up over panels.
 - **2.13.1** — check-pass fixes: bookings no longer counted in the Ledger "All" total; bookings show "Booked for"; a plain number in a quote is the price (`quote Asha 25000 album mix`); clearer shortcut descriptions; Files screen wording.
 - **2.13.0** — Quick tab with tiles; opens straight to Quick from the app-icon shortcut.

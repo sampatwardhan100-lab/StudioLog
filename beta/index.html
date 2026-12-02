@@ -459,7 +459,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.15.0';
+const APP_VERSION = '2.16.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1218,6 +1218,7 @@ function openMore() {
       ${item('go', 'files', '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', 'Files', 'Old PDFs, receipts and contracts — all in one place')}
       ${item('go', 'reports', '<path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>', 'Reports', 'Billed vs received, GST, TDS, CA pack')}
       ${item('go', 'settings', '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', 'Settings', 'Business details, invoice design, backup')}
+      ${item('projects', '', '<path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/>', 'Projects', 'Hourly, flat deals, hours vs price, invoices')}
       ${item('packages', '', '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>', 'Packages', packages().length ? `${packages().length} · kept-apart groups like old data` : 'Keep old or side work apart')}
       ${item('profiles', '', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', 'Profiles', `Open now: ${esc(activeProfile().name)}`)}
     </div>
@@ -1288,6 +1289,212 @@ document.addEventListener('pointerup', swEnd); document.addEventListener('pointe
 
 
 /* ============================ Board overview, slices, packages, selection ============================ */
+/* ============ PROJECTS — billing mode per project ============
+   hourly (default): entries carry their own fees.
+   deal: one "project fee" entry holds the price; sessions keep hours + rate but add ₹0, so nothing counts twice.
+   none: hours tracked only. Settings live in settings.projects keyed by projKey(client, project). */
+const PJ_MODES = { hourly: 'Hourly', deal: 'Flat deal', none: 'Not billed' };
+const projCfg = (key) => (S.settings.projects || {})[key] || null;
+const projMode = (clientId, project) => (project && clientId ? projCfg(projKey(clientId, project))?.mode : '') || 'hourly';
+const entrySvc = (e) => serviceOf(e.task) || defaultService();
+const entryValue = (e) => (e.type === 'session' ? entryFee(entrySvc(e), e.hours, e.rate, e.qty, e.discount) : +e.amount || 0);
+/* make a session's amount follow its project's billing mode */
+function dealAdjust(e) {
+  if (!e || e.type !== 'session' || BILLED(e)) return e;
+  const m = projMode(e.clientId, e.project);
+  if (m === 'deal' || m === 'none') { e.inDeal = m; e.amount = 0; }
+  else if (e.inDeal) { delete e.inDeal; e.amount = entryValue(e); }
+  return e;
+}
+function projectEntries(key) { return S.entries.filter((e) => e.project && projKey(e.clientId, e.project) === key); }
+function projectStats(key) {
+  const es = projectEntries(key); const live = es.filter((e) => e.status !== 'Later' && e.status !== 'Booked');
+  const ses = live.filter((e) => e.type === 'session'); const deal = es.filter((e) => e.dealFor === key);
+  const by = new Map(); ses.forEach((e) => { const sv = entrySvc(e); const g = by.get(sv.label) || { label: sv.label, h: 0, q: 0, v: 0, unit: svcUnit(sv) }; g.h += +e.hours || 0; g.q += +e.qty || 0; g.v += entryValue(e); by.set(sv.label, g); });
+  const dates = es.map((e) => e.date).sort();
+  return {
+    es, n: es.length, hours: round2(sum(ses, (e) => e.hours)), value: round2(sum(ses, entryValue)), by: [...by.values()].sort((a, b) => b.v - a.v),
+    billed: round2(sum(live.filter(BILLED), (e) => e.amount)), unbilled: round2(sum(live.filter((e) => e.status === 'Unbilled'), (e) => e.amount)),
+    deal: round2(sum(deal, (e) => e.amount)), dealBilled: round2(sum(deal.filter(BILLED), (e) => e.amount)), dealEntries: deal,
+    booked: es.filter((e) => e.status === 'Booked').length, first: dates[0] || '', last: dates[dates.length - 1] || '',
+    clientId: es[0]?.clientId || key.split('::')[0], name: es.find((e) => e.project)?.project || projCfg(key)?.name || key.split('::')[1]
+  };
+}
+/* change a project's billing; returns the ops so callers can undo */
+function setProjectMode(key, mode, price, o = {}) {
+  const st0 = projectStats(key); const cfg = { ...(projCfg(key) || {}), name: st0.name, clientId: st0.clientId, mode };
+  if (mode === 'deal' && price != null) cfg.price = round2(price);
+  if (o.budget !== undefined) cfg.budget = o.budget || undefined;
+  putSettings((st) => { st.projects = { ...(st.projects || {}), [key]: cfg }; });
+  const ops = [];
+  // sessions follow the new mode
+  st0.es.filter((e) => e.type === 'session' && !BILLED(e)).forEach((e) => { const x = dealAdjust({ ...e }); if (x.amount !== e.amount || x.inDeal !== e.inDeal) ops.push({ col: 'entries', obj: x }); });
+  const open = st0.dealEntries.filter((e) => !BILLED(e));
+  if (mode === 'deal') {
+    const target = round2((cfg.price || 0) - st0.dealBilled - sum(open.filter((e) => !e.dealBalance), (e) => e.amount));
+    const bal = open.find((e) => e.dealBalance) || (o.useEntry && { ...o.useEntry });
+    if (bal) ops.push({ col: 'entries', obj: { ...bal, dealFor: key, dealBalance: true, amount: Math.max(0, target) } });
+    else if (target > 0) ops.push({ col: 'entries', obj: { id: newId(), type: 'flat', date: todayISO(), clientId: st0.clientId, status: 'Unbilled', invoiceId: null, settledAt: null, project: st0.name, task: '', hours: 0, rate: 0, amount: target, description: `Project fee — ${st0.name}`, dealFor: key, dealBalance: true, source: 'project' } });
+  } else open.forEach((e) => ops.push({ col: 'entries', id: e.id, del: true }));
+  if (ops.length) commit(ops);
+  return ops;
+}
+
+const entryGstMode = (e) => (e.type === 'session' ? (serviceOf(e.task)?.gst || 'none') : e.type === 'flat' ? (defaultService()?.gst || 'none') : 'none');
+
+/* ---------- Projects list ---------- */
+function allProjectKeys() {
+  const m = new Map();
+  S.entries.forEach((e) => { if (!e.project || !e.clientId) return; const k = projKey(e.clientId, e.project); const g = m.get(k) || { key: k, last: '' }; if ((e.date || '') > g.last) g.last = e.date; m.set(k, g); });
+  Object.keys(S.settings.projects || {}).forEach((k) => { if (!m.has(k)) m.set(k, { key: k, last: '' }); });
+  return [...m.values()].sort((a, b) => b.last.localeCompare(a.last));
+}
+function openProjects() {
+  let tab = 'active', q = '';
+  const w = openSheet(`${sheetHead('Projects', 'Billing, hours and invoices per project')}
+    <input class="inp" id="pjQ" placeholder="Search projects or clients" style="height:44px">
+    <div class="seg mt-3" id="pjTab"><button class="on" data-t="active">Active</button><button data-t="done">Done</button><button data-t="all">All</button></div>
+    <div id="pjList" class="mt-3"></div>`);
+  const draw = () => {
+    const rows = allProjectKeys().map((g) => ({ ...g, cfg: projCfg(g.key), st: projectStats(g.key) }))
+      .filter((r) => (tab === 'all' || (tab === 'done') === !!r.cfg?.done) && (!q || `${r.st.name} ${clientName(r.st.clientId)}`.toLowerCase().includes(q)));
+    $('#pjList', w).innerHTML = rows.length ? `<div class="card overflow-hidden">${rows.slice(0, 120).map((r) => { const m = r.cfg?.mode || 'hourly'; const money = m === 'deal' ? `${inr(r.st.deal)} deal` : m === 'none' ? 'not billed' : r.st.unbilled ? `${inr(r.st.unbilled)} unbilled` : inr(r.st.billed);
+      return `<button class="row" style="min-height:60px;gap:10px" data-act="openProject" data-k="${esc(r.key)}"><span class="flex-1 min-w-0 text-left"><span class="block font-semibold truncate">${esc(r.st.name)}</span><span class="block text-[12px] mute truncate">${esc(clientName(r.st.clientId))} · <span class="num">${hrs(r.st.hours)}</span>${r.last ? ' · ' + fmtDate(r.last) : ''}</span></span>
+        <span class="text-right flex-none"><span class="block num font-semibold text-[14px]">${money}</span><span class="block text-[11.5px] mute">${PJ_MODES[m]}</span></span></button>`; }).join('')}</div>` : '<div class="card empty"><div class="text-[14px] mute">No projects here yet. Add a project name when you log, e.g. “3h for Asha on Dhun EP”.</div></div>';
+  };
+  $('#pjQ', w).oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(); };
+  $('#pjTab', w).onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; $$('#pjTab button', w).forEach((x) => x.classList.toggle('on', x === b)); draw(); };
+  w.addEventListener('click', (e) => { if (e.target.closest('[data-act=openProject]')) closeSheet(w); });
+  draw();
+}
+
+/* ---------- one project ---------- */
+function openProject(key) {
+  const w = openSheet(`<div id="pjBody"></div>`);
+  const body = $('#pjBody', w);
+  const draw = () => {
+    const st = projectStats(key); const cfg = projCfg(key) || {}; const m = cfg.mode || 'hourly'; const c = client(st.clientId);
+    const stat = (l, v, sub) => `<div class="well px-3 py-2"><div class="lbl">${l}</div><div class="num text-[15px] font-semibold mt-0.5">${v}</div>${sub ? `<div class="text-[11.5px] mute">${sub}</div>` : ''}</div>`;
+    const eff = st.hours ? Math.round(st.deal / st.hours) : 0;
+    const left = round2(st.deal - st.dealBilled);
+    const budget = +cfg.budget || 0; const pct = budget ? Math.min(100, Math.round((st.hours / budget) * 100)) : 0;
+    const prates = Object.entries(S.settings.projectRates || {}).filter(([k, r]) => k === rateKey(st.name) || k.startsWith(rateKey(st.name) + '|')).filter(([, r]) => !r.clientId || r.clientId === st.clientId);
+    body.innerHTML = `${sheetHead(esc(st.name), `${esc(c?.name || 'No client')}${st.first ? ` · ${fmtDate(st.first)}${st.last !== st.first ? ' – ' + fmtDate(st.last) : ''}` : ''}${cfg.done ? ' · done' : ''}`)}
+      <div class="lbl mb-2">How it’s billed</div>
+      <div class="seg" id="pjMode">${Object.entries(PJ_MODES).map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-m="${k}">${l}</button>`).join('')}</div>
+      <div class="text-[12.5px] mute mt-2 leading-relaxed">${m === 'hourly' ? 'Each session is billed at its rate. Hours × rate add up as you log.' : m === 'deal' ? 'One agreed price for the whole project. Sessions are still logged with hours — they don’t add to what you bill.' : 'Hours are tracked for your records only — nothing is billed.'}</div>
+      ${m === 'deal' ? `<div class="grid grid-cols-2 gap-2 mt-3"><div><label class="fl">Deal price ₹</label><input class="inp num" id="pjPrice" type="number" inputmode="decimal" value="${esc(cfg.price ?? st.deal ?? '')}"></div><div><label class="fl">Hours planned <span class="mute font-normal">· optional</span></label><input class="inp num" id="pjBudget" type="number" inputmode="decimal" value="${esc(cfg.budget || '')}"></div></div>
+        <button class="btn btn-sm mt-2" data-p="price">Save price</button>` : `<div class="mt-3"><label class="fl">Hours planned <span class="mute font-normal">· optional</span></label><input class="inp num" id="pjBudget" type="number" inputmode="decimal" value="${esc(cfg.budget || '')}" style="max-width:180px"></div>`}
+      ${budget ? `<div class="mt-3"><div class="flex justify-between text-[12.5px] mute"><span>${hrs(st.hours)} of ${hrs(budget)} planned</span><span>${pct}%</span></div><div class="bar mt-1"><i style="width:${pct}%;${st.hours > budget ? 'background:var(--rose)' : ''}"></i></div></div>` : ''}
+      <div class="grid grid-cols-2 gap-2 mt-4">
+        ${stat('Hours logged', hrs(st.hours), st.booked ? `${st.booked} booked ahead` : '')}
+        ${stat('Value at your rates', inr(st.value), m === 'hourly' ? '' : 'for comparison')}
+        ${m === 'deal' ? stat('Deal', inr(st.deal), st.hours ? `≈ ${inr(eff)}/hr so far` : '') + stat('Left to bill', inr(left), st.dealBilled ? `${inr(st.dealBilled)} billed` : '') : stat('Unbilled', inr(st.unbilled)) + stat('Billed', inr(st.billed))}
+      </div>
+      ${m === 'deal' && st.hours && st.value ? `<div class="text-[12.5px] mt-2 ${st.value > st.deal ? '' : 'mute'}" style="${st.value > st.deal ? 'color:var(--amber)' : ''}">${st.value > st.deal ? `Hours at your rates are worth ${inr(st.value - st.deal)} more than the deal.` : `The deal is ${inr(st.deal - st.value)} more than the hours at your rates.`}</div>` : ''}
+      ${st.by.length ? `<div class="lbl mt-4 mb-2">By service</div><div class="card overflow-hidden">${st.by.map((g) => `<div class="row" style="min-height:44px"><span class="flex-1">${esc(g.label)}</span><span class="num text-[13px] mute">${g.unit === 'hr' ? hrs(g.h) : `${g.q} ${UNIT_SHORT[g.unit]}${g.q === 1 ? '' : 's'}`}</span><span class="num font-semibold w-24 text-right">${inr(g.v)}</span></div>`).join('')}</div>` : ''}
+      <div class="lbl mt-4 mb-2">Rates for this project</div>
+      ${prates.length ? `<div class="card overflow-hidden">${prates.map(([k, r]) => `<div class="row" style="min-height:48px;gap:8px"><span class="flex-1">${esc(r.service || 'All services')}</span><button class="btn btn-sm num" data-act="rateEdit" data-k="${esc(k)}">${inr(r.rate)}</button><button class="btn btn-sm px-0" style="width:40px" data-act="rateDel" data-k="${esc(k)}" aria-label="Remove">✕</button></div>`).join('')}</div>` : '<div class="text-[12.5px] mute">Uses the rate card. Set a special rate for this project below — it’s kept until you change it.</div>'}
+      <button class="btn btn-sm mt-2" data-p="rate">+ Project rate</button>
+      <div class="space-y-2 mt-5">
+        ${m !== 'none' ? `<button class="btn btn-amber w-full" data-p="invoice">${m === 'deal' ? (left > 0.5 ? `Invoice the project · ${inr(left)}` : 'Invoice (deal fully billed)') : `Invoice unbilled · ${inr(st.unbilled)}`}</button>` : ''}
+        ${m === 'deal' && left > 0.5 ? `<button class="btn w-full" data-p="advance">Advance / part invoice…</button>` : ''}
+        <button class="btn w-full" data-p="quote">Quotation for this project</button>
+        <button class="btn w-full" data-p="ledger">See ${st.n} entries</button>
+        <button class="btn btn-ghost w-full" data-p="done">${cfg.done ? 'Mark as active again' : 'Mark project as done'}</button>
+      </div>`;
+  };
+  const st0 = () => projectStats(key);
+  body.addEventListener('click', async (e) => {
+    const mb = e.target.closest('[data-m]');
+    if (mb) {
+      const m = mb.dataset.m; const st = st0(); const cfg = projCfg(key) || {}; if ((cfg.mode || 'hourly') === m) return;
+      if (m === 'deal') {
+        const v = prompt(`Agreed price for ${st.name} (₹, before GST)`, cfg.price || Math.round(st.value) || ''); if (v == null) return; const price = toNum(v); if (!(price > 0)) return toast('Enter the deal price.', { kind: 'warn' });
+        setProjectMode(key, 'deal', price); toast(`Flat deal set · <b class="num">${inr(price)}</b><br><span class="mute">Sessions keep their hours; only the deal is billed.</span>`, { timeout: 6000 });
+      } else {
+        if ((cfg.mode || 'hourly') === 'deal' && st.dealBilled > 0.5 && !(await confirmSheet('Switch billing?', `${inr(st.dealBilled)} of the deal is already invoiced — that stays. The unbilled part of the deal is removed and sessions go back to their own rates.`, 'Switch'))) return;
+        setProjectMode(key, m); toast(m === 'hourly' ? 'Back to hourly — sessions are billed at their rates.' : 'Hours are tracked only — nothing billed.', { kind: 'info' });
+      }
+      draw(); return;
+    }
+    const p = e.target.closest('[data-p]')?.dataset.p; if (!p) return;
+    const st = st0(); const cfg = projCfg(key) || {};
+    if (p === 'price') { const price = toNum($('#pjPrice', w).value); if (!(price > 0)) return toast('Enter the deal price.', { kind: 'warn' }); if (price < st.dealBilled) return toast(`${inr(st.dealBilled)} is already billed — the price can’t be lower.`, { kind: 'warn' }); setProjectMode(key, 'deal', price, { budget: toNum($('#pjBudget', w).value) }); toast('Deal price saved.'); draw(); }
+    if (p === 'rate') projectRateSheet(key, draw);
+    if (p === 'quote') { closeSheet(w); const d = newDocDraft({ type: 'quote', clientId: st.clientId }); d.projectName = st.name;
+      if ((cfg.mode || 'hourly') === 'deal') d.lines = [{ id: newId(), kind: 'flat', desc: `${defaultService()?.invoice || S.settings.chargeLabel || 'Professional Fees'} — ${st.name}`, sac: S.settings.business?.sac || '', qty: '', unit: 'NA', rate: '', amount: cfg.price || st.deal, entryIds: [] }];
+      setTimeout(() => openDocEditor({ draft: d }), 60); }
+    if (p === 'ledger') { closeSheet(w); S.filters = { client: st.clientId, status: '', type: '', project: key, view: '', range: 'all', from: '', to: '' }; S.scroll.ledger = 0; go('ledger'); }
+    if (p === 'done') { putSettings((x) => { x.projects = { ...(x.projects || {}), [key]: { ...(projCfg(key) || { name: st.name, clientId: st.clientId, mode: 'hourly' }), done: !cfg.done || undefined } }; }); draw(); }
+    if (p === 'invoice') projectInvoice(key, w);
+    if (p === 'advance') projectAdvance(key, w);
+  });
+  body.addEventListener('change', (e) => { if (e.target.id === 'pjBudget' && (projCfg(key)?.mode || 'hourly') !== 'deal') { putSettings((x) => { const st = projectStats(key); x.projects = { ...(x.projects || {}), [key]: { ...(projCfg(key) || { name: st.name, clientId: st.clientId, mode: 'hourly' }), budget: toNum(e.target.value) || undefined } }; }); draw(); } });
+  draw();
+}
+function projectRateSheet(key, after) {
+  const st = projectStats(key); const list = services().filter((x) => !x.hidden);
+  const w = openSheet(`${sheetHead('Project rate', esc(st.name))}
+    <div><label class="fl">Service</label><select class="inp" id="prS">${list.map((x) => `<option value="${esc(x.label)}">${esc(x.label)} · now ${inr(rateFor(client(st.clientId), x.label, st.name))}/${UNIT_SHORT[svcUnit(x)]}</option>`).join('')}</select></div>
+    <div class="mt-3"><label class="fl">Rate for this project ₹</label><input class="inp num" id="prR" type="number" inputmode="decimal"></div>
+    <div class="text-[12px] mute mt-2">Used for new entries of this service on ${esc(st.name)}. Already-logged entries keep their rate.</div>
+    <button class="btn btn-amber w-full mt-4" id="prSave">Save</button>`);
+  $('#prSave', w).onclick = () => {
+    const label = $('#prS', w).value; const rate = toNum($('#prR', w).value); if (!(rate > 0)) return toast('Enter a rate.', { kind: 'warn' });
+    const sv = serviceOf(label); const k = rateKey(st.name) + '|' + rateKey(label);
+    putSettings((x) => { x.projectRates = { ...(x.projectRates || {}), [k]: { rate, clientId: st.clientId, name: st.name, service: label } }; });
+    closeSheet(w); toast(`${esc(label)} on ${esc(st.name)}: ${inr(rate)}/${UNIT_SHORT[svcUnit(sv)]}.`); after?.();
+  };
+}
+/* invoice a project: hourly → its unbilled entries; deal → bill the deal (hours listed or not) or the hours instead */
+function projectInvoice(key, sheet) {
+  const st = projectStats(key); const m = projCfg(key)?.mode || 'hourly';
+  const unb = st.es.filter((e) => e.status === 'Unbilled' && counts(e));
+  if (m === 'hourly') { if (!unb.length) return toast('Nothing unbilled on this project.', { kind: 'info' }); closeSheet(sheet); setTimeout(() => openDocEditor({ type: 'invoice', clientId: st.clientId, entryIds: unb.map((e) => e.id) }), 60); return; }
+  const dealOpen = unb.filter((e) => e.dealFor === key); const ses = unb.filter((e) => e.type === 'session'); const other = unb.filter((e) => e.type === 'expense');
+  if (!dealOpen.length) return toast('The deal is fully billed.', { kind: 'info' });
+  const hrsTxt = st.by.map((g) => `${g.label} ${g.unit === 'hr' ? hrs(g.h) : g.q + ' ' + UNIT_SHORT[g.unit]}`).join(' · ');
+  const sesValue = round2(sum(ses, entryValue));
+  const w = openSheet(`${sheetHead('Invoice the project', esc(st.name))}
+    <div class="grid gap-2">
+      <button class="row card" style="min-height:64px" data-b="deal"><span class="flex-1 text-left"><span class="block font-semibold">Bill the deal · ${inr(sum(dealOpen, (e) => e.amount))}</span><span class="block text-[12px] mute">One line for the agreed price${other.length ? ' + reimbursements' : ''}</span></span></button>
+      <label class="flex items-center gap-3 px-1" style="min-height:44px"><input type="checkbox" id="pjHrs" checked style="width:20px;height:20px;accent-color:var(--accent)"><span class="text-[14px]">Show the hours worked on the invoice <span class="mute">(${esc(hrsTxt || 'none yet')})</span></span></label>
+      <button class="row card" style="min-height:64px" data-b="hours"><span class="flex-1 text-left"><span class="block font-semibold">Bill the hours instead · ${inr(sesValue)}</span><span class="block text-[12px] mute">Switches the project to hourly and bills each session at its rate</span></span></button>
+    </div>`);
+  w.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-b]')?.dataset.b; if (!b) return;
+    if (b === 'hours') { setProjectMode(key, 'hourly'); closeSheet(w); closeSheet(sheet); const ids = projectStats(key).es.filter((x) => x.status === 'Unbilled' && counts(x)).map((x) => x.id); setTimeout(() => openDocEditor({ type: 'invoice', clientId: st.clientId, entryIds: ids }), 80); return; }
+    const showHrs = $('#pjHrs', w).checked;
+    const d = newDocDraft({ type: 'invoice', clientId: st.clientId, entryIds: [...dealOpen, ...other].map((x) => x.id) });
+    const dl = d.lines.find((l) => l.kind === 'flat' && (l.entryIds || []).some((id) => dealOpen.some((x) => x.id === id)));
+    if (dl) dl.entryIds = [...dl.entryIds, ...ses.map((x) => x.id)];   // the sessions ride along, so they're marked invoiced too
+    d.projectName = st.name; if (st.first) { d.dateFrom = st.first; d.dateTo = st.last !== st.first ? st.last : ''; }
+    if (showHrs && st.hours) d.notes = [`Hours worked: ${hrs(st.hours)} — ${hrsTxt}`, d.notes].filter(Boolean).join('\n');
+    closeSheet(w); closeSheet(sheet); setTimeout(() => openDocEditor({ draft: d }), 80);
+  });
+}
+function projectAdvance(key, sheet) {
+  const st = projectStats(key); const left = round2(st.deal - st.dealBilled);
+  const w = openSheet(`${sheetHead('Advance / part invoice', `${esc(st.name)} · ${inr(left)} left to bill`)}
+    <div class="hscroll">${[25, 30, 50, 70, 100].map((p) => `<button class="chip ${p === 50 ? 'on' : ''}" data-pc="${p}">${p}%</button>`).join('')}</div>
+    <div class="mt-3"><label class="fl">Amount ₹</label><input class="inp num" id="advA" type="number" inputmode="decimal" value="${Math.round(left / 2)}"></div>
+    <div class="mt-3"><label class="fl">Line on the invoice</label><input class="inp" id="advD" value="Advance (50%) — ${esc(st.name)}"></div>
+    <button class="btn btn-amber w-full mt-4" id="advGo">Make the invoice</button>
+    <div class="text-[12px] mute mt-2">The rest stays on the project as “left to bill”.</div>`);
+  w.addEventListener('click', (e) => { const c = e.target.closest('[data-pc]'); if (!c) return; $$('[data-pc]', w).forEach((x) => x.classList.toggle('on', x === c)); const pc = +c.dataset.pc; $('#advA', w).value = Math.round(left * pc / 100); $('#advD', w).value = `${pc === 100 ? 'Project fee' : `Advance (${pc}%)`} — ${st.name}`; });
+  $('#advGo', w).onclick = () => {
+    const a = round2(toNum($('#advA', w).value)); if (!(a > 0) || a > left + 0.5) return toast(`Enter up to ${inr(left)}.`, { kind: 'warn' });
+    const bal = st.dealEntries.find((x) => x.dealBalance && !BILLED(x)); if (!bal) return toast('Nothing left to bill on the deal.', { kind: 'info' });
+    const adv = { id: newId(), type: 'flat', date: todayISO(), clientId: st.clientId, status: 'Unbilled', invoiceId: null, settledAt: null, project: st.name, task: '', hours: 0, rate: 0, amount: a, description: $('#advD', w).value.trim() || `Advance — ${st.name}`, dealFor: key, source: 'project' };
+    const ops = [{ col: 'entries', obj: adv }];
+    if (a >= bal.amount - 0.5) ops.push({ col: 'entries', id: bal.id, del: true }); else ops.push({ col: 'entries', obj: { ...bal, amount: round2(bal.amount - a) } });
+    commit(ops);
+    const d = newDocDraft({ type: 'invoice', clientId: st.clientId, entryIds: [adv.id] }); d.projectName = st.name;
+    closeSheet(w); closeSheet(sheet); setTimeout(() => openDocEditor({ draft: d }), 80);
+  };
+}
+
 function projLabel(key) {
   const [cid, p] = key.split('::'); const e = S.entries.find((x) => projKey(x.clientId, x.project) === key);
   return `${e?.project || p}${cid ? ' · ' + clientName(cid) : ''}`;
@@ -1362,6 +1569,7 @@ function openSlice(kind, key) {
     <div class="lbl mt-4 mb-2">All time · everything</div>
     <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(A.value))}${stat('Hours', hrs(A.hours))}${stat('Unbilled', inr(A.unbilled))}${stat('Invoiced/paid', inr(A.billed))}</div>
     <div class="space-y-2 mt-5">
+      ${kind === 'project' ? `<button class="btn btn-amber w-full" data-x="proj">Project billing & invoice</button>` : ''}
       <button class="btn w-full" data-x="see">See ${A.count} entries in the Ledger</button>
       <button class="btn w-full" data-x="pkg">Put all ${A.count} into a package…</button>
       <button class="btn w-full ${hidden ? '' : 'btn-danger'}" data-x="hide">${hidden ? 'Show on the Board again' : `Hide this ${kind} from the Board`}</button>
@@ -1369,6 +1577,7 @@ function openSlice(kind, key) {
   w.addEventListener('click', (e) => {
     const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return;
     const ids = S.entries.filter(pred).map((e) => e.id);
+    if (x === 'proj') { closeSheet(w); setTimeout(() => openProject(key), 60); return; }
     if (x === 'see') { closeSheet(w); S.filters = { client: kind === 'client' ? key : '', status: '', type: '', project: kind === 'project' ? key : '', view: '', range: 'all', from: '', to: '' }; S.scroll.ledger = 0; go('ledger'); }
     if (x === 'pkg') { closeSheet(w); pickPackage(ids); }
     if (x === 'hide') {
@@ -2945,6 +3154,9 @@ function describe(p) {
     const g = gstSplit(sv, amt);
     const willSave = p.rate != null && p.amount == null && (() => { const was = resolveRate(c, p.task, p.project); return was.rate !== +p.rate; })();
     const feeWord = sv.def && /engineer/i.test(S.settings.chargeLabel || 'engineer') ? 'engineering fees' : 'fees';
+    const pm = projMode(c?.id, p.project);
+    if (pm !== 'hourly') return `<div class="pv"><div class="pvh">${when} · ${esc(sv.label)}</div><dl>${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty}</span>`)}${row('Client', clientTxt)}${row('Project', `${esc(p.project)} <span class="new">${PJ_MODES[pm]}</span>`)}</dl>
+      <div class="pvt"><span>${pm === 'deal' ? 'Included in the flat deal' : 'Tracked — not billed'}</span><b class="num">₹0</b></div><div class="pvn">Value at your rates: ${inr(amt)} — shown on the project.</div></div>`;
     return `<div class="pv"><div class="pvh">${when} · ${esc(sv.label)}</div><dl>
       ${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty} ${UNIT_SHORT[svcUnit(sv)]}${qty > 1 ? 's' : ''}</span>${p.hours ? ` <span class="mute font-normal">· ${hrs(p.hours)} tracked</span>` : ''}`)}${row('Client', clientTxt)}${row('Project', esc(p.project))}${row('Slots', segTxt)}
       ${row('Rate', `<span class="num">${inr(r.rate)}/${UNIT_SHORT[svcUnit(sv)]}</span> <span class="mute font-normal">· ${RATE_SRC[r.src]}</span>`)}${p.discount ? row('Discount', `<span class="num">−${inr(p.discount)}</span>`) : ''}${g.gst ? row(g.mode === 'incl' ? 'GST incl.' : `GST ${g.r}%`, `<span class="num">${g.mode === 'incl' ? '' : '+'}${inr(g.gst)}</span>`) : ''}</dl>
@@ -3009,14 +3221,20 @@ function quickLog(text) {
     else { e.rate = p.rate ?? rateFor(c, e.task, e.project); e.discount = round2(p.discount || 0); e.amount = entryFee(sv, e.hours, e.rate, e.qty, e.discount); }
     e.description = p.times || '';
     Object.assign(e, times);
-  } else { e.amount = round2(p.amount); e.description = p.description || (p.type === 'flat' ? 'Flat fee' : 'Reimbursement'); if (p.task && p.type === 'flat') e.task = p.task; }
+  } else { e.amount = round2(p.amount); e.description = p.description || (p.type === 'flat' ? 'Flat fee' : 'Reimbursement'); if (p.task && p.type === 'flat') e.task = p.task; if (p.type === 'flat' && p.project) e.project = p.project; }
   if (future) e.status = 'Booked';
+  dealAdjust(e);
+  // "flat deal ₹25,000 for Kabir on Midnight EP" makes Midnight EP a flat-deal project
+  const makeDeal = e.type === 'flat' && e.project && /\b(?:deal|project\s+fee|package|lump\s*sum|fixed|whole\s+project)\b/i.test(text) && projMode(c.id, e.project) === 'hourly';
+  if (makeDeal) { e.dealFor = projKey(c.id, e.project); e.dealBalance = true; if (!/project fee/i.test(e.description)) e.description = `Project fee — ${e.project}`; }
   ops.push({ col: 'entries', obj: e });
   const rateNote = p.rate != null ? rememberRateOps(ops, e, null) : '';
   commit(ops);
+  if (makeDeal) { putSettings((st) => { st.projects = { ...(st.projects || {}), [e.dealFor]: { name: e.project, clientId: c.id, mode: 'deal', price: e.amount } }; }); setProjectMode(e.dealFor, 'deal', e.amount, { useEntry: e });
+    toast(`<b>${esc(e.project)}</b> is a flat deal · <b class="num">${inr(e.amount)}</b><br><span class="mute">Hours you log for it are tracked, not billed again.</span>`, { timeout: 8000, actions: [{ label: 'Open project', fn: () => openProject(e.dealFor) }] }); return true; }
   if (future) { bookedToast(e, created ? c : null); return true; }
   const what = e.type === 'session' ? (e.qty ? `<span class="num">${e.qty}×</span> ${esc(e.task)}${e.hours ? ` · ${hrs(e.hours)}` : ''}` : `<span class="num">${hrs(e.hours)}</span> ${esc(e.task)}`) : esc(e.description);
-  toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${inr(e.amount)}</b>${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
+  toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
     timeout: 7000,
     actions: [
       { label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === e.id) || e) },
@@ -3044,7 +3262,7 @@ function openEntryModal(entry, opts = {}) {
         <select class="inp" name="clientId"><option value="">Select client…</option>${clients.map((c) => `<option value="${c.id}" ${e.clientId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new" ${!e.clientId && e._newClientName ? 'selected' : ''}>＋ New client…</option></select>
         <input class="inp mt-2 ${!e.clientId && e._newClientName ? '' : 'hidden'}" name="newClient" placeholder="New client name" value="${esc(e._newClientName || '')}">
       </div>
-      <div data-for="session"><label class="fl">Project / track</label><input class="inp" name="project" value="${esc(e.project)}" placeholder="e.g. Pretty Child"></div>
+      <div data-for="session"><label class="fl">Project / track</label><input class="inp" name="project" value="${esc(e.project)}" placeholder="e.g. Pretty Child"><button type="button" class="text-[12.5px] font-semibold mt-1 hidden" style="color:var(--accent-ink);min-height:32px" id="pjLink"></button></div>
       <div data-for="session"><label class="fl">Service</label><div class="hscroll" id="taskChips">${[...services().filter((x) => !x.hidden || x.label === e.task), ...(e.task && !serviceOf(e.task) ? [mkSvc(e.task)] : [])].map((x) => `<button type="button" class="chip ${(e.task || defaultService().label) === x.label ? 'on' : ''}" data-task="${esc(x.label)}">${esc(x.label)}</button>`).join('')}</div><div class="text-[12px] mute mt-1" id="svcNote"></div></div>
       <div data-for="session" class="grid grid-cols-2 gap-2" id="qtyRow">
         <div><label class="fl" id="qtyLbl">Qty</label><input class="inp num" name="qty" type="number" step="1" min="1" inputmode="numeric" value="${esc(e.qty || 1)}"></div>
@@ -3083,8 +3301,16 @@ function openEntryModal(entry, opts = {}) {
   const calc = () => {
     const sv = curSvc();
     const t = type === 'session' ? entryFee(sv, toNum(f.hours.value), toNum(f.rate.value), toNum(f.qty.value), toNum(f.discount.value)) : toNum(f.amount.value);
+    const pm = type === 'session' ? projMode(f.clientId.value, f.project.value.trim()) : 'hourly';
+    if (pm !== 'hourly') { $('#eTotal', w).innerHTML = `₹0 <span class="text-[12px] mute font-normal">${pm === 'deal' ? 'in flat deal' : 'not billed'} · value ${inr(t)}</span>`; return t; }
     const g = type === 'session' ? gstSplit(sv, t) : { gst: 0 };
     $('#eTotal', w).innerHTML = inr(t) + (g.gst ? ` <span class="text-[12px] mute font-normal">${g.mode === 'incl' ? 'incl.' : '+'} GST ${inr(g.gst)}</span>` : ''); return t;
+  };
+  const syncPj = () => {
+    const cid = f.clientId.value; const pr = f.project.value.trim(); const b = $('#pjLink', w);
+    if (!cid || cid === '__new' || !pr || type !== 'session') { b.classList.add('hidden'); return; }
+    const m = projMode(cid, pr); b.classList.remove('hidden'); b.textContent = `Billing: ${PJ_MODES[m]}${m === 'deal' ? ' · ' + inr(projCfg(projKey(cid, pr))?.price || 0) : ''} — project details ›`;
+    b.onclick = () => openProject(projKey(cid, pr));
   };
   const syncSvc = () => {
     const sv = curSvc(); const per = svcPerHour(sv); const u = svcUnit(sv);
@@ -3104,7 +3330,7 @@ function openEntryModal(entry, opts = {}) {
     $('[data-desc-label]', w).textContent = t === 'session' ? 'Notes / times (optional)' : 'Description';
     f.description.placeholder = t === 'session' ? 'Soundcheck 9am–1pm · Show 7:30–10:30' : 'Cab, plugin, food… / Album mix deal';
     if (t === 'session' && !f.rate.value) f.rate.value = rateFor(curClient(), task, f.project.value.trim());
-    syncSvc(); calc();
+    syncSvc(); syncPj(); calc();
   };
   $$('[data-etype]', w).forEach((b) => (b.onclick = () => setType(b.dataset.etype)));
   $('#taskChips', w).addEventListener('click', (ev) => {
@@ -3118,7 +3344,8 @@ function openEntryModal(entry, opts = {}) {
     if (f.clientId.value === '__new') f.newClient.focus();
     if (!rateTouched && type === 'session') { f.rate.value = rateFor(curClient(), task, f.project.value.trim()); calc(); }
   };
-  f.project.onchange = () => { if (!rateTouched && type === 'session') { f.rate.value = rateFor(curClient(), task, f.project.value.trim()); calc(); } };
+  f.project.onchange = () => { if (!rateTouched && type === 'session') f.rate.value = rateFor(curClient(), task, f.project.value.trim()); syncPj(); calc(); };
+  f.project.oninput = syncPj; f.clientId.addEventListener('change', syncPj);
   f.rate.oninput = () => { rateTouched = true; calc(); };
   f.hours.oninput = calc; f.amount.oninput = calc; f.discount.oninput = calc; f.qty.oninput = calc; f.hours2.oninput = () => { f.hours.value = f.hours2.value; calc(); };
   setType(type);
@@ -3162,6 +3389,7 @@ function openEntryModal(entry, opts = {}) {
     if (status === 'Settled' && !obj.settledAt) obj.settledAt = todayISO();
     if (status !== 'Settled') obj.settledAt = null;
     if (!BILLED_ST(status)) obj.invoiceId = null;
+    if (obj.type === 'session' && !BILLED_ST(status)) dealAdjust(obj);
     ops.push({ col: 'entries', obj });
     let syncNote = '';
     if (existing?.invoiceId) { const r = obj.invoiceId ? invoiceSyncOps([obj]) : invoiceSyncOps([], [obj.id]); ops.push(...r.ops); syncNote = r.note; }
@@ -3761,7 +3989,7 @@ function bumpCounter(type, number, st) {
 /* ---------- normalize (reads legacy v1 invoices too) ---------- */
 function legacyLines(d) {
   const label = S.settings.chargeLabel || 'Sound Engineer Charges'; const sac = S.settings.business?.sac || '';
-  const items = d.items || []; const ses = items.filter((i) => i.type === 'session'), flat = items.filter((i) => i.type === 'flat'), exp = items.filter((i) => i.type === 'expense');
+  const items = d.items || []; const ses = items.filter((i) => i.type === 'session' && !i.inDeal), flat = items.filter((i) => i.type === 'flat'), exp = items.filter((i) => i.type === 'expense');
   const lines = [];
   const svOf = (i) => serviceOf(i.task) || defaultService() || mkSvc('x', { def: true });
   const nameOf = (sv) => (sv.def ? sv.invoice || label : svcInvoiceName(sv));
@@ -3909,7 +4137,7 @@ async function mountPreview(el, docOrFn, opts = {}) {
 
 /* ---------- new doc / editor ---------- */
 function linesFromEntries(entries, mode = 'grouped') {
-  const pseudo = { items: entries.map((e) => ({ id: e.id, type: e.type, date: e.date, project: e.project, task: e.task, description: e.description, hours: e.hours, qty: e.qty, rate: e.rate, discount: e.discount || 0, amount: e.amount })), lineMode: mode };
+  const pseudo = { items: entries.map((e) => ({ id: e.id, type: e.type, date: e.date, project: e.project, task: e.task, description: e.description, hours: e.hours, qty: e.qty, rate: e.rate, discount: e.discount || 0, amount: e.amount, inDeal: e.inDeal })), lineMode: mode };
   return legacyLines(pseudo);
 }
 function clientSnap(c) { return c ? { name: c.name || '', address: c.billing || '', gstin: c.gstin || '', pan: c.pan || '', state: c.state || stateFromGstin(c.gstin), email: c.email || '', phone: c.phone || '' } : { name: '', address: '', gstin: '', pan: '', state: '', email: '', phone: '' }; }
@@ -3925,7 +4153,7 @@ function newDocDraft(o = {}) {
     lines: entries.length ? linesFromEntries(entries, st.lineMode || 'grouped') : [{ id: newId(), kind: 'service', desc: `${defaultService()?.invoice || st.chargeLabel || 'Sound Engineer Charges'} @Rs. ${nf0.format(rateFor(c, defaultService()?.label))}`, sac: st.business?.sac || '', qty: 1, unit: 'hrs', rate: c?.rate || st.standardRate || 800, amount: c?.rate || st.standardRate || 800, entryIds: [] }],
     projectName: projects.join(', ').slice(0, 120), dateFrom: dates[0] || '', dateTo: dates.length > 1 && dates[dates.length - 1] !== dates[0] ? dates[dates.length - 1] : '',
     notes: type === 'quote' ? (st.quoteNotes || '') : (st.defaultNotes || ''), terms: type === 'invoice' ? (st.defaultTerms || '') : '',
-    taxMode: entries.some((e) => e.type === 'session' && (serviceOf(e.task)?.gst || 'none') !== 'none') ? 'gst' : st.business?.gstRegistered && st.gstDefault !== false ? 'gst' : (st.gstDefault ? 'gst' : 'none'), gstRate: +st.gstRate || 18, placeOfSupply: c?.state || stateFromGstin(c?.gstin) || st.business?.state || '',
+    taxMode: entries.some((e) => entryGstMode(e) !== 'none') ? 'gst' : st.business?.gstRegistered && st.gstDefault !== false ? 'gst' : (st.gstDefault ? 'gst' : 'none'), gstRate: +st.gstRate || 18, placeOfSupply: c?.state || stateFromGstin(c?.gstin) || st.business?.state || '',
     tdsOn: !!st.tdsDefault, tdsRate: +st.tdsRate || 10, roundOff: !!st.roundOff, payments: [], refId: o.refId || '', refNumber: o.refNumber || ''
   };
 }
@@ -4879,6 +5107,8 @@ const ACTIONS = {
   selStart: () => { S.sel = S.sel ? null : new Set(); render(true); renderSelBar(); },
   selToggle: (d) => { if (!S.sel) return; S.sel.has(d.id) ? S.sel.delete(d.id) : S.sel.add(d.id); if (!S.sel.size) S.sel = null; render(true); renderSelBar(); },
   packages: () => openPackages(),
+  projects: () => openProjects(),
+  openProject: (d) => openProject(d.k),
   invFilter: (d) => { S.invFilter = d.v; S.anim = 'list'; render(true); },
   openInvoice: (d) => openDocView(d.id),
   profiles: () => (S.mode === 'demo' ? toast('Profiles keep studio, live and personal work apart — available once you create an account.', { kind: 'info' }) : openProfiles()),
