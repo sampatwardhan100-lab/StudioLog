@@ -459,7 +459,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.14.0';
+const APP_VERSION = '2.15.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -538,6 +538,58 @@ const mergeSettings = (d = {}) => ({
 });
 const DEFAULT_FOOTER = 'In case of online transactions, please drop a mail to the given id after transfer.';
 
+/* ============ RATE CARD — services per profile (person or organisation) ============
+   Entries keep their `task` (= service label), so older data stays valid.
+   rate null → follows the default fee. unit 'hr' bills hours; other units bill a count. */
+const UNITS = { hr: 'per hour', session: 'per session', song: 'per song', track: 'per track', day: 'per day', halfday: 'per half-day', episode: 'per episode', minute: 'per minute', flat: 'flat' };
+const UNIT_SHORT = { hr: 'hr', session: 'session', song: 'song', track: 'track', day: 'day', halfday: 'half-day', episode: 'episode', minute: 'min', flat: 'job' };
+const GST_MODES = { none: 'No GST', add: '+ GST on top', incl: 'GST included' };
+const svcId = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'svc';
+const mkSvc = (label, o = {}) => ({ id: svcId(label), label, invoice: '', words: '', rate: null, unit: 'hr', gst: 'none', def: false, ...o });
+function derivedServices(st) {
+  return TASKS.map((t) => mkSvc(t, { def: t === 'Sound Engineering', rate: t === 'Facility Booking' ? (+st.facilityRate || 2800) : null }));
+}
+function services() { const st = S.settings; return Array.isArray(st.services) && st.services.length ? st.services : derivedServices(st); }
+const defaultService = () => { const l = services(); return l.find((x) => x.def) || l[0]; };
+function serviceOf(label) { const n = String(label || '').toLowerCase().trim(); if (!n) return null; return services().find((x) => x.label.toLowerCase() === n) || null; }
+const svcOwnRate = (sv) => !!sv && !sv.def && +sv.rate > 0;
+const svcUnit = (sv) => (sv && sv.unit) || 'hr';
+const svcPerHour = (sv) => svcUnit(sv) === 'hr';
+const svcInvoiceName = (sv) => (sv && sv.invoice) || (sv && !sv.def && sv.invoice === undefined ? sv.label : '') || S.settings.chargeLabel || 'Sound Engineer Charges';
+function svcGstRate() { return +S.settings.gstRate || 18; }
+/* amount for a session entry: hours × rate, or count × rate for per-song / per-day services */
+function entryFee(sv, hours, rate, qty, discount) {
+  const base = svcPerHour(sv) ? (+hours || 0) * (+rate || 0) : (svcUnit(sv) === 'flat' ? 1 : Math.max(1, +qty || 1)) * (+rate || 0);
+  return round2(base - (+discount || 0));
+}
+function gstSplit(sv, fee) {
+  const g = sv?.gst || 'none'; const r = svcGstRate();
+  if (g === 'add') return { fees: fee, gst: round2(fee * r / 100), total: round2(fee * (1 + r / 100)), r, mode: g };
+  if (g === 'incl') { const fees = round2(fee / (1 + r / 100)); return { fees, gst: round2(fee - fees), total: fee, r, mode: g }; }
+  return { fees: fee, gst: 0, total: fee, r: 0, mode: 'none' };
+}
+const parserServices = () => services().map((x) => ({ label: x.label, words: x.words || '' }));
+const STARTER_CARDS = {
+  engineer: { name: 'Freelance engineer', chargeLabel: 'Sound Engineer Charges', fee: 800, gst: 'none', list: [
+    ['Sound Engineering', { def: true, words: 'session, engineering' }], ['Recording', {}], ['Mixing', {}], ['Mastering', { words: 'master' }], ['Editing', { words: 'edit, comping, tuning' }], ['Live Sound', { words: 'live, gig, concert, show, soundcheck' }], ['Live Rehearsal', { words: 'rehearsal, jam' }], ['Drum Dubs', { words: 'drum dub' }], ['Other', {}]] },
+  studio: { name: 'Recording studio', chargeLabel: 'Studio Charges', fee: 2800, gst: 'add', list: [
+    ['Studio Recording', { def: true, invoice: 'Studio Charges', words: 'studio, recording, record, tracking, session' }], ['Spaces', { rate: 2200, invoice: 'Space Charges', words: 'space, spaces, room, rehearsal, jam' }],
+    ['Dubbing', { rate: 2600, invoice: 'Dubbing Charges', words: 'dub, dubbing, voice-over, vo, adr' }], ['Editing', { rate: 1600, invoice: 'Editing Charges', words: 'edit, editing, comping, tuning' }],
+    ['Mixing', { invoice: 'Mixing Charges', words: 'mix, mixing' }], ['Mastering', { unit: 'song', rate: 3000, invoice: 'Mastering', words: 'master, mastering' }]] },
+  rehearsal: { name: 'Rehearsal / jam space', chargeLabel: 'Rehearsal Room Charges', fee: 600, gst: 'none', list: [
+    ['Rehearsal Room', { def: true, words: 'rehearsal, jam, practice, room' }], ['Full-day Block', { unit: 'day', rate: 5000, words: 'full day, day block, lockout' }], ['Gear Rental', { unit: 'session', rate: 500, words: 'rental, hire, amp, kit' }]] },
+  post: { name: 'Dubbing / post-production', chargeLabel: 'Post-production Charges', fee: 1500, gst: 'add', list: [
+    ['Dubbing', { def: true, words: 'dub, dubbing, adr, voice-over, vo' }], ['Sound Design', { words: 'sfx, design, foley' }], ['Mix', { words: 'mix, mixing, re-recording' }], ['Per-minute Edit', { unit: 'minute', rate: 300, words: 'per minute, minutes' }]] },
+  teacher: { name: 'Music teacher', chargeLabel: 'Music Lessons', fee: 1000, gst: 'none', list: [
+    ['Lesson', { def: true, words: 'lesson, class, guitar, piano, vocal' }], ['Monthly Package', { unit: 'flat', rate: 4000, words: 'monthly, package' }]] },
+  general: { name: 'Any freelancer / consultant', chargeLabel: 'Professional Fees', fee: 1000, gst: 'none', list: [
+    ['Consulting', { def: true, words: 'consulting, meeting, call' }], ['Project Work', { words: 'work, design, build' }], ['Fixed Project', { unit: 'flat', words: 'fixed, flat' }]] }
+};
+function starterServices(key) {
+  const c = STARTER_CARDS[key];
+  return c.list.map(([label, o]) => mkSvc(label, { gst: c.gst, ...o, rate: o.def ? null : (o.rate ?? null) }));
+}
+
 /* =====================================================================
    NATURAL-LANGUAGE PARSER  (pure function — no DOM, no state)
    ===================================================================== */
@@ -559,8 +611,20 @@ const EXP_RX = /\b(?:reimburse(?:ment|ments|d)?|expenses?|cab|uber|ola|rapido|ta
 const escRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function parseQuick(text, ctx) {
+  const SVC_RX = []; const BUILTIN = new Set(TASK_RX.map(([n]) => n));
+  (ctx.services || []).forEach(({ label, words }) => {
+    const ws = String(words || '').split(/[,;\n]/).map((w) => w.trim()).filter((w) => w.length >= 2);
+    if (!BUILTIN.has(label)) ws.push(label);
+    ws.sort((a, b) => b.length - a.length).forEach((w) => SVC_RX.push([label, new RegExp(String.raw`(?<![\p{L}\p{N}])${escRx(w).replace(/\s+/g, '\\s+')}(?![\p{L}\p{N}])`, 'iu'), w.length]));
+  });
+  SVC_RX.sort((a, b) => b[2] - a[2]);
+  const ALL_TASK_RX = [...SVC_RX.map(([n, rx]) => [n, rx]), ...TASK_RX];
+  let out_qty = null;
+  { const cm = String(text).match(/\b(\d{1,3})\s*(?:x\s*)?(songs?|tracks?|sessions?|days?|half[-\s]?days?|episodes?|reels?|jingles?|spots?|lessons?|classes|minutes?|mins?)\b(?!\s+(?:ago|later|from|before|after|back))/i); if (cm && !/\bin\s+\d+\s+days?\b/i.test(cm[0])) { out_qty = +cm[1]; } }
+
   const today = ctx.today || new Date();
   const out = { type: null, date: isoDate(today), dateSet: false, hours: null, rate: null, amount: null, clientId: null, newClientName: null, task: null, project: '', description: '', times: '', segs: [], later: false };
+  if (out_qty) out.qty = out_qty;
   // 0. "later:" / "note:" prefix → keep it for later; time ranges like "Soundcheck 9am to 1pm", one per line or inline
   let raw = String(text || '').trim();
   const lp = raw.match(/^(?:later|note|todo|tbd)\s*[:\-–]\s*/i); if (lp) { out.later = true; raw = raw.slice(lp[0].length); }
@@ -580,6 +644,8 @@ function parseQuick(text, ctx) {
   mark(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h)(?![a-z])(?:\s*(\d{1,2})\s*(?:minutes?|mins?|m)(?![a-z])|(\d{2})(?!\d))?/i, 'H',
     (m) => { out.hours = parseFloat(m[1]) + (parseInt(m[3] || m[4] || 0, 10) / 60); });
   if (out.hours == null) mark(/(\d+)\s*(?:minutes?|mins?|m)(?![a-z])/i, 'H', (m) => { out.hours = parseInt(m[1], 10) / 60; });
+  // Hindi / Marathi: "2 घंटे", "३ तास", "2 ghante"
+  if (out.hours == null) mark(/([\d०-९]+(?:[.][\d०-९]+)?)\s*(?:घंटे|घंटा|घण्टे|घण्टा|तास|ghante|ghanta|taas)(?![\p{L}])/iu, 'H', (m) => { out.hours = parseFloat(m[1].replace(/[०-९]/g, (d) => '०१२३४५६७८९'.indexOf(d))); });
   if (out.hours == null && out.segs.length) { out.hours = Math.round(out.segs.reduce((a, g) => a + g.hours, 0) * 100) / 100; s += ' \u0001H '; }
 
   // 2. explicit rate: "@600", "@ ₹2,800/hr", "₹600/hr"
@@ -634,7 +700,7 @@ function parseQuick(text, ctx) {
 
   const TOTAL_RX0 = /\b(?:flat|total|lump\s*sum|package|fixed|deal|project\s+fee|whole\s+project|overall|all\s+in)\b/i;
   // 5b. sentence structure: "for (client) X on (project) Y", "client: X, project: Y", "on Y for X"
-  const isTaskish = (t) => TASK_RX.some(([, rx]) => rx.test(t));
+  const isTaskish = (t) => ALL_TASK_RX.some(([, rx]) => rx.test(t));
   const terms = [];
   (ctx.clients || []).forEach((c) => [c.name, ...(c.aliases || [])].forEach((t) => { if (t && String(t).trim()) terms.push({ c, t: String(t).trim() }); }));
   terms.sort((a, b) => b.t.length - a.t.length);
@@ -707,9 +773,9 @@ function parseQuick(text, ctx) {
     else out.type = 'expense';
   }
 
-  // 8. task (sessions)
+  // 8. task (sessions) — the profile's own words first, then the built-in ones
   if (out.type === 'session' || out.type == null) {
-    for (const [name, rx] of TASK_RX) {
+    for (const [name, rx] of ALL_TASK_RX) {
       const m = s.match(rx);
       if (m) { out.task = name; if (out.type === 'session' && name !== 'Live Sound') s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); break; }
     }
@@ -917,36 +983,195 @@ function projectRate(project, clientId) {
 }
 function resolveRate(c, task, project, typed) {
   if (typed != null && typed !== '' && +typed > 0) return { rate: +typed, src: 'typed' };
-  if (task === 'Facility Booking') return { rate: +S.settings.facilityRate || 2800, src: 'facility' };
-  const pr = project ? projectRate(project, c?.id) : null; if (pr) return { rate: pr, src: 'project' };
-  if (c && !c.rateAuto && +c.rate > 0) return { rate: +c.rate, src: 'client' };
+  const sv = serviceOf(task) || defaultService(); const own = svcOwnRate(sv);
+  if (project) {
+    const k = (S.settings.projectRates || {})[rateKey(project) + '|' + rateKey(sv.label)];
+    if (k && +k.rate > 0 && (!k.clientId || !c || k.clientId === c.id)) return { rate: +k.rate, src: 'project' };
+    if (!own) { const pr = projectRate(project, c?.id); if (pr) return { rate: pr, src: 'project' }; }
+  }
+  const cr = c?.rates?.[sv.label]; if (+cr > 0) return { rate: +cr, src: 'client' };
+  if (own) return { rate: +sv.rate, src: 'service' };
+  if (c && !c.rateAuto && +c.rate > 0 && svcPerHour(sv)) return { rate: +c.rate, src: 'client' };
   return { rate: defaultFee(), src: 'default' };
+}
+/* ---------- Settings: rate card ---------- */
+function rateCardBox() {
+  const st = S.settings; const list = services(); const ds = defaultService();
+  const field = (path, label, val, type = 'text') => `<div><label class="fl">${label}</label><input class="inp ${type === 'number' ? 'num' : ''}" type="${type}" data-setting="${path}" value="${esc(val ?? '')}" ${type === 'number' ? 'inputmode="decimal"' : ''}></div>`;
+  const rateTxt = (x) => x.def ? `${inr(defaultFee())}/${UNIT_SHORT[svcUnit(x)]}` : +x.rate > 0 ? (svcUnit(x) === 'flat' ? inr(x.rate) : `${inr(x.rate)}/${UNIT_SHORT[svcUnit(x)]}`) : `${inr(defaultFee())}/hr · default`;
+  return `<div class="text-[13px] mute leading-relaxed">Each profile has its own services and prices. Hourly is the default; any service can be per song, per day or flat instead. A rate you type in the bar always wins, and project or client rates are kept below.</div>
+    <div class="grid grid-cols-2 gap-2">${field('standardRate', `Default fee ₹/hr · ${esc(ds?.label || 'main service')}`, st.standardRate, 'number')}${field('gstRate', 'GST %', st.gstRate || 18, 'number')}</div>
+    <div class="card overflow-hidden">${list.map((x) => `<button class="row" style="min-height:56px;gap:10px" data-act="svcEdit" data-id="${esc(x.id)}">
+      <span class="flex-1 min-w-0 text-left"><span class="block font-semibold truncate">${x.def ? '★ ' : ''}${esc(x.label)}${x.hidden ? ' <span class="mute font-normal text-[12px]">· hidden</span>' : ''}</span>
+      <span class="block text-[12px] mute truncate">${esc(x.invoice || (x.def ? st.chargeLabel || '' : st.chargeLabel || ''))}${x.words ? ' · types: ' + esc(x.words) : ''}</span></span>
+      <span class="text-right"><span class="block num font-semibold text-[14px]">${rateTxt(x)}</span><span class="block text-[11.5px] mute">${x.gst && x.gst !== 'none' ? GST_MODES[x.gst] : 'No GST'}</span></span></button>`).join('')}</div>
+    <div class="grid grid-cols-2 gap-2"><button class="btn" data-act="svcAdd">+ Add service</button><button class="btn" data-act="svcStarter">Start from a template</button></div>
+    ${field('chargeLabel', 'Invoice wording for the default service', st.chargeLabel || 'Sound Engineer Charges')}
+    ${savedRatesBox()}`;
+}
+function saveServices(list) { putSettings((st) => { st.services = list; }); }
+function openServiceEditor(id) {
+  const list = services().map((x) => ({ ...x })); const isNew = !id;
+  const x = isNew ? mkSvc('', { gst: (defaultService()?.gst) || 'none' }) : list.find((y) => y.id === id); if (!x) return;
+  const used = isNew ? 0 : S.entries.filter((e) => e.task === x.label).length;
+  const w = openSheet(`${sheetHead(isNew ? 'New service' : 'Edit service', used ? `${used} entr${used === 1 ? 'y' : 'ies'} use it` : '')}
+    <form id="svF" class="space-y-3">
+      <div><label class="fl">Name in the app</label><input class="inp" name="label" value="${esc(x.label)}" placeholder="Dubbing" required></div>
+      <div><label class="fl">Wording on invoices</label><input class="inp" name="invoice" value="${esc(x.invoice || '')}" placeholder="${esc(x.def ? S.settings.chargeLabel || 'Sound Engineer Charges' : (x.label || 'Dubbing') + ' Charges')}"></div>
+      <div><label class="fl">Words you type for it <span class="mute font-normal">· comma separated, any language</span></label><input class="inp" name="words" value="${esc(x.words || '')}" placeholder="dub, dubbing, voice-over, डबिंग"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="fl">Charged</label><select class="inp" name="unit">${Object.entries(UNITS).map(([k, v]) => `<option value="${k}" ${svcUnit(x) === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div><label class="fl" id="svRateL">Rate ₹</label><input class="inp num" name="rate" type="number" min="0" inputmode="decimal" value="${x.def ? esc(defaultFee()) : esc(x.rate ?? '')}" placeholder="${esc(defaultFee())} (default)"></div>
+      </div>
+      <div><label class="fl">GST</label><select class="inp" name="gst">${Object.entries(GST_MODES).map(([k, v]) => `<option value="${k}" ${(x.gst || 'none') === k ? 'selected' : ''}>${v === '+ GST on top' ? `+ ${svcGstRate()}% GST on top` : v}</option>`).join('')}</select></div>
+      <label class="flex items-center justify-between gap-3" style="min-height:48px"><span><span class="block text-[15px]">Default service</span><span class="block text-[12px] mute">Used when a line doesn’t name a service</span></span><span class="switch"><input type="checkbox" name="def" ${x.def ? 'checked' : ''}><span></span></span></label>
+      <label class="flex items-center justify-between gap-3" style="min-height:48px"><span><span class="block text-[15px]">Hide from quick choices</span><span class="block text-[12px] mute">Old entries keep it</span></span><span class="switch"><input type="checkbox" name="hidden" ${x.hidden ? 'checked' : ''}><span></span></span></label>
+      <div class="text-[12px] mute">Hours are always tracked. For per-song, per-day or flat services the invoice bills the count or the price, not the hours.</div>
+      <div class="flex gap-2 pt-1">${isNew ? '' : '<button type="button" class="btn btn-danger" data-del>Delete</button>'}<button type="button" class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1">Save</button></div>
+    </form>`);
+  const f = $('#svF', w);
+  const sync = () => { const u = f.unit.value; $('#svRateL', w).textContent = u === 'flat' ? 'Price ₹' : `Rate ₹/${UNIT_SHORT[u]}`; };
+  f.unit.onchange = sync; sync();
+  if (!isNew) $('[data-del]', w).onclick = async () => {
+    if (x.def) return toast('Make another service the default first.', { kind: 'warn' });
+    if (used && !(await confirmSheet('Delete service?', `${used} entries use “${esc(x.label)}”. They keep their name and price. Hiding it may be better.`, 'Delete'))) return;
+    saveServices(list.filter((y) => y !== x)); closeSheet(w); toast('Service removed.', { kind: 'info' });
+  };
+  f.onsubmit = (ev) => {
+    ev.preventDefault();
+    const label = f.label.value.trim().replace(/\s+/g, ' '); if (!label) return;
+    if (list.some((y) => y !== x && y.label.toLowerCase() === label.toLowerCase())) return toast('Another service already has that name.', { kind: 'warn' });
+    const oldLabel = x.label; const rate = toNum(f.rate.value);
+    Object.assign(x, { label, id: x.id || svcId(label) + '-' + newId().slice(0, 4), invoice: f.invoice.value.trim(), words: f.words.value.trim(), unit: f.unit.value, gst: f.gst.value, hidden: f.hidden.checked || undefined });
+    const makeDef = f.def.checked;
+    if (makeDef) {
+      const prev = list.find((y) => y.def && y !== x); if (prev) { prev.def = false; prev.rate = defaultFee(); }
+      x.def = true; x.rate = null; if (rate > 0) putSettings((st) => { st.standardRate = rate; });
+    } else { if (x.def) { toast('Pick another default service instead.', { kind: 'warn' }); x.def = true; } else x.rate = rate > 0 ? rate : null; }
+    if (isNew) list.push(x);
+    const ops = [];
+    if (!isNew && oldLabel && oldLabel !== label) S.entries.filter((e) => e.task === oldLabel).forEach((e) => ops.push({ col: 'entries', obj: { ...e, task: label } }));
+    saveServices(list); if (ops.length) commit(ops);
+    closeSheet(w); toast(`${esc(label)} saved${ops.length ? ` · ${ops.length} entries renamed` : ''}.`);
+  };
+}
+function openStarterPicker() {
+  const w = openSheet(`${sheetHead('Start from a template', 'Replaces this profile’s rate card — entries and invoices stay as they are')}
+    <div class="grid gap-2">${Object.entries(STARTER_CARDS).map(([k, c]) => `<button class="row card" style="min-height:64px;gap:10px" data-st="${k}"><span class="flex-1 min-w-0 text-left"><span class="block font-semibold">${esc(c.name)}</span><span class="block text-[12px] mute truncate">${esc(c.list.map(([l, o]) => l + (o.rate ? ' ' + inr(o.rate) : o.def ? ' ' + inr(c.fee) : '')).join(' · '))}</span></span><span class="text-[12px] mute">${c.gst === 'add' ? '+GST' : ''}</span></button>`).join('')}</div>
+    <div class="text-[12px] mute mt-3">Every name, word and price can be edited afterwards.</div>`);
+  w.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-st]'); if (!b) return; const c = STARTER_CARDS[b.dataset.st];
+    if (!(await confirmSheet(`Use “${esc(c.name)}”?`, 'Your current services are replaced. Entries keep their service names and prices.', 'Use it'))) return;
+    const oldFee = defaultFee();
+    const follow = S.clients.filter((x) => !x.rateAuto && +x.rate === oldFee).map((x) => ({ col: 'clients', obj: { ...x, rateAuto: true } }));
+    putSettings((st) => { st.services = starterServices(b.dataset.st); st.chargeLabel = c.chargeLabel; st.standardRate = c.fee; });
+    if (follow.length) commit(follow);
+    closeSheet(w);
+    toast(`Rate card set to <b>${esc(c.name)}</b>.${c.gst === 'add' && !S.settings.business?.gstRegistered ? '<br><span class="mute">Add your GSTIN in Business details so invoices show GST.</span>' : ''}`, { timeout: 7000 });
+  });
+}
+
+/* ---------- Settings: signature (draw / type / upload) ---------- */
+function signatureBox() {
+  const st = S.settings; const sg = st.signature;
+  return `<div class="text-[13px] mute leading-relaxed">Printed above “Authorised signatory” on invoices, quotations and credit notes — so the PDF is ready to send as soon as it’s made.</div>
+    <div class="well flex items-center justify-center" style="min-height:96px;background:#fff;border-radius:12px">${sg?.data ? `<img src="${sg.data}" alt="Your signature" style="max-height:80px;max-width:90%">` : '<span class="text-[13px]" style="color:#6b7280">No signature yet</span>'}</div>
+    <div class="grid grid-cols-3 gap-2"><button class="btn" data-act="sigDraw">Draw</button><button class="btn" data-act="sigType">Type</button><button class="btn" data-act="sigUpload">Upload</button></div>
+    ${sg?.data ? `<label class="flex items-center justify-between gap-3" style="min-height:48px"><span class="text-[15px]">Print on documents</span><span class="switch"><input type="checkbox" data-setting="sigOn" ${st.sigOn !== false ? 'checked' : ''}><span></span></span></label><button class="btn btn-ghost btn-sm" data-act="sigRemove">Remove signature</button>` : ''}
+    <div class="text-[12px] mute leading-relaxed">A drawn or typed signature is fine for everyday invoices and quotes. For documents that must be legally e-signed (Aadhaar eSign or a DSC), use a certified signing service.</div>`;
+}
+/* crop to the ink, put it on white, return a JPEG the PDF engine can embed */
+function sigFromCanvas(cv) {
+  const ctx = cv.getContext('2d'); const { width: W, height: H } = cv; const px = ctx.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const i = (y * W + x) * 4; const a = px[i + 3]; const dark = a > 40 && (px[i] + px[i + 1] + px[i + 2]) / 3 < 200; if (dark) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  if (x1 < 0) return null;
+  const pad = 12; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W, x1 + pad); y1 = Math.min(H, y1 + pad);
+  const cw = x1 - x0, ch = y1 - y0; const k = Math.min(1, 600 / cw);
+  const out = document.createElement('canvas'); out.width = Math.round(cw * k); out.height = Math.round(ch * k);
+  const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, x0, y0, cw, ch, 0, 0, out.width, out.height);
+  return { data: out.toDataURL('image/jpeg', 0.92), w: out.width, h: out.height };
+}
+function saveSignature(sig, how) { if (!sig) return toast('Nothing to save yet.', { kind: 'warn' }); putSettings((st) => { st.signature = { ...sig, how, at: todayISO() }; st.sigOn = true; }); toast('Signature saved — it’s on your PDFs now.'); }
+function openSignaturePad() {
+  const w = openSheet(`${sheetHead('Draw your signature', 'Use your finger, Apple Pencil or mouse')}
+    <div style="background:#fff;border-radius:14px;border:1px solid var(--border-strong);touch-action:none;position:relative"><canvas id="sigCv" style="width:100%;height:220px;display:block;touch-action:none;border-radius:14px"></canvas>
+      <div style="position:absolute;left:20px;right:20px;bottom:46px;border-bottom:1.5px dashed #c7c9cc;pointer-events:none"></div></div>
+    <div class="flex gap-2 mt-3"><button class="btn flex-1" data-sg="clear">Clear</button><button class="btn flex-1" data-sg="undo">Undo</button><button class="btn btn-amber flex-1" data-sg="save">Save</button></div>`);
+  const cv = $('#sigCv', w); const dpr = Math.max(2, window.devicePixelRatio || 1);
+  const fit = () => { const r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); redraw(); };
+  const ctx = cv.getContext('2d'); let strokes = [], cur = null;
+  const redraw = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111827';
+    strokes.forEach((st) => { for (let i = 1; i < st.length; i++) { const a = st[i - 1], b = st[i]; ctx.lineWidth = Math.max(1.4, 3.4 - Math.min(2, b.v * 1.2)) * dpr; ctx.beginPath(); ctx.moveTo(a.x * dpr, a.y * dpr); ctx.lineTo(b.x * dpr, b.y * dpr); ctx.stroke(); } if (st.length === 1) { ctx.beginPath(); ctx.arc(st[0].x * dpr, st[0].y * dpr, 1.6 * dpr, 0, 7); ctx.fillStyle = '#111827'; ctx.fill(); } }); };
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }; };
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = [{ ...pt(e), v: 0 }]; strokes.push(cur); redraw(); });
+  cv.addEventListener('pointermove', (e) => { if (!cur) return; const p = pt(e); const l = cur[cur.length - 1]; const d = Math.hypot(p.x - l.x, p.y - l.y); if (d < 0.8) return; p.v = d / Math.max(1, p.t - l.t); cur.push(p); redraw(); });
+  const end = () => { cur = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-sg]'); if (!b) return;
+    if (b.dataset.sg === 'clear') { strokes = []; redraw(); }
+    if (b.dataset.sg === 'undo') { strokes.pop(); redraw(); }
+    if (b.dataset.sg === 'save') { const sig = sigFromCanvas(cv); if (!sig) return toast('Sign in the white box first.', { kind: 'warn' }); saveSignature(sig, 'drawn'); closeSheet(w); } });
+  requestAnimationFrame(fit);
+}
+const SIG_FONTS = [['Script', '"Snell Roundhand", "Segoe Script", "Brush Script MT", "Apple Chancery", cursive'], ['Elegant', '"Apple Chancery", "Lucida Handwriting", "Segoe Script", cursive'], ['Plain italic', 'Georgia, "Times New Roman", serif']];
+function openSignatureType() {
+  const nm = S.settings.business?.owner || S.settings.business?.name || '';
+  const w = openSheet(`${sheetHead('Type your signature')}
+    <div><label class="fl">Name</label><input class="inp" id="sgName" value="${esc(nm)}" placeholder="Your name"></div>
+    <div class="grid gap-2 mt-3" id="sgOpts"></div>
+    <button class="btn btn-amber w-full mt-3" id="sgSave">Save</button>`);
+  let pick = 0;
+  const render = (txt, font) => { const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 300; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 1200, 300); c.fillStyle = '#111827'; c.textBaseline = 'middle'; let size = 130; c.font = `italic ${size}px ${font}`; while (c.measureText(txt).width > 1120 && size > 40) { size -= 6; c.font = `italic ${size}px ${font}`; } c.fillText(txt, 40, 150); return cv; };
+  const draw = () => { const t = $('#sgName', w).value.trim() || 'Your name'; $('#sgOpts', w).innerHTML = SIG_FONTS.map(([l, f], i) => `<button class="card p-2 text-left" data-i="${i}" style="${i === pick ? 'border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 40%,transparent)' : ''}"><img src="${render(t, f).toDataURL('image/jpeg', 0.9)}" alt="${esc(l)}" style="width:100%;height:64px;object-fit:contain;background:#fff;border-radius:8px"><span class="block text-[12px] mute mt-1">${esc(l)}</span></button>`).join(''); };
+  $('#sgName', w).oninput = draw; $('#sgOpts', w).onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) { pick = +b.dataset.i; draw(); } };
+  $('#sgSave', w).onclick = () => { const t = $('#sgName', w).value.trim(); if (!t) return toast('Type your name first.', { kind: 'warn' }); saveSignature(sigFromCanvas(render(t, SIG_FONTS[pick][1])), 'typed'); closeSheet(w); };
+  draw();
+}
+function uploadSignature() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { const file = inp.files[0]; if (!file) return; const img = new Image(); img.onload = () => {
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height);
+    // lift the ink off a photographed page: anything light becomes white
+    const d = c.getImageData(0, 0, cv.width, cv.height); for (let i = 0; i < d.data.length; i += 4) { const g = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 3; if (g > 170) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; } } c.putImageData(d, 0, 0);
+    saveSignature(sigFromCanvas(cv), 'uploaded'); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(file); };
+  inp.click();
 }
 function savedRatesBox() {
   const pr = Object.entries(S.settings.projectRates || {}).sort((a, b) => a[1].name.localeCompare(b[1].name));
   const own = S.clients.filter((c) => !c.rateAuto && +c.rate > 0 && +c.rate !== defaultFee()).sort((a, b) => a.name.localeCompare(b.name));
   return `<div class="lbl mt-4 mb-2">Saved rates</div>
-    ${pr.length ? `<div class="card overflow-hidden">${pr.map(([k, r]) => `<div class="row" style="min-height:52px;gap:8px"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(r.name)}</span><span class="block text-[12px] mute truncate">Project${r.clientId ? ' · ' + esc(clientName(r.clientId)) : ''}</span></span><button class="btn btn-sm num" data-act="rateEdit" data-k="${esc(k)}">${inr(r.rate)}/hr</button><button class="btn btn-sm px-0" style="width:40px" data-act="rateDel" data-k="${esc(k)}" aria-label="Forget this rate">✕</button></div>`).join('')}</div>` : '<div class="text-[13px] mute">No project rates yet. Type a rate once, e.g. “4h for Asha on Dhun EP at Rs 1000”, and it’s kept for that project.</div>'}
+    ${pr.length ? `<div class="card overflow-hidden">${pr.map(([k, r]) => `<div class="row" style="min-height:52px;gap:8px"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(r.name)}</span><span class="block text-[12px] mute truncate">Project${r.service ? ' · ' + esc(r.service) : ''}${r.clientId ? ' · ' + esc(clientName(r.clientId)) : ''}</span></span><button class="btn btn-sm num" data-act="rateEdit" data-k="${esc(k)}">${inr(r.rate)}/hr</button><button class="btn btn-sm px-0" style="width:40px" data-act="rateDel" data-k="${esc(k)}" aria-label="Forget this rate">✕</button></div>`).join('')}</div>` : '<div class="text-[13px] mute">No project rates yet. Type a rate once, e.g. “4h for Asha on Dhun EP at Rs 1000”, and it’s kept for that project.</div>'}
     ${own.length ? `<div class="card overflow-hidden mt-2">${own.map((c) => `<button class="row" style="min-height:48px" data-act="editClient" data-id="${c.id}"><span class="flex-1 min-w-0 truncate">${esc(c.name)} <span class="mute text-[12px]">· client</span></span><span class="num font-semibold">${inr(c.rate)}/hr</span></button>`).join('')}</div>` : ''}`;
 }
 function rateFor(c, task, project) { return resolveRate(c, task, project).rate; }
-const RATE_SRC = { typed: 'as typed', facility: 'facility rate', project: 'saved for this project', client: 'client’s rate', default: 'default engineering fee' };
+function parseLine(text) {
+  const p = parseQuick(text, { clients: S.clients, today: new Date(), services: parserServices() });
+  const sv = serviceOf(p.task) || (p.type === 'session' || (!p.type && p.qty) ? defaultService() : null);
+  if (sv && !svcPerHour(sv) && (!p.type || p.type === 'session') && !p.later) { p.type = 'session'; p.hours = p.hours || 0; p.task = sv.label; }
+  if (p.type === 'session' && !p.task) p.task = defaultService().label;
+  return p;
+}
+const RATE_SRC = { typed: 'as typed', project: 'saved for this project', client: 'client’s rate', service: 'rate card', default: 'default fee' };
 /* remember a rate the person chose, so the same project / client gets it next time */
 function rememberRateOps(ops, e, prev) {
-  if (e.type !== 'session' || !(+e.rate > 0) || e.task === 'Facility Booking') return '';
+  if (e.type !== 'session' || !(+e.rate > 0)) return '';
+  const sv = serviceOf(e.task) || defaultService(); const own = svcOwnRate(sv);
   if (prev && +prev.rate === +e.rate && prev.project === e.project && prev.clientId === e.clientId) return '';
   const c = client(e.clientId) || ops.find((o) => o.col === 'clients' && o.obj?.id === e.clientId)?.obj;
   const was = resolveRate(c, e.task, e.project);
   if (was.rate === +e.rate) return '';
   if (e.project) {
-    putSettings((st) => { st.projectRates = { ...(st.projectRates || {}), [rateKey(e.project)]: { rate: +e.rate, clientId: e.clientId || '', name: e.project } }; });
-    return `${inr(e.rate)}/hr saved for <b>${esc(e.project)}</b> — used next time.`;
+    const key = own ? rateKey(e.project) + '|' + rateKey(sv.label) : rateKey(e.project);
+    putSettings((st) => { st.projectRates = { ...(st.projectRates || {}), [key]: { rate: +e.rate, clientId: e.clientId || '', name: e.project, service: own ? sv.label : '' } }; });
+    return `${inr(e.rate)}/${UNIT_SHORT[svcUnit(sv)]} saved for <b>${esc(e.project)}</b>${own ? ' · ' + esc(sv.label) : ''} — used next time.`;
   }
   if (c) {
     const i = ops.findIndex((o) => o.col === 'clients' && o.obj?.id === c.id);
-    const obj = { ...c, rate: +e.rate, rateAuto: undefined };
+    const obj = own || !svcPerHour(sv) ? { ...c, rates: { ...(c.rates || {}), [sv.label]: +e.rate } } : { ...c, rate: +e.rate, rateAuto: undefined };
     if (i >= 0) ops[i] = { col: 'clients', obj }; else ops.push({ col: 'clients', obj });
-    return `${inr(e.rate)}/hr is now <b>${esc(c.name)}</b>’s rate.`;
+    return `${inr(e.rate)}/${UNIT_SHORT[svcUnit(sv)]} is now <b>${esc(c.name)}</b>’s rate${own || !svcPerHour(sv) ? ' for ' + esc(sv.label) : ''}.`;
   }
   return '';
 }
@@ -2323,7 +2548,7 @@ function addToCalendar(ev) {
 
 /* ---------- quotations straight from the bar: "quote Asha 20h mixing at 900" ---------- */
 function quickQuote(rest) {
-  const p = parseQuick(rest, { clients: S.clients, today: new Date() });
+  const p = parseLine(rest);
   if (p.amount == null && !p.hours) { // in a quote a bare "25000" or "25k" is the price
     const m = (p.description || '').match(/(?:^|\s)(\d{1,3}(?:,\d{2,3})+|\d{3,}|\d+(?:\.\d+)?k)(?=\s|$)/i);
     if (m) { const k = /k$/i.test(m[1]); p.amount = toNum(m[1].replace(/[,k]/gi, '')) * (k ? 1000 : 1); p.type = 'flat'; const r = p.description.replace(m[1], '').replace(/\s+/g, ' ').trim(); p.description = r ? r[0].toUpperCase() + r.slice(1) : ''; }
@@ -2331,7 +2556,8 @@ function quickQuote(rest) {
   const c = client(p.clientId);
   const d = newDocDraft({ type: 'quote', clientId: c?.id || '' });
   const st = S.settings; const lines = [];
-  if (p.type === 'session' && p.hours) { const rate = p.amount != null ? round2(p.amount / p.hours) : (p.rate ?? rateFor(c, p.task || 'Sound Engineering', p.project)); lines.push({ id: newId(), kind: 'service', desc: `${p.task || st.chargeLabel || 'Sound Engineering'}${p.project ? ' — ' + p.project : ''}`, sac: st.business?.sac || '', qty: round2(p.hours), unit: 'hrs', rate, amount: round2(p.hours * rate), entryIds: [] }); }
+  const qsv = serviceOf(p.task) || defaultService();
+  if (p.type === 'session' && (p.hours || !svcPerHour(qsv))) { const per = svcPerHour(qsv); const qn = per ? round2(p.hours) : (svcUnit(qsv) === 'flat' ? 1 : (p.qty || 1)); const rate = p.amount != null ? round2(p.amount / (qn || 1)) : (p.rate ?? rateFor(c, qsv.label, p.project)); lines.push({ id: newId(), kind: 'service', desc: `${svcInvoiceName(qsv)}${per ? '' : ' ' + UNITS[svcUnit(qsv)]}${p.project ? ' — ' + p.project : ''}`, sac: st.business?.sac || '', qty: qn, unit: per ? 'hrs' : 'qty', rate, amount: round2(qn * rate), entryIds: [] }); if (qsv.gst !== 'none') { d.taxMode = 'gst'; d.gstRate = svcGstRate(); } }
   else if (p.amount) lines.push({ id: newId(), kind: 'flat', desc: p.description || p.project || 'Project fee', sac: st.business?.sac || '', qty: 1, unit: '', rate: p.amount, amount: p.amount, entryIds: [] });
   if (lines.length) d.lines = lines; if (p.project) d.projectName = p.project;
   openDocEditor({ draft: d });
@@ -2713,14 +2939,17 @@ function describe(p) {
     return `<div class="pv"><div class="pvh">${when} · saves as <b>Later</b></div><dl>${row('Hours', p.hours ? `<span class="num">${hrs(p.hours)}</span>` : '')}${row('Project', esc(p.project))}${row('Slots', segTxt)}</dl><div class="pvn">No client or rate yet — add them later from the Board.</div></div>`;
   }
   if (p.type === 'session') {
-    const r = p.amount != null ? { rate: round2(p.amount / (p.hours || 1)), src: 'typed' } : resolveRate(c, p.task, p.project, p.rate);
-    const amt = p.amount != null ? p.amount : round2(p.hours * r.rate - (p.discount || 0));
+    const sv = serviceOf(p.task) || defaultService(); const per = svcPerHour(sv); const qty = svcUnit(sv) === 'flat' ? 1 : (p.qty || 1);
+    const r = p.amount != null ? { rate: round2(p.amount / ((per ? p.hours : qty) || 1)), src: 'typed' } : resolveRate(c, p.task, p.project, p.rate);
+    const amt = p.amount != null ? p.amount : entryFee(sv, p.hours, r.rate, qty, p.discount);
+    const g = gstSplit(sv, amt);
     const willSave = p.rate != null && p.amount == null && (() => { const was = resolveRate(c, p.task, p.project); return was.rate !== +p.rate; })();
-    return `<div class="pv"><div class="pvh">${when} · ${esc(p.task || 'Sound Engineering')}</div><dl>
-      ${row('Hours', `<span class="num">${hrs(p.hours)}</span>`)}${row('Client', clientTxt)}${row('Project', esc(p.project))}${row('Slots', segTxt)}
-      ${row('Rate', `<span class="num">${inr(r.rate)}/hr</span> <span class="mute font-normal">· ${RATE_SRC[r.src]}</span>`)}${p.discount ? row('Discount', `<span class="num">−${inr(p.discount)}</span>`) : ''}</dl>
-      <div class="pvt"><span>Total engineering fees</span><b class="num">${inr(amt)}</b></div>
-      ${willSave ? `<div class="pvn">${inr(p.rate)}/hr will be remembered for ${p.project ? esc(p.project) : c ? esc(c.name) : 'this client'}.</div>` : r.src === 'default' ? `<div class="pvn">Default engineering fee — change it in Settings, or type “at Rs 1000”.</div>` : ''}</div>`;
+    const feeWord = sv.def && /engineer/i.test(S.settings.chargeLabel || 'engineer') ? 'engineering fees' : 'fees';
+    return `<div class="pv"><div class="pvh">${when} · ${esc(sv.label)}</div><dl>
+      ${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty} ${UNIT_SHORT[svcUnit(sv)]}${qty > 1 ? 's' : ''}</span>${p.hours ? ` <span class="mute font-normal">· ${hrs(p.hours)} tracked</span>` : ''}`)}${row('Client', clientTxt)}${row('Project', esc(p.project))}${row('Slots', segTxt)}
+      ${row('Rate', `<span class="num">${inr(r.rate)}/${UNIT_SHORT[svcUnit(sv)]}</span> <span class="mute font-normal">· ${RATE_SRC[r.src]}</span>`)}${p.discount ? row('Discount', `<span class="num">−${inr(p.discount)}</span>`) : ''}${g.gst ? row(g.mode === 'incl' ? 'GST incl.' : `GST ${g.r}%`, `<span class="num">${g.mode === 'incl' ? '' : '+'}${inr(g.gst)}</span>`) : ''}</dl>
+      <div class="pvt"><span>${g.mode === 'add' ? `Total with GST <span class="mute text-[12px]">(fees ${inr(amt)})</span>` : `Total ${feeWord}`}</span><b class="num">${inr(g.mode === 'add' ? g.total : amt)}</b></div>
+      ${willSave ? `<div class="pvn">${inr(p.rate)}/hr will be remembered for ${p.project ? esc(p.project) : c ? esc(c.name) : 'this client'}.</div>` : r.src === 'default' ? `<div class="pvn">Default fee — change it in Settings → Rate card, or type “at Rs 1000”.</div>` : ''}</div>`;
   }
   return `<div class="pv"><div class="pvh">${when} · ${TYPE_LABEL[p.type]}</div><dl>${row('Client', clientTxt)}${row('For', esc(p.description || p.project))}</dl>
     <div class="pvt"><span>Amount</span><b class="num">${inr(p.amount)}</b></div></div>`;
@@ -2734,7 +2963,7 @@ $('#qInput').addEventListener('input', (e) => {
   qGrow();
   const v = e.target.value.trim();
   const qm = v.match(/^\s*(?:quote|quotation|estimate)\b\s*(?:for\s+)?[:\-–]?\s*/i);
-  const html = v.length > 2 ? (qm ? describe(parseQuick(v.slice(qm[0].length), { clients: S.clients, today: new Date() })).replace('<div class="pvh">', '<div class="pvh"><b>Quotation</b> · ') : describe(parseQuick(v, { clients: S.clients, today: new Date() }))) : '';
+  const html = v.length > 2 ? (qm ? describe(parseLine(v.slice(qm[0].length))).replace('<div class="pvh">', '<div class="pvh"><b>Quotation</b> · ') : describe(parseLine(v))) : '';
   $('#preview').innerHTML = html; $('#preview').classList.toggle('pvon', !!html);
   if (html) $('#toasts').replaceChildren();
 });
@@ -2749,13 +2978,13 @@ const isLater = (p) => p.type === 'session' && (p.later || (!p.clientId && !p.ne
 function quickLog(text) {
   const qm = String(text).match(/^\s*(?:quote|quotation|estimate)\b\s*(?:for\s+)?[:\-–]?\s*/i);
   if (qm) return quickQuote(text.slice(qm[0].length));
-  const p = parseQuick(text, { clients: S.clients, today: new Date() });
+  const p = parseLine(text);
   const future = p.date > todayISO();
   const hhmm = (m) => `${pad2(Math.floor((m % 1440) / 60))}:${pad2(m % 60)}`;
   const times = p.segs?.length ? { start: hhmm(p.segs[0].st), end: hhmm(p.segs[p.segs.length - 1].en) } : {};
   if (isLater(p)) {
     const c = client(p.clientId);
-    const e = { id: newId(), type: 'session', date: p.date, clientId: c ? c.id : '', status: future ? 'Booked' : 'Later', ...times, invoiceId: null, settledAt: null, project: p.project || '', task: p.task || 'Sound Engineering', hours: round2(p.hours || 0), rate: p.rate ?? 0, discount: 0, amount: round2((p.hours || 0) * (p.rate ?? 0)), description: p.times, source: text };
+    const e = { id: newId(), type: 'session', date: p.date, clientId: c ? c.id : '', status: future ? 'Booked' : 'Later', ...times, invoiceId: null, settledAt: null, project: p.project || '', task: p.task || defaultService().label, hours: round2(p.hours || 0), rate: p.rate ?? 0, discount: 0, amount: round2((p.hours || 0) * (p.rate ?? 0)), description: p.times, source: text };
     commit([{ col: 'entries', obj: e }]);
     if (future) { bookedToast(e); return true; }
     toast(`Saved for later · ${esc(e.project || 'entry')}${e.hours ? ` · <span class="num">${hrs(e.hours)}</span>` : ''}<br><span class="mute">Add the client & rate when you know — it’s on the Board.</span>`, {
@@ -2764,7 +2993,7 @@ function quickLog(text) {
     });
     return true;
   }
-  const draft = { type: p.type || 'session', date: p.date, clientId: p.clientId || '', project: p.project, task: p.task || 'Sound Engineering', hours: p.hours ?? '', rate: p.rate ?? '', amount: p.amount ?? '', description: p.description, _newClientName: p.newClientName };
+  const draft = { type: p.type || 'session', date: p.date, clientId: p.clientId || '', project: p.project, task: p.task || defaultService().label, qty: p.qty || '', hours: p.hours ?? '', rate: p.rate ?? '', amount: p.amount ?? '', description: p.description, _newClientName: p.newClientName };
   if (!p.type) { openEntryModal(draft); toast('Couldn’t spot hours (e.g. <b>3h</b>) or an amount (<b>₹900</b>) — finish it here.', { kind: 'warn' }); return true; }
   const ops = []; let c = client(p.clientId); let created = false;
   if (!c) {
@@ -2774,9 +3003,10 @@ function quickLog(text) {
   }
   const e = { id: newId(), type: p.type, date: p.date, clientId: c.id, status: 'Unbilled', invoiceId: null, settledAt: null, project: '', task: '', hours: 0, rate: 0, amount: 0, description: '', source: text };
   if (p.type === 'session') {
-    e.task = p.task || 'Sound Engineering'; e.project = p.project || ''; e.hours = round2(p.hours);
-    if (p.amount != null) { e.amount = round2(p.amount); e.rate = round2(p.amount / (p.hours || 1)); }
-    else { e.rate = p.rate ?? rateFor(c, e.task, e.project); e.discount = round2(p.discount || 0); e.amount = round2(e.hours * e.rate - e.discount); }
+    e.task = p.task || defaultService().label; e.project = p.project || ''; e.hours = round2(p.hours || 0);
+    const sv = serviceOf(e.task) || defaultService(); if (!svcPerHour(sv)) e.qty = svcUnit(sv) === 'flat' ? 1 : (p.qty || 1);
+    if (p.amount != null) { e.amount = round2(p.amount); e.rate = svcPerHour(sv) ? round2(p.amount / (p.hours || 1)) : round2(p.amount / (e.qty || 1)); }
+    else { e.rate = p.rate ?? rateFor(c, e.task, e.project); e.discount = round2(p.discount || 0); e.amount = entryFee(sv, e.hours, e.rate, e.qty, e.discount); }
     e.description = p.times || '';
     Object.assign(e, times);
   } else { e.amount = round2(p.amount); e.description = p.description || (p.type === 'flat' ? 'Flat fee' : 'Reimbursement'); if (p.task && p.type === 'flat') e.task = p.task; }
@@ -2785,7 +3015,7 @@ function quickLog(text) {
   const rateNote = p.rate != null ? rememberRateOps(ops, e, null) : '';
   commit(ops);
   if (future) { bookedToast(e, created ? c : null); return true; }
-  const what = e.type === 'session' ? `<span class="num">${hrs(e.hours)}</span> ${esc(e.task)}` : esc(e.description);
+  const what = e.type === 'session' ? (e.qty ? `<span class="num">${e.qty}×</span> ${esc(e.task)}${e.hours ? ` · ${hrs(e.hours)}` : ''}` : `<span class="num">${hrs(e.hours)}</span> ${esc(e.task)}`) : esc(e.description);
   toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${inr(e.amount)}</b>${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
     timeout: 7000,
     actions: [
@@ -2815,10 +3045,14 @@ function openEntryModal(entry, opts = {}) {
         <input class="inp mt-2 ${!e.clientId && e._newClientName ? '' : 'hidden'}" name="newClient" placeholder="New client name" value="${esc(e._newClientName || '')}">
       </div>
       <div data-for="session"><label class="fl">Project / track</label><input class="inp" name="project" value="${esc(e.project)}" placeholder="e.g. Pretty Child"></div>
-      <div data-for="session"><label class="fl">Task</label><div class="hscroll" id="taskChips">${TASKS.map((t) => `<button type="button" class="chip ${e.task === t ? 'on' : ''}" data-task="${t}">${t}</button>`).join('')}</div></div>
+      <div data-for="session"><label class="fl">Service</label><div class="hscroll" id="taskChips">${[...services().filter((x) => !x.hidden || x.label === e.task), ...(e.task && !serviceOf(e.task) ? [mkSvc(e.task)] : [])].map((x) => `<button type="button" class="chip ${(e.task || defaultService().label) === x.label ? 'on' : ''}" data-task="${esc(x.label)}">${esc(x.label)}</button>`).join('')}</div><div class="text-[12px] mute mt-1" id="svcNote"></div></div>
+      <div data-for="session" class="grid grid-cols-2 gap-2" id="qtyRow">
+        <div><label class="fl" id="qtyLbl">Qty</label><input class="inp num" name="qty" type="number" step="1" min="1" inputmode="numeric" value="${esc(e.qty || 1)}"></div>
+        <div><label class="fl">Hours <span class="mute font-normal">· tracked</span></label><input class="inp num" name="hours2" type="number" step="0.25" min="0" inputmode="decimal" value="${esc(e.hours || '')}"></div>
+      </div>
       <div data-for="session" class="grid grid-cols-2 gap-2">
-        <div><label class="fl">Hours</label><input class="inp num" name="hours" type="number" step="0.25" min="0" inputmode="decimal" value="${esc(e.hours)}"></div>
-        <div><label class="fl">Rate ₹/hr</label><input class="inp num" name="rate" type="number" step="50" min="0" inputmode="decimal" value="${esc(e.rate)}"></div>
+        <div id="hoursBox"><label class="fl">Hours</label><input class="inp num" name="hours" type="number" step="0.25" min="0" inputmode="decimal" value="${esc(e.hours)}"></div>
+        <div><label class="fl" id="rateLbl">Rate ₹/hr</label><input class="inp num" name="rate" type="number" step="50" min="0" inputmode="decimal" value="${esc(e.rate)}"></div>
       </div>
       <div data-for="session" class="grid grid-cols-2 gap-2">
         <div><label class="fl">Start time</label><input class="inp" type="time" name="start" value="${esc(e.start || '')}"></div>
@@ -2842,11 +3076,26 @@ function openEntryModal(entry, opts = {}) {
     $('#eCal', w).onclick = () => addToCalendar(bookingEvent(S.entries.find((x) => x.id === existing.id) || existing));
     $('#eQuote', w).onclick = () => { const x = S.entries.find((y) => y.id === existing.id) || existing; if (!x.clientId) return toast('Pick a client first.', { kind: 'warn' }); closeSheet(w); setTimeout(() => openDocEditor({ type: 'quote', clientId: x.clientId, entryIds: [x.id] }), 60); };
   }
-  let type = e.type, task = e.task || 'Sound Engineering', rateTouched = !!existing || e.rate !== '';
+  let type = e.type, task = e.task || defaultService().label, rateTouched = !!existing || e.rate !== '';
   const curClient = () => client(f.clientId.value);
+  const curSvc = () => serviceOf(task) || mkSvc(task);
+  const hoursVal = () => svcPerHour(curSvc()) ? f.hours.value : f.hours2.value;
   const calc = () => {
-    const t = type === 'session' ? round2(toNum(f.hours.value) * toNum(f.rate.value) - toNum(f.discount.value)) : toNum(f.amount.value);
-    $('#eTotal', w).textContent = inr(t); return t;
+    const sv = curSvc();
+    const t = type === 'session' ? entryFee(sv, toNum(f.hours.value), toNum(f.rate.value), toNum(f.qty.value), toNum(f.discount.value)) : toNum(f.amount.value);
+    const g = type === 'session' ? gstSplit(sv, t) : { gst: 0 };
+    $('#eTotal', w).innerHTML = inr(t) + (g.gst ? ` <span class="text-[12px] mute font-normal">${g.mode === 'incl' ? 'incl.' : '+'} GST ${inr(g.gst)}</span>` : ''); return t;
+  };
+  const syncSvc = () => {
+    const sv = curSvc(); const per = svcPerHour(sv); const u = svcUnit(sv);
+    $('#qtyRow', w).classList.toggle('hidden', type !== 'session' || per);
+    $('#hoursBox', w).classList.toggle('hidden', !per);
+    $('#qtyLbl', w).textContent = u === 'flat' ? 'Qty (flat)' : `${UNIT_SHORT[u][0].toUpperCase() + UNIT_SHORT[u].slice(1)}s`;
+    f.qty.disabled = u === 'flat'; if (u === 'flat') f.qty.value = 1;
+    $('#rateLbl', w).textContent = u === 'flat' ? 'Price ₹' : `Rate ₹/${UNIT_SHORT[u]}`;
+    if (!per && f.hours.value && !f.hours2.value) f.hours2.value = f.hours.value;
+    if (per && f.hours2.value && !f.hours.value) f.hours.value = f.hours2.value;
+    $('#svcNote', w).textContent = `${sv.invoice || (sv.def ? S.settings.chargeLabel || '' : sv.label)} · ${UNITS[u]}${sv.gst && sv.gst !== 'none' ? ' · ' + GST_MODES[sv.gst] : ''}`;
   };
   const setType = (t) => {
     type = t;
@@ -2855,13 +3104,14 @@ function openEntryModal(entry, opts = {}) {
     $('[data-desc-label]', w).textContent = t === 'session' ? 'Notes / times (optional)' : 'Description';
     f.description.placeholder = t === 'session' ? 'Soundcheck 9am–1pm · Show 7:30–10:30' : 'Cab, plugin, food… / Album mix deal';
     if (t === 'session' && !f.rate.value) f.rate.value = rateFor(curClient(), task, f.project.value.trim());
-    calc();
+    syncSvc(); calc();
   };
   $$('[data-etype]', w).forEach((b) => (b.onclick = () => setType(b.dataset.etype)));
   $('#taskChips', w).addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-task]'); if (!b) return;
-    task = b.dataset.task; $$('[data-task]', w).forEach((x) => x.classList.toggle('on', x === b));
-    if (!rateTouched || task === 'Facility Booking') { f.rate.value = rateFor(curClient(), task, f.project.value.trim()); calc(); }
+    const was = curSvc(); task = b.dataset.task; $$('[data-task]', w).forEach((x) => x.classList.toggle('on', x === b));
+    if (!rateTouched || svcOwnRate(curSvc()) || svcOwnRate(was) || svcUnit(was) !== svcUnit(curSvc())) { f.rate.value = rateFor(curClient(), task, f.project.value.trim()); rateTouched = false; }
+    syncSvc(); calc();
   });
   f.clientId.onchange = () => {
     f.newClient.classList.toggle('hidden', f.clientId.value !== '__new');
@@ -2870,7 +3120,7 @@ function openEntryModal(entry, opts = {}) {
   };
   f.project.onchange = () => { if (!rateTouched && type === 'session') { f.rate.value = rateFor(curClient(), task, f.project.value.trim()); calc(); } };
   f.rate.oninput = () => { rateTouched = true; calc(); };
-  f.hours.oninput = calc; f.amount.oninput = calc; f.discount.oninput = calc;
+  f.hours.oninput = calc; f.amount.oninput = calc; f.discount.oninput = calc; f.qty.oninput = calc; f.hours2.oninput = () => { f.hours.value = f.hours2.value; calc(); };
   setType(type);
   if (existing && $('#eDel', w)) $('#eDel', w).onclick = async () => {
     const msg = inv ? `This entry is on <b class="num">${esc(inv.number)}</b>. Its line will be taken off that invoice and the total recalculated.` : 'This can’t be undone.';
@@ -2889,7 +3139,7 @@ function openEntryModal(entry, opts = {}) {
       if (found) cid = found.id; else { const c = { id: newId(), name, aliases: [], rate: defaultFee(), rateAuto: true, phone: '', billing: '', notes: '' }; ops.push({ col: 'clients', obj: c }); cid = c.id; }
     }
     const total = calc();
-    if (status !== 'Later' && status !== 'Booked' && type === 'session' && !(toNum(f.hours.value) > 0)) { toast('Hours must be more than 0.', { kind: 'warn' }); return; }
+    if (status !== 'Later' && status !== 'Booked' && type === 'session' && svcPerHour(curSvc()) && !(toNum(f.hours.value) > 0)) { toast('Hours must be more than 0.', { kind: 'warn' }); return; }
     if (status !== 'Later' && status !== 'Booked' && type !== 'session' && !(total > 0)) { toast('Enter an amount.', { kind: 'warn' }); return; }
     // a Later entry that now has a client and a price moves to Unbilled
     let promoted = false;
@@ -2900,7 +3150,8 @@ function openEntryModal(entry, opts = {}) {
       ...base, type, date: f.date.value || todayISO(), clientId: cid, status,
       project: type === 'session' ? f.project.value.trim() : '',
       task: type === 'session' ? task : (base.task || ''),
-      hours: type === 'session' ? round2(toNum(f.hours.value)) : 0,
+      hours: type === 'session' ? round2(toNum(hoursVal())) : 0,
+      qty: type === 'session' && !svcPerHour(curSvc()) ? (svcUnit(curSvc()) === 'flat' ? 1 : Math.max(1, Math.round(toNum(f.qty.value) || 1))) : undefined,
       rate: type === 'session' ? round2(toNum(f.rate.value)) : 0,
       discount: type === 'session' ? round2(toNum(f.discount.value)) : 0,
       amount: total,
@@ -3512,10 +3763,16 @@ function legacyLines(d) {
   const label = S.settings.chargeLabel || 'Sound Engineer Charges'; const sac = S.settings.business?.sac || '';
   const items = d.items || []; const ses = items.filter((i) => i.type === 'session'), flat = items.filter((i) => i.type === 'flat'), exp = items.filter((i) => i.type === 'expense');
   const lines = [];
-  if (d.lineMode === 'itemised') ses.forEach((i) => lines.push({ id: newId(), kind: 'service', desc: `${label} @Rs. ${nf0.format(i.rate)} — ${fmtOrd(i.date)}${i.project ? ', ' + i.project : ''}`, sac, qty: round2(i.hours), unit: 'hrs', rate: i.rate, amount: round2(i.hours * i.rate), entryIds: [i.id] }));
+  const svOf = (i) => serviceOf(i.task) || defaultService() || mkSvc('x', { def: true });
+  const nameOf = (sv) => (sv.def ? sv.invoice || label : svcInvoiceName(sv));
+  const unitTxt = (sv) => (svcPerHour(sv) ? '' : ' ' + UNITS[svcUnit(sv)]);
+  const qtyOf = (i, sv) => (svcPerHour(sv) ? +i.hours || 0 : (svcUnit(sv) === 'flat' ? 1 : +i.qty || 1));
+  // a price that already includes GST is billed at its pre-GST value
+  const exRate = (sv, r) => (sv.gst === 'incl' ? round2(r / (1 + svcGstRate() / 100)) : r);
+  if (d.lineMode === 'itemised') ses.forEach((i) => { const sv = svOf(i); const q = qtyOf(i, sv); const r = exRate(sv, +i.rate); lines.push({ id: newId(), kind: 'service', desc: `${nameOf(sv)} @Rs. ${nf0.format(r)}${unitTxt(sv)} — ${fmtOrd(i.date)}${i.project ? ', ' + i.project : ''}`, sac, qty: round2(q), unit: svcPerHour(sv) ? 'hrs' : 'qty', rate: r, amount: round2(q * r), entryIds: [i.id], svc: sv.label }); });
   else {
-    const g = new Map(); ses.forEach((i) => { const x = g.get(i.rate) || { h: 0, ids: [] }; x.h += +i.hours || 0; x.ids.push(i.id); g.set(i.rate, x); });
-    [...g.entries()].sort((a, b) => b[0] - a[0]).forEach(([rate, x]) => lines.push({ id: newId(), kind: 'service', desc: `${label} @Rs. ${nf0.format(rate)}`, sac, qty: round2(x.h), unit: 'hrs', rate, amount: round2(x.h * rate), entryIds: x.ids }));
+    const g = new Map(); ses.forEach((i) => { const sv = svOf(i); const k = `${nameOf(sv)}|${svcUnit(sv)}|${i.rate}`; const x = g.get(k) || { q: 0, ids: [], sv, rate: +i.rate }; x.q += qtyOf(i, sv); x.ids.push(i.id); g.set(k, x); });
+    [...g.values()].sort((a, b) => (a.sv.def === b.sv.def ? b.rate - a.rate : a.sv.def ? -1 : 1)).forEach((x) => { const r = exRate(x.sv, x.rate); lines.push({ id: newId(), kind: 'service', desc: `${nameOf(x.sv)} @Rs. ${nf0.format(r)}${unitTxt(x.sv)}`, sac, qty: round2(x.q), unit: svcPerHour(x.sv) ? 'hrs' : 'qty', rate: r, amount: round2(x.q * r), entryIds: x.ids, svc: x.sv.label }); });
   }
   flat.forEach((i) => lines.push({ id: newId(), kind: 'flat', desc: i.description && !/^flat fee$/i.test(i.description) ? `${label} — ${i.description}` : label, sac, qty: '', unit: 'NA', rate: '', amount: i.amount, entryIds: [i.id] }));
   const disc = sum(ses, (i) => i.discount || 0); if (disc) lines.push({ id: newId(), kind: 'discount', desc: 'Less: Discount', sac: '', qty: '', unit: '', rate: '', amount: disc, entryIds: [] });
@@ -3622,7 +3879,7 @@ function engineHelpers(tpl) {
     stamp: (doc) => { const s = docStatus(doc); if (s === 'paid') { const p = lastPayment(doc); return { text: `PAID${p ? ' · ' + fmtDateT(p.date, '', tpl) + ' · ' + p.mode : ''}`, color: '#059669' }; } if (s === 'cancelled') return { text: 'CANCELLED', color: '#9ca3af' }; if (s === 'draft') return { text: 'DRAFT', color: '#d97706' }; return null; }
   };
 }
-const bizProfile = () => ({ ...S.settings.business, logo: S.settings.logo || null });
+const bizProfile = () => ({ ...S.settings.business, logo: S.settings.logo || null, signature: S.settings.sigOn !== false ? S.settings.signature || null : null });
 
 /* ---------- fonts / PDF / preview ---------- */
 let FONTS = null, FONTS_P = null;
@@ -3652,7 +3909,7 @@ async function mountPreview(el, docOrFn, opts = {}) {
 
 /* ---------- new doc / editor ---------- */
 function linesFromEntries(entries, mode = 'grouped') {
-  const pseudo = { items: entries.map((e) => ({ id: e.id, type: e.type, date: e.date, project: e.project, task: e.task, description: e.description, hours: e.hours, rate: e.rate, discount: e.discount || 0, amount: e.amount })), lineMode: mode };
+  const pseudo = { items: entries.map((e) => ({ id: e.id, type: e.type, date: e.date, project: e.project, task: e.task, description: e.description, hours: e.hours, qty: e.qty, rate: e.rate, discount: e.discount || 0, amount: e.amount })), lineMode: mode };
   return legacyLines(pseudo);
 }
 function clientSnap(c) { return c ? { name: c.name || '', address: c.billing || '', gstin: c.gstin || '', pan: c.pan || '', state: c.state || stateFromGstin(c.gstin), email: c.email || '', phone: c.phone || '' } : { name: '', address: '', gstin: '', pan: '', state: '', email: '', phone: '' }; }
@@ -3665,10 +3922,10 @@ function newDocDraft(o = {}) {
   return {
     _v: 2, id: newId(), docType: type, ...nextNumber(type, todayISO()), date: todayISO(), dueDate: type === 'invoice' ? due : (type === 'quote' ? isoDate(addDays(new Date(), +st.quoteValidDays || 15)) : ''),
     status: 'draft', clientId: c?.id || '', client: clientSnap(c),
-    lines: entries.length ? linesFromEntries(entries, st.lineMode || 'grouped') : [{ id: newId(), kind: 'service', desc: `${st.chargeLabel || 'Sound Engineer Charges'} @Rs. ${nf0.format(c?.rate || st.standardRate || 800)}`, sac: st.business?.sac || '', qty: 1, unit: 'hrs', rate: c?.rate || st.standardRate || 800, amount: c?.rate || st.standardRate || 800, entryIds: [] }],
+    lines: entries.length ? linesFromEntries(entries, st.lineMode || 'grouped') : [{ id: newId(), kind: 'service', desc: `${defaultService()?.invoice || st.chargeLabel || 'Sound Engineer Charges'} @Rs. ${nf0.format(rateFor(c, defaultService()?.label))}`, sac: st.business?.sac || '', qty: 1, unit: 'hrs', rate: c?.rate || st.standardRate || 800, amount: c?.rate || st.standardRate || 800, entryIds: [] }],
     projectName: projects.join(', ').slice(0, 120), dateFrom: dates[0] || '', dateTo: dates.length > 1 && dates[dates.length - 1] !== dates[0] ? dates[dates.length - 1] : '',
     notes: type === 'quote' ? (st.quoteNotes || '') : (st.defaultNotes || ''), terms: type === 'invoice' ? (st.defaultTerms || '') : '',
-    taxMode: st.business?.gstRegistered && st.gstDefault !== false ? 'gst' : (st.gstDefault ? 'gst' : 'none'), gstRate: +st.gstRate || 18, placeOfSupply: c?.state || stateFromGstin(c?.gstin) || st.business?.state || '',
+    taxMode: entries.some((e) => e.type === 'session' && (serviceOf(e.task)?.gst || 'none') !== 'none') ? 'gst' : st.business?.gstRegistered && st.gstDefault !== false ? 'gst' : (st.gstDefault ? 'gst' : 'none'), gstRate: +st.gstRate || 18, placeOfSupply: c?.state || stateFromGstin(c?.gstin) || st.business?.state || '',
     tdsOn: !!st.tdsDefault, tdsRate: +st.tdsRate || 10, roundOff: !!st.roundOff, payments: [], refId: o.refId || '', refNumber: o.refNumber || ''
   };
 }
@@ -4454,7 +4711,8 @@ VIEWS.settings = function () {
       <div><label class="fl">Lines from logged sessions</label><select class="inp" data-setting="lineMode"><option value="grouped" ${st.lineMode !== 'itemised' ? 'selected' : ''}>One line per rate</option><option value="itemised" ${st.lineMode === 'itemised' ? 'selected' : ''}>One line per session</option></select></div>
       <div><label class="fl">Default notes</label><textarea class="inp" rows="2" data-setting="defaultNotes">${esc(st.defaultNotes || '')}</textarea></div><div><label class="fl">Default terms</label><textarea class="inp" rows="2" data-setting="defaultTerms">${esc(st.defaultTerms || '')}</textarea></div>
       <div><label class="fl">Reminder message ({client} {number} {date} {amount} {status} {payment} {owner})</label><textarea class="inp" rows="5" data-setting="reminderText">${esc(st.reminderText || '')}</textarea></div>`)}
-    ${sec('Rates & quick bar', `<div class="grid grid-cols-2 gap-2">${field('standardRate', 'Default engineering fee ₹/hr', st.standardRate, 'number')}${field('facilityRate', 'Facility ₹/hr', st.facilityRate, 'number')}</div><div class="text-[12px] mute">Used whenever a line has no rate and the client or project has none saved.</div>${savedRatesBox()}`)}
+    ${sec('Rate card · services & rates', rateCardBox(), true)}
+    ${sec('Signature', signatureBox())}
     <section class="card p-4 mt-3">
       <div class="lbl mb-3">Backup & data</div>
       <div class="grid grid-cols-2 gap-2"><button class="btn" data-act="exportJSON">Export JSON</button><button class="btn" data-act="importJSON">Import JSON</button><button class="btn" data-act="exportCSV">Export CSV</button><button class="btn" data-act="exportXlsx">Export Excel</button></div>
@@ -4572,8 +4830,11 @@ const ACTIONS = {
   goSettingsDemo: () => go('settings'),
   linkGoogle: () => linkGoogle(),
   boardCustomise: () => openBoardCustomise(),
+  svcEdit: (d) => openServiceEditor(d.id), svcAdd: () => openServiceEditor(null), svcStarter: () => openStarterPicker(),
+  sigDraw: () => openSignaturePad(), sigType: () => openSignatureType(), sigUpload: () => uploadSignature(),
+  sigRemove: async () => { if (await confirmSheet('Remove signature?', 'New PDFs will show only the “Authorised signatory” line.', 'Remove', true)) putSettings((st) => { st.signature = null; }); },
   rateDel: (d) => { const r = (S.settings.projectRates || {})[d.k]; putSettings((st) => { const m = { ...(st.projectRates || {}) }; delete m[d.k]; st.projectRates = m; }); toast(`Forgot the rate for ${esc(r?.name || 'project')}.`, { kind: 'info', actions: [{ label: 'Undo', fn: () => putSettings((st) => { st.projectRates = { ...(st.projectRates || {}), [d.k]: r }; }) }] }); },
-  rateEdit: (d) => { const r = (S.settings.projectRates || {})[d.k]; if (!r) return; const v = prompt(`Rate ₹/hr for ${r.name}`, r.rate); if (v == null) return; const n = toNum(v); if (!(n > 0)) return; putSettings((st) => { st.projectRates = { ...(st.projectRates || {}), [d.k]: { ...r, rate: n } }; }); },
+  rateEdit: (d) => { const r = (S.settings.projectRates || {})[d.k]; if (!r) return; const v = prompt(`Rate ₹ for ${r.name}${r.service ? ' · ' + r.service : ''}`, r.rate); if (v == null) return; const n = toNum(v); if (!(n > 0)) return; putSettings((st) => { st.projectRates = { ...(st.projectRates || {}), [d.k]: { ...r, rate: n } }; }); },
   sc: (d) => runShortcut(d.id),
   scFreq: (d) => { const f = (S.freq || [])[+d.i]; if (f) fillQuick(f.text); },
   scManage: () => openShortcuts(),

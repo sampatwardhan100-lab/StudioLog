@@ -382,9 +382,17 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
       case 'signature': {
         const s = String(b.text || '').replace('{owner}', biz.owner || '').replace('{business}', biz.name || '');
         const f = F(T.family, b.bold, false);
-        if (b.position === 'amountCol') put(s, X0 - ML + amountCol.x, Y0, { bold: b.bold, align: 'center', w: amountCol.w });
-        else put(s, tx, Y0, { bold: b.bold, align: b.position === 'left' ? 'left' : 'right', w: tw });
-        hgt = (asc(f) + dsc(f)) * T.size; break;
+        let ty = Y0;
+        const sig = b.image !== false && biz.signature?.data ? biz.signature : null;
+        if (sig) {
+          const sw = +b.signW || 96; const sh = Math.min(+b.signMaxH || 42, sw * (sig.h / sig.w)); const sw2 = sh * (sig.w / sig.h);
+          const cx = b.position === 'amountCol' ? X0 - ML + amountCol.x + amountCol.w / 2 - sw2 / 2 : b.position === 'left' ? tx : tx + tw - sw2;
+          ops.push({ t: 'image', x: cx, y: Y0, w: sw2, h: sh, data: sig.data, iw: sig.w, ih: sig.h });
+          ty = Y0 + sh + 3;
+        }
+        if (b.position === 'amountCol') put(s, X0 - ML + amountCol.x, ty, { bold: b.bold, align: 'center', w: amountCol.w });
+        else put(s, tx, ty, { bold: b.bold, align: b.position === 'left' ? 'left' : 'right', w: tw });
+        hgt = (ty - Y0) + (asc(f) + dsc(f)) * T.size; break;
       }
       case 'bank': {
         const linesB = String(biz.payment || '').split('\n').filter((s) => s.trim() !== ''); if (!linesB.length) { hgt = 0; break; }
