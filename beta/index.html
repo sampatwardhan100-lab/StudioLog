@@ -459,7 +459,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.17.0';
+const APP_VERSION = '2.18.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -944,6 +944,7 @@ function periodTotals(pred, r, docPred) {
   return {
     value: sum(es, (e) => e.amount), hours: sum(es.filter((e) => e.type === 'session'), (e) => e.hours), count: es.length,
     unbilled: sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount), billed: sum(es.filter(BILLED), (e) => e.amount),
+    invoiced: sum(es.filter((e) => e.status === 'Invoiced'), (e) => e.amount), settled: sum(es.filter((e) => e.status === 'Settled'), (e) => e.amount),
     reimb: sum(es.filter((e) => e.type === 'expense'), (e) => e.amount), received, es
   };
 }
@@ -1525,14 +1526,15 @@ function boardOverview(k) {
       <div class="kpi" style="padding:0;--c:transparent"><div class="num kv" style="font-size:32px;line-height:38px">${inr(T.value)}</div></div>
       <div class="text-[13px] mute">${T.count} entr${T.count === 1 ? 'y' : 'ies'} · <span class="num">${hrs(T.hours)}</span>${T.reimb ? ` · incl. <span class="num">${inr(T.reimb)}</span> reimbursements` : ''}</div>
       <div class="grid grid-cols-3 gap-2 mt-3">
-        ${[['Unbilled', T.unbilled, 'var(--accent)'], ['Invoiced/paid', T.billed, 'var(--info)'], ['Received', T.received, 'var(--success)']].map(([l, v, c]) => `<div class="well px-2.5 py-2"><div class="lbl" style="font-size:12px;letter-spacing:.03em">${l}</div><div class="num text-[15px] font-semibold mt-0.5" style="color:${c}">${inr(v)}</div></div>`).join('')}
+        ${[['Unbilled', T.unbilled, 'var(--accent)', 'Unbilled', 'not invoiced yet'], ['Invoiced', T.invoiced, 'var(--info)', 'Invoiced', 'awaiting payment'], ['Received', T.settled, 'var(--success)', 'Settled', 'paid']].map(([l, v, c, st, sub]) => `<button class="well text-left" data-act="bTile" data-v="${st}" aria-label="See ${l.toLowerCase()} entries" style="min-height:64px;padding:8px 10px;border-radius:12px"><div class="lbl" style="font-size:12px;letter-spacing:.03em">${l} ›</div><div class="num text-[15px] font-semibold mt-0.5" style="color:${c}">${inr(v)}</div><div class="text-[11px] mute" style="line-height:14px">${sub}</div></button>`).join('')}
       </div>
+      <div class="text-[11.5px] mute mt-2">By the date of the work · the three add up to the total · tap one to see the entries</div>
     </section>
 <!--§now-->
     <div class="lbl mt-5 mb-2 px-1">Right now</div>
     <section class="grid grid-cols-2 gap-2.5">
-      ${kpi('Unbilled', inr(k.unAmt), `${k.unCount} item${k.unCount === 1 ? '' : 's'} · <span class="num">${hrs(k.unHrs)}</span>`, 'var(--amber)')}
-      ${kpi('Pending invoices', inr(k.pending), `${k.pendingCount} awaiting payment`, 'var(--sky)')}
+      ${kpi('Unbilled', inr(k.unAmt), `${k.unCount} item${k.unCount === 1 ? '' : 's'} · <span class="num">${hrs(k.unHrs)}</span> · all time`, 'var(--amber)', 'data-act="bTile" data-v="Unbilled" data-all="1"')}
+      ${kpi('Pending invoices', inr(k.pending), `${k.pendingCount} awaiting payment`, 'var(--sky)', 'data-act="pendingGo"')}
     </section>
     ${out.length ? `<button class="w-full text-left text-[13px] mute mt-2 px-1 flex items-center gap-1.5" style="min-height:40px" data-act="packages"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7"/></svg><span>Not counted: <b class="num">${out.length}</b> entries · <span class="num">${inr(sum(out, (e) => e.amount))}</span> kept apart or hidden — manage</span></button>` : ''}
 <!--§followups-->${followUps()}
@@ -1568,7 +1570,7 @@ function openSlice(kind, key) {
     <div class="lbl mb-2">${esc(rangeLabel(B.range, r))}</div>
     <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(P.value))}${stat('Hours', hrs(P.hours))}${stat('Unbilled', inr(P.unbilled))}${stat('Received', inr(P.received))}</div>
     <div class="lbl mt-4 mb-2">All time · everything</div>
-    <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(A.value))}${stat('Hours', hrs(A.hours))}${stat('Unbilled', inr(A.unbilled))}${stat('Invoiced/paid', inr(A.billed))}</div>
+    <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(A.value))}${stat('Hours', hrs(A.hours))}${stat('Unbilled', inr(A.unbilled))}${stat('Invoiced · unpaid', inr(sum(S.entries.filter((e) => pred(e) && e.status === 'Invoiced'), (e) => e.amount)))}</div>
     <div class="space-y-2 mt-5">
       ${kind === 'project' ? `<button class="btn btn-amber w-full" data-x="proj">Project billing & invoice</button>` : ''}
       <button class="btn w-full" data-x="see">See ${A.count} entries in the Ledger</button>
@@ -2830,12 +2832,12 @@ function renderSync() {
 addEventListener('online', renderSync); addEventListener('offline', renderSync);
 
 const pill = (st) => `<span class="pill pill-${String(st).toLowerCase()}">${esc(st)}</span>`;
-const kpi = (label, value, sub, color) => `
-  <div class="card kpi" style="--c:${color}">
-    <div class="lbl">${label}</div>
+const kpi = (label, value, sub, color, act = '') => `
+  <${act ? `button ${act} style="--c:${color};text-align:left;width:100%"` : `div style="--c:${color}"`} class="card kpi">
+    <div class="lbl">${label}${act ? ' ›' : ''}</div>
     <div class="num kv">${value}</div>
     <div class="text-[13px] mute mt-1">${sub}</div>
-  </div>`;
+  </${act ? 'button' : 'div'}>`;
 
 function entryTitle(e) {
   if (e.type === 'session') return e.project || e.task || 'Session';
@@ -3228,8 +3230,9 @@ function quickLog(text) {
   // "flat deal ₹25,000 for Kabir on Midnight EP" makes Midnight EP a flat-deal project
   const makeDeal = e.type === 'flat' && e.project && /\b(?:deal|project\s+fee|package|lump\s*sum|fixed|whole\s+project)\b/i.test(text) && projMode(c.id, e.project) === 'hourly';
   if (makeDeal) { e.dealFor = projKey(c.id, e.project); e.dealBalance = true; if (!/project fee/i.test(e.description)) e.description = `Project fee — ${e.project}`; }
+  const twinE = S.entries.find((x) => x.id !== e.id && x.clientId === e.clientId && x.date === e.date && x.type === e.type && round2(x.hours || 0) === round2(e.hours || 0) && (x.task || '') === (e.task || '') && round2(x.amount || 0) === round2(e.amount || 0));
   ops.push({ col: 'entries', obj: e });
-  const rateNote = p.rate != null ? rememberRateOps(ops, e, null) : '';
+  const rateNote = (p.rate != null ? rememberRateOps(ops, e, null) : '') + (twinE ? `${p.rate != null ? '<br>' : ''}<b style="color:var(--amber)">Same as an entry already logged for this day</b> — Undo if it’s a duplicate.` : '');
   commit(ops);
   if (makeDeal) { putSettings((st) => { st.projects = { ...(st.projects || {}), [e.dealFor]: { name: e.project, clientId: c.id, mode: 'deal', price: e.amount } }; }); setProjectMode(e.dealFor, 'deal', e.amount, { useEntry: e });
     toast(`<b>${esc(e.project)}</b> is a flat deal · <b class="num">${inr(e.amount)}</b><br><span class="mute">Hours you log for it are tracked, not billed again.</span>`, { timeout: 8000, actions: [{ label: 'Open project', fn: () => openProject(e.dealFor) }] }); return true; }
@@ -3432,8 +3435,13 @@ function openClientModal(c) {
   $$('[data-rate]', w).forEach((b) => (b.onclick = () => { f.rate.value = b.dataset.rate; }));
   f.retOn.onchange = () => $('#retBox', w).classList.toggle('hidden', !f.retOn.checked);
   if (!isNew) $('#cDel', w).onclick = async () => {
-    if (count) { toast(`Can’t delete — ${count} entries use this client. Delete or move them first.`, { kind: 'warn' }); return; }
-    if (await confirmSheet('Delete client?', `Remove <b>${esc(c.name)}</b>?`, 'Delete', true)) { commit([{ col: 'clients', id: c.id, del: true }]); closeSheet(w); }
+    const es = S.entries.filter((e) => e.clientId === c.id); const onInv = allDocs('invoice').filter((d) => d.clientId === c.id && !['draft', 'cancelled'].includes(d.status));
+    if (onInv.length) { toast(`${esc(c.name)} has ${onInv.length} invoice${onInv.length === 1 ? '' : 's'} (${onInv.slice(0, 3).map((d) => esc(d.number)).join(', ')}). Cancel or delete ${onInv.length === 1 ? 'it' : 'them'} first.`, { kind: 'warn', timeout: 6000 }); return; }
+    if (await confirmSheet('Delete client?', es.length ? `Remove <b>${esc(c.name)}</b> and their <b>${es.length} entr${es.length === 1 ? 'y' : 'ies'}</b>? You can undo right after.` : `Remove <b>${esc(c.name)}</b>?`, 'Delete', true)) {
+      const keep = { c: { ...c }, es: es.map((x) => ({ ...x })) };
+      commit([{ col: 'clients', id: c.id, del: true }, ...es.map((x) => ({ col: 'entries', id: x.id, del: true }))]); closeSheet(w);
+      toast(`${esc(c.name)} deleted${es.length ? ` with ${es.length} entries` : ''}.`, { kind: 'info', timeout: 8000, actions: [{ label: 'Undo', fn: () => commit([{ col: 'clients', obj: keep.c }, ...keep.es.map((x) => ({ col: 'entries', obj: x }))]) }] });
+    }
   };
   f.onsubmit = (ev) => {
     ev.preventDefault();
@@ -4325,7 +4333,7 @@ function openDocEditor(o = {}) {
     if (li && t.dataset.lmove) { const i = +li.dataset.li, j = i + +t.dataset.lmove; [d.lines[i], d.lines[j]] = [d.lines[j], d.lines[i]]; return draw(); }
     if (t.dataset.pickub !== undefined) return pickUnbilled();
     if (t.dataset.tprev !== undefined) { showPrev = !showPrev; return draw(); }
-    if (t.dataset.deldraft !== undefined) { confirmSheet('Delete draft?', 'This draft will be removed.', 'Delete', true).then((ok) => { if (ok) { commit([{ col: 'invoices', id: existing.id, del: true }]); closeSheet(w); } }); return; }
+    if (t.dataset.deldraft !== undefined) { deleteDocFull(normalizeDoc(existing), [w]); return; }
     if (t.dataset.save) save(t.dataset.save);
   });
   const pickUnbilled = () => {
@@ -4345,10 +4353,15 @@ function openDocEditor(o = {}) {
       closeSheet(pw); draw();
     };
   };
-  const save = (how) => {
+  const save = async (how) => {
     if (!d.client.name.trim()) { toast('Add the client’s name.', { kind: 'warn' }); return; }
     if (!d.lines.length) { toast('Add at least one line.', { kind: 'warn' }); return; }
     if (!d.number) { toast('Add a document number.', { kind: 'warn' }); return; }
+    if (how === 'issue' && (!existing || existing.status === 'draft') && d.docType === 'invoice') {
+      const tot = computeTotals(d).total; const sig = (L) => L.map((l) => String(l.desc || '').toLowerCase().replace(/\s+/g, ' ').trim() + '|' + round2(l.amount || 0)).sort().join('#'); const mine = sig(d.lines);
+      const twin = allDocs('invoice').find((x) => x.id !== d.id && !['draft', 'cancelled'].includes(x.status) && x.clientId === d.clientId && Math.abs(x.totals.total - tot) < 1 && Math.abs((new Date(x.date) - new Date(d.date)) / 864e5) <= 31 && sig(x.lines || []) === mine);
+      if (twin && !(await confirmSheet('Looks like a duplicate', `<b>${esc(twin.number)}</b> (${fmtDate(twin.date, true)}) is for the same client and the same ${inr(tot)}. Issue another one anyway?`, 'Issue anyway'))) return;
+    }
     if (S.invoices.some((x) => x.id !== d.id && (x.docType || 'invoice') === d.docType && x.number === d.number && x.status !== 'cancelled')) { toast(`${esc(d.number)} is already used.`, { kind: 'warn' }); return; }
     if (d.client.gstin && !gstinValid(d.client.gstin)) toast('Saved — but the client GSTIN fails its check digit; please double-check it.', { kind: 'warn', timeout: 7000 });
     const ops = []; const st = clean(S.settings);
@@ -4426,6 +4439,7 @@ function openDocView(id) {
       <button class="btn" data-x="waOpen">WhatsApp</button>
       <button class="btn" data-x="email">Email</button>
       <button class="btn" data-x="more">More…</button>
+      <button class="btn btn-danger" data-x="delete">Delete</button>
     </div>
     ${type === 'quote' && !['converted', 'cancelled'].includes(st) ? `<div class="seg mt-3">${['draft', 'sent', 'accepted', 'declined'].map((s) => `<button class="${st === s ? 'on' : ''}" data-qs="${s}">${STATUS_LABEL[s]}</button>`).join('')}</div>` : ''}
     ${type === 'invoice' && (doc.payments.length || credits.length) ? `<div class="lbl mt-4 mb-2">Payments & credits</div><div class="card overflow-hidden">
@@ -4463,6 +4477,7 @@ function openDocView(id) {
     if (b.dataset.delpay) { if (!(await confirmSheet('Remove payment?', 'Its amount goes back to outstanding.', 'Remove', true))) return; const nd = clean(cur); nd.payments = nd.payments.filter((p) => p.id !== b.dataset.delpay); saveDocRaw(nd); closeSheet(w); openDocView(id); }
     if (b.dataset.opencn) { closeSheet(w); openDocView(b.dataset.opencn); }
     if (x === 'more') openDocMore(cur, w);
+    if (x === 'delete') await deleteDocFull(cur, [w]);
   });
 }
 /* keep invoices in step with their entries: entries taken off (status changed / deleted) drop out of the
@@ -4524,10 +4539,32 @@ function openPayment(doc, parent) {
     toast(s === 'paid' ? `${esc(doc.number)} fully paid — entries settled.` : `Payment saved · balance ${inr(computeTotals(nd).outstanding)}`); openDocView(doc.id);
   };
 }
+/* delete a document for good: its entries go back to Unbilled, and if it held the latest number that number is free again */
+async function deleteDocFull(doc, parents = []) {
+  const st = docStatus(doc); const label = DOC_LABEL[doc.docType || 'invoice'];
+  const linked = S.entries.filter((x) => x.invoiceId === doc.id);
+  const live = !['draft', 'cancelled'].includes(st);
+  const msg = [
+    live && doc.docType === 'invoice' ? `If you already sent <b>${esc(doc.number)}</b> to the client, <b>Cancel</b> keeps a record instead. Delete only a wrong or duplicate one.` : '',
+    linked.length ? `${linked.length} entr${linked.length === 1 ? 'y goes' : 'ies go'} back to <b>Unbilled</b>.` : '',
+    doc.payments?.length ? `${doc.payments.length} recorded payment${doc.payments.length === 1 ? ' is' : 's are'} removed with it.` : '',
+    'You can undo right after.'
+  ].filter(Boolean).join('<br>');
+  if (!(await confirmSheet(`Delete ${label.toLowerCase()} ${esc(doc.number || '')}?`, msg, 'Delete permanently', true))) return false;
+  const before = { doc: { ...(rawDoc(doc.id) || clean(doc)) }, entries: linked.map((x) => ({ ...x })), settings: { ...(S.settings[numCfg(doc.docType || 'invoice').key] || {}) } };
+  const ops = [{ col: 'invoices', id: doc.id, del: true }, ...linked.map((x) => ({ col: 'entries', obj: { ...x, status: 'Unbilled', invoiceId: null, settledAt: null } }))];
+  commit(ops);
+  // free the number if it was the last one issued this FY
+  const { key } = numCfg(doc.docType || 'invoice'); const m = String(doc.number || '').match(/\/(\d{2}-\d{2})\/(\d+)$/);
+  if (m && +(S.settings[key] || {})[m[1]] === +m[2] + 1) putSettings((x) => { x[key] = { ...(x[key] || {}), [m[1]]: +m[2] }; });
+  parents.forEach((p) => p && closeSheet(p));
+  toast(`${label} ${esc(doc.number || '')} deleted.${linked.length ? ` ${linked.length} back to Unbilled.` : ''}`, { kind: 'info', timeout: 8000, actions: [{ label: 'Undo', fn: () => { commit([{ col: 'invoices', obj: before.doc }, ...before.entries.map((x) => ({ col: 'entries', obj: x }))]); putSettings((x) => { x[key] = before.settings; }); } }] });
+  return true;
+}
 function openDocMore(doc, parent) {
   const st = docStatus(doc);
   const w = openSheet(`${sheetHead('More actions', esc(doc.number))}<div class="space-y-2">
-    ${[['dup', 'Duplicate as new ' + DOC_LABEL[doc.docType].toLowerCase()], doc.docType === 'invoice' && st !== 'cancelled' && st !== 'draft' ? ['cn', 'Issue credit note against this'] : null, ['xlsx', 'Export Excel (.xlsx)'], ['docx', 'Export Word (.docx)'], ['csv', 'Export CSV'], st !== 'cancelled' && st !== 'draft' ? ['cancel', 'Cancel / void'] : null, (st === 'draft' || st === 'cancelled') ? ['delete', 'Delete permanently'] : null].filter(Boolean).map(([k, l]) => `<button class="btn w-full ${k === 'cancel' || k === 'delete' ? 'btn-danger' : ''}" data-m="${k}">${l}</button>`).join('')}
+    ${[['dup', 'Duplicate as new ' + DOC_LABEL[doc.docType].toLowerCase()], doc.docType === 'invoice' && st !== 'cancelled' && st !== 'draft' ? ['cn', 'Issue credit note against this'] : null, ['xlsx', 'Export Excel (.xlsx)'], ['docx', 'Export Word (.docx)'], ['csv', 'Export CSV'], st !== 'cancelled' && st !== 'draft' ? ['cancel', 'Cancel / void'] : null, ['delete', 'Delete permanently']].filter(Boolean).map(([k, l]) => `<button class="btn w-full ${k === 'cancel' || k === 'delete' ? 'btn-danger' : ''}" data-m="${k}">${l}</button>`).join('')}
   </div>`);
   w.addEventListener('click', async (e) => {
     const k = e.target.closest('[data-m]')?.dataset.m; if (!k) return; const base = docFileBase(doc);
@@ -4539,7 +4576,7 @@ function openDocMore(doc, parent) {
     if (k === 'cancel') { if (!(await confirmSheet(`Cancel ${esc(doc.number)}?`, doc.docType === 'invoice' ? 'Linked log entries return to Unbilled. The number is not reused.' : 'It will be marked cancelled.', 'Cancel it', true))) return; const nd = clean(doc); nd.status = 'cancelled'; const ops = [];
       if (doc.docType === 'invoice') S.entries.filter((x) => x.invoiceId === doc.id).forEach((x) => ops.push({ col: 'entries', obj: { ...x, status: 'Unbilled', invoiceId: null, settledAt: null } }));
       const obj = { ...nd, _v: 2 }; delete obj.totals; commit([{ col: 'invoices', obj }, ...ops]); closeSheet(w); closeSheet(parent); toast(`${esc(doc.number)} cancelled.`, { kind: 'info' }); }
-    if (k === 'delete') { if (!(await confirmSheet('Delete permanently?', 'This can’t be undone.', 'Delete', true))) return; commit([{ col: 'invoices', id: doc.id, del: true }]); closeSheet(w); closeSheet(parent); }
+    if (k === 'delete') await deleteDocFull(doc, [w, parent]);
   });
 }
 
@@ -5168,6 +5205,9 @@ const ACTIONS = {
   genInvoice: (d) => openDocEditor({ type: 'invoice', clientId: d.id, entryIds: S.entries.filter((e) => e.clientId === d.id && e.status === 'Unbilled').map((e) => e.id) }),
   ledgerClient: (d) => { S.filters = { ...S.filters, client: d.id, status: 'Unbilled' }; S.scroll.ledger = 0; go('ledger'); },
   fStatus: (d) => { S.filters.status = d.v; S.anim = 'list'; render(true); },
+  bTile: (d) => { const B = S.board; const all = d.all === '1'; const range = all ? 'all' : B.range; const [from, to] = all ? ['', ''] : range === 'custom' ? [B.from, B.to] : (periodRange(range) || ['', '']);
+    S.filters = { client: '', status: d.v, type: '', project: '', view: '', range, from: from || '', to: to || '' }; S.scroll.ledger = 0; go('ledger'); },
+  pendingGo: () => { S.docType = 'invoice'; S.invFilter = 'open'; go('invoices'); },
   fStatusGo: (d) => { S.filters = { ...S.filters, status: d.v, client: '' }; S.scroll.ledger = 0; go('ledger'); },
   fRange: (d) => {
     const f = S.filters; f.range = d.v;
