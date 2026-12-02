@@ -459,7 +459,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.16.0';
+const APP_VERSION = '2.17.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1000,6 +1000,7 @@ function rateCardBox() {
   const field = (path, label, val, type = 'text') => `<div><label class="fl">${label}</label><input class="inp ${type === 'number' ? 'num' : ''}" type="${type}" data-setting="${path}" value="${esc(val ?? '')}" ${type === 'number' ? 'inputmode="decimal"' : ''}></div>`;
   const rateTxt = (x) => x.def ? `${inr(defaultFee())}/${UNIT_SHORT[svcUnit(x)]}` : +x.rate > 0 ? (svcUnit(x) === 'flat' ? inr(x.rate) : `${inr(x.rate)}/${UNIT_SHORT[svcUnit(x)]}`) : `${inr(defaultFee())}/hr · default`;
   return `<div class="text-[13px] mute leading-relaxed">Each profile has its own services and prices. Hourly is the default; any service can be per song, per day or flat instead. A rate you type in the bar always wins, and project or client rates are kept below.</div>
+    <div><label class="fl">Default service <span class="mute font-normal">· used when a line doesn’t name one</span></label><div class="hscroll">${list.filter((x) => !x.hidden).map((x) => `<button class="chip ${x.def ? 'on' : ''}" data-act="defService" data-v="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div></div>
     <div class="grid grid-cols-2 gap-2">${field('standardRate', `Default fee ₹/hr · ${esc(ds?.label || 'main service')}`, st.standardRate, 'number')}${field('gstRate', 'GST %', st.gstRate || 18, 'number')}</div>
     <div class="card overflow-hidden">${list.map((x) => `<button class="row" style="min-height:56px;gap:10px" data-act="svcEdit" data-id="${esc(x.id)}">
       <span class="flex-1 min-w-0 text-left"><span class="block font-semibold truncate">${x.def ? '★ ' : ''}${esc(x.label)}${x.hidden ? ' <span class="mute font-normal text-[12px]">· hidden</span>' : ''}</span>
@@ -4107,7 +4108,7 @@ function engineHelpers(tpl) {
     stamp: (doc) => { const s = docStatus(doc); if (s === 'paid') { const p = lastPayment(doc); return { text: `PAID${p ? ' · ' + fmtDateT(p.date, '', tpl) + ' · ' + p.mode : ''}`, color: '#059669' }; } if (s === 'cancelled') return { text: 'CANCELLED', color: '#9ca3af' }; if (s === 'draft') return { text: 'DRAFT', color: '#d97706' }; return null; }
   };
 }
-const bizProfile = () => ({ ...S.settings.business, logo: S.settings.logo || null, signature: S.settings.sigOn !== false ? S.settings.signature || null : null });
+const bizProfile = () => ({ ...S.settings.business, logo: S.settings.logo || null, letterhead: S.settings.letterhead || null, signature: S.settings.sigOn !== false ? S.settings.signature || null : null });
 
 /* ---------- fonts / PDF / preview ---------- */
 let FONTS = null, FONTS_P = null;
@@ -4725,7 +4726,7 @@ function openDesigner(ref = 'mine') {
   let sel = 'items'; let tab = 'blocks'; const doc = sampleDoc(); let dirty = false;
   let step = +(localStorage.getItem('studiolog.gridStep') || 5); let showGrid = localStorage.getItem('studiolog.grid') !== '0';
   const snap = (v) => (step > 0 ? Math.round(v / step) * step : Math.round(v * 10) / 10);
-  const nudge = (ddx, ddy) => { const b = blk(); if (!b) return; b.dx = snap((+b.dx || 0) + ddx * step); b.dy = snap((+b.dy || 0) + ddy * step); dirty = true; repaintPad(); };
+  const nudge = (ddx, ddy) => { if (sel === 'logoFree' && tpl.logoFree?.on) { tpl.logoFree.x = snap((+tpl.logoFree.x || 0) + ddx * step); tpl.logoFree.y = snap((+tpl.logoFree.y || 0) + ddy * step); dirty = true; repaint(); const a = $('[data-lz="fx"]', root), c = $('[data-lz="fy"]', root); if (a) a.value = Math.round(tpl.logoFree.x); if (c) c.value = Math.round(tpl.logoFree.y); return; } const b = blk(); if (!b) return; b.dx = snap((+b.dx || 0) + ddx * step); b.dy = snap((+b.dy || 0) + ddy * step); dirty = true; repaintPad(); };
   const w = openSheet(`<div id="dz"></div>`, { full: true });
   const root = $('#dz', w);
   const fontSel = (v, key) => `<select class="inp" style="height:36px;font-size:13px" data-p="${key}">${Object.entries(IE.FONT_FILES).map(([k, f]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${f.label}</option>`).join('')}</select>`;
@@ -4774,7 +4775,7 @@ function openDesigner(ref = 'mine') {
       <div class="ed-grid">
         <div class="ed-prev order-first"><div id="dzPrev" class="dz-prev" style="border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.35);touch-action:none"></div><div class="text-[12px] mute mt-1.5 text-center">Preview uses your latest invoice. Exactly matches the PDF.</div></div>
         <div>
-          <div class="seg mb-3">${[['blocks', 'Blocks'], ['page', 'Page & text'], ['labels', 'Labels'], ['logo', 'Logo']].map(([k, l]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+          <div class="seg mb-3">${[['blocks', 'Blocks'], ['page', 'Page & text'], ['labels', 'Labels'], ['logo', 'Logo & letterhead']].map(([k, l]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
           ${tab === 'blocks' ? `
             ${blockPanel()}
             <div class="lbl mt-4 mb-2">All blocks — tap to select</div>
@@ -4796,9 +4797,7 @@ function openDesigner(ref = 'mine') {
               <div class="col-span-2"><label class="fl">Invoice number style</label><select class="inp" data-g="format.numberStyle">${[['spaced', 'SP / 26-27 / 019'], ['plain', 'SP/26-27/019']].map(([k, l]) => `<option value="${k}" ${tpl.format.numberStyle === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
             </div></div>` : ''}
           ${tab === 'labels' ? `<div class="card p-3 grid grid-cols-2 gap-2">${Object.entries(tpl.labels).map(([k, v]) => `<div><label class="fl" style="margin-bottom:3px">${esc(k)}</label><input class="inp" style="height:36px;font-size:14px" data-lab="${k}" value="${esc(v)}"></div>`).join('')}</div>` : ''}
-          ${tab === 'logo' ? `<div class="card p-3 space-y-3">${S.settings.logo?.data ? `<img src="${S.settings.logo.data}" style="max-height:80px;background:#fff;border-radius:6px;padding:6px">` : '<div class="text-sm mute">No logo yet.</div>'}
-            <div class="flex gap-2"><button type="button" class="btn flex-1" data-logo>Upload logo (PNG / JPG)</button>${S.settings.logo?.data ? '<button type="button" class="btn btn-danger" data-logodel>Remove</button>' : ''}</div>
-            <div class="text-[12px] mute">Then choose its position under Blocks → Header → Logo.</div></div>` : ''}
+          ${tab === 'logo' ? logoPanel() : ''}
           <div class="ed-actions"><button type="button" class="btn" data-reset>Reset all</button><button type="button" class="btn" data-saveas>Save as new…</button><button type="button" class="btn btn-amber flex-1" data-savetpl>Save</button></div>
         </div>
       </div>`;
@@ -4809,16 +4808,49 @@ function openDesigner(ref = 'mine') {
   const onKey = (e) => { if (!document.body.contains(w)) { document.removeEventListener('keydown', onKey); return; } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!m) return; e.preventDefault(); const k = e.shiftKey ? 5 : 1; nudge(m[0] * k, m[1] * k); };
   document.addEventListener('keydown', onKey);
   const blk = () => tpl.blocks.find((x) => x.id === sel);
+  const page = () => IE.PAGE_SIZES[tpl.page.size] || IE.PAGE_SIZES.letter;
+  const LF = () => (tpl.logoFree = tpl.logoFree || { on: false, x: +tpl.page.ml || 40, y: 30, w: 90 });
+  const LHt = () => (tpl.letterhead = tpl.letterhead || { on: true, top: 0, bottom: 0, allPages: true });
+  const brandB = () => tpl.blocks.find((x) => x.id === 'brand');
+  const logoPanel = () => {
+    const lg = S.settings.logo; const lh = S.settings.letterhead; const lf = LF(); const lt = LHt(); const br = brandB();
+    const mode = lf.on ? 'free' : (br?.logo && br.logo !== 'none' ? 'header' : 'none');
+    const rng = (k, v, min, max, lab) => `<div><div class="flex justify-between text-[12.5px]"><span>${lab}</span><span class="num mute" id="v_${k}">${Math.round(v)} pt</span></div><input type="range" min="${min}" max="${max}" step="1" value="${v}" data-lz="${k}" style="width:100%;accent-color:var(--accent)"></div>`;
+    return `<div class="card p-3 space-y-3">
+      <div class="font-semibold text-[14px]">Logo</div>
+      <div class="flex items-center gap-3">${lg?.data ? `<img src="${lg.data}" alt="Logo" style="max-height:64px;max-width:160px;background:#fff;border-radius:6px;padding:4px">` : '<div class="text-sm mute">No logo yet.</div>'}
+        <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-sm" data-logo>${lg?.data ? 'Replace' : 'Upload logo'}</button>${lg?.data ? '<button type="button" class="btn btn-sm btn-danger" data-logodel>Remove</button>' : ''}</div></div>
+      ${lg?.data ? `<div><div class="lbl mb-1.5">Where it goes</div><div class="seg">${[['none', 'Hidden'], ['header', 'In header'], ['free', 'Anywhere']].map(([k, l]) => `<button type="button" class="${mode === k ? 'on' : ''}" data-lmode="${k}">${l}</button>`).join('')}</div></div>
+        ${mode === 'header' ? `<div><div class="lbl mb-1.5">Align</div><div class="seg">${['left', 'center', 'right'].map((k) => `<button type="button" class="${br.logo === k ? 'on' : ''}" data-lhalign="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>${rng('hw', +br.logoW || 70, 20, 300, 'Size')}` : ''}
+        ${mode === 'free' ? `${rng('fw', +lf.w || 90, 15, Math.round(page()[0] - 20), 'Size')}
+          <div><div class="lbl mb-1.5">Snap to</div><div class="grid grid-cols-3 gap-1.5">${[['tl', '↖ Top left'], ['tc', '↑ Top centre'], ['tr', '↗ Top right'], ['ml', '← Middle left'], ['mc', '• Centre'], ['mr', '→ Middle right'], ['bl', '↙ Bottom left'], ['bc', '↓ Bottom centre'], ['br', '↘ Bottom right']].map(([k, l]) => `<button type="button" class="btn btn-sm text-[12px] px-1" data-snap="${k}">${l}</button>`).join('')}</div></div>
+          <div class="grid grid-cols-2 gap-2"><div><label class="fl">From left (pt)</label><input class="inp num" type="number" data-lz="fx" value="${Math.round(+lf.x || 0)}" style="height:36px"></div><div><label class="fl">From top (pt)</label><input class="inp num" type="number" data-lz="fy" value="${Math.round(+lf.y || 0)}" style="height:36px"></div></div>
+          <div class="text-[12px] mute">Drag the logo on the preview to move it. Arrow keys nudge it.</div>` : ''}` : '<div class="text-[12px] mute">PNG or JPG. Transparent areas print white.</div>'}
+    </div>
+    <div class="card p-3 space-y-3 mt-3">
+      <div class="font-semibold text-[14px]">Letterhead</div>
+      <div class="text-[12.5px] mute leading-relaxed">Use your own printed letterhead — an image or the first page of a PDF. It sits behind the invoice; set the space it takes at the top and bottom so the content never overlaps it.</div>
+      <div class="flex items-center gap-3">${lh?.data ? `<img src="${lh.data}" alt="Letterhead" style="height:96px;border-radius:4px;border:1px solid var(--border);background:#fff">` : '<div class="text-sm mute">No letterhead yet.</div>'}
+        <div class="flex gap-2 flex-wrap"><button type="button" class="btn btn-sm" data-lhup>${lh?.data ? 'Replace' : 'Upload image or PDF'}</button>${lh?.data ? '<button type="button" class="btn btn-sm btn-danger" data-lhdel>Remove</button>' : ''}</div></div>
+      ${lh?.data ? `<label class="flex items-center justify-between gap-3 text-[13.5px]"><span>Use the letterhead</span><span class="switch"><input type="checkbox" data-lhk="on" ${lt.on !== false ? 'checked' : ''}><span></span></span></label>
+        <label class="flex items-center justify-between gap-3 text-[13.5px]"><span>On every page</span><span class="switch"><input type="checkbox" data-lhk="allPages" ${lt.allPages !== false ? 'checked' : ''}><span></span></span></label>
+        <label class="flex items-center justify-between gap-3 text-[13.5px]"><span>Hide the built-in header <span class="mute">(name, address)</span></span><span class="switch"><input type="checkbox" data-lhk="hideBrand" ${br?.on === false ? 'checked' : ''}><span></span></span></label>
+        ${rng('lt', +lt.top || 0, 0, Math.round(page()[1] / 2), 'Space for its header')}${rng('lb', +lt.bottom || 0, 0, Math.round(page()[1] / 3), 'Space for its footer')}` : ''}
+    </div>`;
+  };
   let dragging = null;
   const bindDrag = () => {
     const svg = $('#dzPrev svg', root); if (!svg) return;
     svg.onpointerdown = (e) => {
       const hit = e.target.closest('[data-block]'); if (!hit) return;
+      if (hit.dataset.block === 'logoFree') { if (sel !== 'logoFree' || tab !== 'logo') { sel = 'logoFree'; tab = 'logo'; draw(); return; }
+        const ctm = svg.getScreenCTM(); const lf = LF(); dragging = { free: true, x: e.clientX, y: e.clientY, dx: +lf.x || 0, dy: +lf.y || 0, k: 1 / ctm.a }; svg.setPointerCapture(e.pointerId); e.preventDefault(); return; }
       if (hit.dataset.block !== sel) { sel = hit.dataset.block; tab = 'blocks'; draw(); return; }
       const ctm = svg.getScreenCTM(); const b = blk(); dragging = { x: e.clientX, y: e.clientY, dx: +b.dx || 0, dy: +b.dy || 0, k: 1 / ctm.a };
       svg.setPointerCapture(e.pointerId); e.preventDefault();
     };
-    svg.onpointermove = (e) => { if (!dragging) return; const b = blk(); b.dx = snap(dragging.dx + (e.clientX - dragging.x) * dragging.k); b.dy = snap(dragging.dy + (e.clientY - dragging.y) * dragging.k); requestAnimationFrame(repaint); };
+    svg.onpointermove = (e) => { if (!dragging) return; const nx = snap(dragging.dx + (e.clientX - dragging.x) * dragging.k), ny = snap(dragging.dy + (e.clientY - dragging.y) * dragging.k);
+      if (dragging.free) { const lf = LF(); lf.x = nx; lf.y = ny; } else { const b = blk(); b.dx = nx; b.dy = ny; } requestAnimationFrame(repaint); };
     svg.onpointerup = () => { if (dragging) { dragging = null; draw(); } };
   };
   const setPath = (obj, path, val) => { const ks = path.split('.'); let o = obj; ks.slice(0, -1).forEach((k) => { o = o[k]; }); o[ks[ks.length - 1]] = val; };
@@ -4827,12 +4859,16 @@ function openDesigner(ref = 'mine') {
     if (t.dataset.p !== undefined && t.type !== 'checkbox' && t.tagName !== 'SELECT') { const b = blk(); const [, type] = PROP[t.dataset.p] || []; b[t.dataset.p] = type === 'num' ? toNum(t.value) : t.value; repaint(); }
     if (t.dataset.g && t.tagName === 'INPUT') { setPath(tpl, t.dataset.g, t.type === 'number' ? toNum(t.value) : t.value); repaint(); }
     if (t.dataset.lab) { tpl.labels[t.dataset.lab] = t.value; repaint(); }
+    if (t.dataset.lz) { const v = toNum(t.value); const k = t.dataset.lz;
+      if (k === 'hw') brandB().logoW = v; if (k === 'fw') LF().w = v; if (k === 'fx') LF().x = v; if (k === 'fy') LF().y = v; if (k === 'lt') LHt().top = v; if (k === 'lb') LHt().bottom = v;
+      const lab = $('#v_' + k, root); if (lab) lab.textContent = Math.round(v) + ' pt'; repaint(); }
     if (t.dataset.col && t.tagName === 'INPUT' && t.type !== 'checkbox') { const c = blk().cols[+t.dataset.col]; c[t.dataset.ck] = t.type === 'number' ? toNum(t.value) : t.value; repaint(); }
   });
   root.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.p !== undefined && (t.type === 'checkbox' || t.tagName === 'SELECT')) { const b = blk(); const [, type] = PROP[t.dataset.p] || []; b[t.dataset.p] = t.type === 'checkbox' ? t.checked : (type === 'on' || type === 'auto') ? (t.value === 'auto' ? 'auto' : t.value === 'true') : t.value; repaint(); }
     if (t.dataset.g && t.tagName === 'SELECT') { setPath(tpl, t.dataset.g, t.dataset.g === 'format.decimals' ? +t.value : t.value); repaint(); }
+    if (t.dataset.lhk) { const k = t.dataset.lhk; if (k === 'hideBrand') brandB().on = !t.checked; else LHt()[k] = t.checked; dirty = true; draw(); return; }
     if (t.dataset.grid !== undefined) { showGrid = t.checked; localStorage.setItem('studiolog.grid', showGrid ? '1' : '0'); repaint(); return; }
     if (t.dataset.preset !== undefined) { tpl = IE.normalizeTemplate({ preset: t.value }); tpl.preset = t.value; draw(); dirty = true; }
     if (t.dataset.col && (t.type === 'checkbox' || t.tagName === 'SELECT')) { const c = blk().cols[+t.dataset.col]; c[t.dataset.ck] = t.type === 'checkbox' ? t.checked : t.value; repaint(); }
@@ -4848,13 +4884,47 @@ function openDesigner(ref = 'mine') {
     if (t.dataset.mv) { const i = +t.dataset.mv, j = i + +t.dataset.dir; [tpl.blocks[i], tpl.blocks[j]] = [tpl.blocks[j], tpl.blocks[i]]; dirty = true; draw(); }
     if (t.dataset.resetblk !== undefined) { const base = IE.normalizeTemplate({ preset: tpl.preset }).blocks.find((x) => x.id === sel); tpl.blocks[tpl.blocks.findIndex((x) => x.id === sel)] = clean(base); dirty = true; draw(); }
     if (t.dataset.reset !== undefined) { if (await confirmSheet('Reset design?', 'Go back to the preset’s original layout.', 'Reset', true)) { tpl = IE.normalizeTemplate({ preset: tpl.preset || 'classic' }); dirty = true; draw(); } }
-    if (t.dataset.logo !== undefined) pickLogo(() => draw());
+    if (t.dataset.logo !== undefined) pickLogo(() => { if (!tpl.logoFree?.on && (!brandB().logo || brandB().logo === 'none')) brandB().logo = 'left'; dirty = true; draw(); });
+    if (t.dataset.lmode) { const m = t.dataset.lmode; const br = brandB(); const lf = LF();
+      if (m === 'free') { lf.on = true; br.logo = 'none'; sel = 'logoFree'; } else if (m === 'header') { lf.on = false; br.logo = br.logo && br.logo !== 'none' ? br.logo : 'left'; } else { lf.on = false; br.logo = 'none'; }
+      dirty = true; draw(); return; }
+    if (t.dataset.lhalign) { brandB().logo = t.dataset.lhalign; dirty = true; draw(); return; }
+    if (t.dataset.snap) { const [PW, PH] = page(); const lf = LF(); const lg = S.settings.logo; const w2 = +lf.w || 90; const h2 = lg ? w2 * (lg.h / lg.w) : w2 / 2; const ml = +tpl.page.ml || 36, mr = +tpl.page.mr || 36, mt = +tpl.page.mt || 30, mb = +tpl.page.mb || 30; const k = t.dataset.snap;
+      lf.x = k[1] === 'l' ? ml : k[1] === 'c' ? (PW - w2) / 2 : PW - mr - w2; lf.y = k[0] === 't' ? mt : k[0] === 'm' ? (PH - h2) / 2 : PH - mb - h2; lf.x = Math.round(lf.x); lf.y = Math.round(lf.y); dirty = true; draw(); return; }
+    if (t.dataset.lhup !== undefined) { pickLetterhead(page(), () => { dirty = true; draw(); }); return; }
+    if (t.dataset.lhdel !== undefined) { if (await confirmSheet('Remove letterhead?', 'Invoices go back to the built-in header.', 'Remove', true)) { putSettings((st) => { st.letterhead = null; }); const br = brandB(); if (br.on === false) br.on = true; dirty = true; draw(); } return; }
     if (t.dataset.logodel !== undefined) { putSettings((st) => { st.logo = null; }); draw(); }
     if (t.dataset.savetpl !== undefined) { const save = clean(tpl); putSettings((st) => { if (ref === 'mine') st.template = save; else st.templates = (st.templates || []).map((x) => (x.id === ref ? { ...x, tpl: save } : x)); }); dirty = false; closeSheet(w); toast(`Saved <b>${esc(tplName)}</b>.`); }
     if (t.dataset.saveas !== undefined) { const name = await askText('Save as a new template', 'Template name', `${tplName} copy`); if (!name) return; const id = newId(); const save = clean(tpl); putSettings((st) => { st.templates = [...(st.templates || []), { id, name, tpl: save }]; }); dirty = false; closeSheet(w); toast(`Saved as <b>${esc(name)}</b>.`, { actions: [{ label: 'Make default', fn: () => putSettings((st) => { st.defaultTpl = id; }) }] }); }
   });
   w.addEventListener('click', async (e) => { if (dirty && (e.target === w || e.target.closest('[data-close]'))) { e.stopImmediatePropagation(); e.preventDefault(); if (await confirmSheet('Discard design changes?', 'You have unsaved changes to the invoice design.', 'Discard', true)) { dirty = false; closeSheet(w); } } }, true);
   draw();
+}
+/* letterhead: an image, or page 1 of a PDF, scaled to the paper and stored as a JPEG the PDF engine can embed */
+function pickLetterhead([PW, PH], done) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    const W = 1100, H = Math.round(W * PH / PW); const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    try {
+      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+        toast('Reading the PDF…', { kind: 'info', timeout: 2000 });
+        const lib = await pdfjs(); const pdf = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), standardFontDataUrl: PDFJS_BASE + 'standard_fonts/' }).promise;
+        const pg = await pdf.getPage(1); const vp0 = pg.getViewport({ scale: 1 }); const k = W / vp0.width; const vp = pg.getViewport({ scale: k }); // fill the width, like printing on the same paper
+        const tmp = document.createElement('canvas'); tmp.width = Math.ceil(vp.width); tmp.height = Math.ceil(vp.height); const tc = tmp.getContext('2d'); tc.fillStyle = '#fff'; tc.fillRect(0, 0, tmp.width, tmp.height);
+        await pg.render({ canvasContext: tc, viewport: vp }).promise; c.drawImage(tmp, (W - tmp.width) / 2, 0);
+      } else {
+        const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(f); });
+        const k = W / img.width; // fill the width; a header-only strip simply stays at the top
+        const dw = img.width * k, dh = img.height * k; c.drawImage(img, (W - dw) / 2, 0, dw, Math.min(dh, H * 1.02));
+      }
+    } catch (e) { return toast('Couldn’t read that file: ' + esc(e.message || e), { kind: 'err' }); }
+    let q = 0.82, data = cv.toDataURL('image/jpeg', q); while (data.length > 520000 && q > 0.4) { q -= 0.08; data = cv.toDataURL('image/jpeg', q); }
+    putSettings((st) => { st.letterhead = { data, w: W, h: H, name: f.name, at: todayISO() }; });
+    toast('Letterhead added. Set the space for its header and footer below.', { timeout: 4000 }); done?.();
+  };
+  inp.click();
 }
 function pickLogo(done) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
@@ -4911,6 +4981,7 @@ VIEWS.settings = function () {
   const seq = (key, prefixKey, def, label) => `<div class="grid grid-cols-2 gap-2">${field(prefixKey, `${label} prefix`, st[prefixKey] || def)}<div><label class="fl">Next no. · FY ${fy}</label><input class="inp num" type="number" data-seq="${fy}" data-seqkey="${key}" value="${+((st[key] || {})[fy]) || 1}"></div></div>`;
   const gstOk = b.gstin ? (gstinValid(b.gstin) ? '<span style="color:var(--emerald)">✓ valid</span>' : '<span style="color:var(--rose)">✗ check digit fails</span>') : '';
   return `
+    ${startProfileCard()}
     <section class="card p-4 mb-3">
       <div class="lbl mb-3">Appearance</div>
       ${themeSeg()}
@@ -5058,6 +5129,10 @@ const ACTIONS = {
   goSettingsDemo: () => go('settings'),
   linkGoogle: () => linkGoogle(),
   boardCustomise: () => openBoardCustomise(),
+  defProfile: (d) => { setDefaultProfile(d.v); toast(d.v ? `StudioLog will open in <b>${esc(profilesList().find((p) => p.id === d.v)?.name || '')}</b>.` : 'StudioLog will open where you left off.', { timeout: 2500 }); },
+  defService: (d) => { const list = services().map((x) => ({ ...x })); const nx = list.find((x) => x.id === d.v); if (!nx || nx.def) return; const prev = list.find((x) => x.def); const fee = defaultFee();
+    if (prev) { prev.def = false; prev.rate = prev.rate > 0 ? prev.rate : fee; } const newFee = +nx.rate > 0 ? +nx.rate : fee; nx.def = true; nx.rate = null;
+    putSettings((st) => { st.services = list; st.standardRate = newFee; }); toast(`Default service: <b>${esc(nx.label)}</b> · ${inr(newFee)}/${UNIT_SHORT[svcUnit(nx)]}`, { timeout: 3000 }); },
   svcEdit: (d) => openServiceEditor(d.id), svcAdd: () => openServiceEditor(null), svcStarter: () => openStarterPicker(),
   sigDraw: () => openSignaturePad(), sigType: () => openSignatureType(), sigUpload: () => uploadSignature(),
   sigRemove: async () => { if (await confirmSheet('Remove signature?', 'New PDFs will show only the “Authorised signatory” line.', 'Remove', true)) putSettings((st) => { st.signature = null; }); },
@@ -5201,6 +5276,21 @@ $('#aLocal').addEventListener('click', () => { localStorage.setItem(LS.mode, 'lo
 const PROFILE_COLORS = ['#fbbf24', '#34d399', '#7dd3fc', '#c4b5fd', '#fb7185', '#f97316'];
 const LS_PROFILES = 'studiolog.profiles.local', LS_ACTIVE = 'studiolog.activeProfile';
 S.profiles = []; S.profile = localStorage.getItem(LS_ACTIVE) || 'main';
+const LS_DEFPROF = 'studiolog.defaultProfile'; S.defaultProfile = localStorage.getItem(LS_DEFPROF) || ''; let defProfApplied = false;
+function setDefaultProfile(id) {
+  S.defaultProfile = id || ''; localStorage.setItem(LS_DEFPROF, S.defaultProfile);
+  if (S.mode === 'cloud') fb.F.setDoc(fb.F.doc(fb.db, 'users', S.uid, 'meta', 'profiles'), { defaultId: S.defaultProfile }, { merge: true }).catch(() => {});
+  scheduleRender();
+}
+function startProfileCard() {
+  const list = profilesList(); const cur = S.defaultProfile;
+  return `<section class="card p-4 mb-3">
+      <div class="lbl mb-2">Opens in</div>
+      <div class="hscroll">${[['', 'Last used'], ...list.map((p) => [p.id, p.name])].map(([id, nm]) => `<button class="chip ${cur === id ? 'on' : ''}" data-act="defProfile" data-v="${esc(id)}">${esc(nm)}</button>`).join('')}</div>
+      <div class="text-[12.5px] mute mt-2 leading-relaxed">${list.length > 1 ? 'StudioLog starts in this profile (your Engineer or Studio books), and quick logs go there until you switch.' : 'Make a second profile for your studio in More → Profiles, then choose which one StudioLog opens in.'} Each profile has its own rate card, clients and invoices.</div>
+      ${list.length > 1 ? `<button class="btn btn-sm mt-2" data-act="profiles">Switch now · ${esc(activeProfile().name)}</button>` : ''}
+    </section>`;
+}
 function profilesList() {
   const main = { id: 'main', name: S.profile === 'main' ? (S.settings.business?.name || S.settings.business?.owner || 'Main') : 'Main', color: '#fbbf24' };
   const list = S.profiles.length ? S.profiles : [main];
@@ -5211,17 +5301,17 @@ const basePath = (pid = S.profile) => (pid === 'main' ? ['users', S.uid] : ['use
 const localKey = (pid = S.profile) => (pid === 'main' ? LS.local : `${LS.local}.${pid}`);
 function saveProfiles(list) {
   S.profiles = list;
-  if (S.mode === 'cloud') fb.F.setDoc(fb.F.doc(fb.db, 'users', S.uid, 'meta', 'profiles'), { list: clean(list) }).catch((e) => toast('Couldn’t save profiles: ' + esc(e.code || e.message), { kind: 'err' }));
+  if (S.mode === 'cloud') fb.F.setDoc(fb.F.doc(fb.db, 'users', S.uid, 'meta', 'profiles'), { list: clean(list), defaultId: S.defaultProfile || '' }).catch((e) => toast('Couldn’t save profiles: ' + esc(e.code || e.message), { kind: 'err' }));
   else localStorage.setItem(LS_PROFILES, JSON.stringify(list));
   scheduleRender();
 }
-function switchProfile(pid) {
+function switchProfile(pid, quiet) {
   if (pid === S.profile) return;
   S.profile = pid; localStorage.setItem(LS_ACTIVE, pid); onboardShown = true; S.view = 'dash'; S.anim = 'tab'; if (location.hash && location.hash !== '#dash') history.replaceState(history.state, '', '#dash');
   S.filters = { client: '', status: '', type: '', from: '', to: '', range: 'all' }; S.docType = 'invoice'; S.invFilter = 'all';
   $('#sheets').innerHTML = ''; document.body.classList.remove('noscroll');
   if (S.mode === 'cloud') startCloud(S.user); else startLocal();
-  toast(`Switched to <b>${esc(activeProfile().name)}</b>`, { kind: 'info', timeout: 2200 });
+  if (!quiet) toast(`Switched to <b>${esc(activeProfile().name)}</b>`, { kind: 'info', timeout: 2200 });
 }
 function openProfiles() {
   const list = profilesList();
@@ -5293,6 +5383,7 @@ function maybeOnboard() {
 function startLocal() {
   stopCloud(); S.mode = 'local'; S.uid = null; S.email = null;
   try { S.profiles = JSON.parse(localStorage.getItem(LS_PROFILES) || '[]'); } catch { S.profiles = []; }
+  if (!defProfApplied) { defProfApplied = true; const d = S.defaultProfile; if (d && (d === 'main' || S.profiles.some((x) => x.id === d))) { S.profile = d; localStorage.setItem(LS_ACTIVE, d); } }
   if (S.profile !== 'main' && !S.profiles.some((x) => x.id === S.profile)) { S.profile = 'main'; localStorage.setItem(LS_ACTIVE, 'main'); }
   loadLocal();
   show('app'); render(true); if (!window.__dl) { window.__dl = 1; handleDeepLink(); }
@@ -5305,6 +5396,8 @@ function startCloud(user) {
   const { F, db } = fb; const pend = {};
   S.unsubs.push(F.onSnapshot(F.doc(db, 'users', user.uid, 'meta', 'profiles'), (snap) => {
     S.profiles = (snap.exists() && snap.data().list) || [];
+    if (snap.exists() && snap.data().defaultId !== undefined) { S.defaultProfile = snap.data().defaultId || ''; localStorage.setItem(LS_DEFPROF, S.defaultProfile); }
+    if (!defProfApplied && snap.exists()) { defProfApplied = true; const d = S.defaultProfile; if (d && d !== S.profile && (d === 'main' || S.profiles.some((x) => x.id === d))) { switchProfile(d, true); return; } }
     if (!snap.metadata.fromCache && S.profile !== 'main' && !S.profiles.some((x) => x.id === S.profile)) { switchProfile('main'); return; }
     scheduleRender();
   }, (err) => console.warn(err)));
@@ -5360,7 +5453,7 @@ async function boot() {
   fb.A.onAuthStateChanged(fb.auth, (user) => { if (user) startCloud(user); else showAuth(); });
 }
 // test hook, local development only
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner };
 boot();
 </script>
 </body>
