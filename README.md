@@ -4,7 +4,7 @@
 
 | | Version | Link |
 |---|---|---|
-| **Live app** | 2.17.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
+| **Live app** | 2.18.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
 | **Test version** | 2.18.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
@@ -33,7 +33,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
-- **2.18.0** (test) — Board tiles split into Unbilled · Invoiced (awaiting payment) · Received, adding up to the total; tap any tile (or Right now cards) to open the matching list; delete any invoice, quotation or credit note (entries return to Unbilled, with Undo; the last number is freed); warning before issuing a duplicate invoice; duplicate quick-log warning; delete a client together with its entries.
+- **2.18.0** — Board tiles split into Unbilled · Invoiced (awaiting payment) · Received, adding up to the total; tap any tile (or Right now cards) to open the matching list; delete any invoice, quotation or credit note (entries return to Unbilled, with Undo; the last number is freed); warning before issuing a duplicate invoice; duplicate quick-log warning; delete a client together with its entries.
 - **2.17.0** — choose the profile StudioLog opens in; one-tap default service; free-placed, resizable logo with snapping; letterhead from an image or PDF behind invoices; fixes stray “?” from hidden line breaks in imported addresses.
 - **2.16.0** — projects with Hourly / Flat deal / Not billed; deal vs hours, effective hourly rate, planned hours; advance invoices; bill the deal with hours listed, or bill the hours instead; project rates per service; Projects list in More.
 - **2.15.0** — rate card per profile with your own words, units and GST; quick bar picks the service and shows GST in the preview; per-song / per-day / flat services; invoices group lines by service and turn on GST automatically; project and client rates per service; Hindi/Marathi hours (घंटे, तास); signature pad (draw / type / upload) printed on PDFs.
