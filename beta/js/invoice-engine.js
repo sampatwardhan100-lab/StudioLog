@@ -268,14 +268,18 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
     switch (b.id) {
       case 'brand': {
         let yy = Y0; let logoH = 0; const bandAt = ops.length;
+        let AX = X0, AW = CW;   // the text area: beside a left/right logo, never under it
         if (b.logo !== 'none' && biz.logo?.data) {
           const lw = +b.logoW || 70; const lh = lw * (biz.logo.h / biz.logo.w);
           const lx = b.logo === 'right' ? X0 + CW - lw : b.logo === 'center' ? X0 + (CW - lw) / 2 : X0;
           ops.push({ t: 'image', x: lx, y: yy, w: lw, h: lh, data: biz.logo.data, iw: biz.logo.w, ih: biz.logo.h });
           if (b.logo === 'center') yy += lh + 6; else logoH = lh;
+          if (b.logo === 'left') { AX = X0 + lw + 12; AW = CW - lw - 12; } else if (b.logo === 'right') AW = CW - lw - 12;
         }
-        const nf = F(b.nameFamily, true, false); const ns = +b.nameSize;
-        put(biz.owner || biz.name || '', X0, yy, { family: b.nameFamily, bold: true, size: ns, align: b.align, w: CW, color: b.nameColor });
+        const nf = F(b.nameFamily, true, false); let ns = +b.nameSize; const nm = biz.owner || biz.name || '';
+        while (textWidth(nf, nm, ns) > AW && ns > +b.nameSize * 0.72) ns -= 0.25;   // a long name shrinks a little first…
+        const nLines = textWidth(nf, nm, ns) > AW ? wrapText(nf, nm, ns, AW) : [nm];   // …then wraps
+        nLines.forEach((t, i) => { put(t, AX, yy, { family: b.nameFamily, bold: true, size: ns, align: b.align, w: AW, color: b.nameColor }); if (i < nLines.length - 1) yy += (asc(nf) + dsc(nf)) * ns * 1.05; });
         yy += (asc(nf) + dsc(nf)) * ns + (+b.nameGap || 0);
         const info = [];
         if (b.showAddress && biz.address) info.push({ s: biz.address.replace(/\n/g, ', ') });
@@ -285,11 +289,20 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
           if (parts.length) info.push({ parts });
         }
         const inf = F(b.infoFamily, false, false); const is = +b.infoSize;
+        // long lines wrap inside the text area; a long contact line splits into one item per line
+        const rows = [];
+        info.forEach((ln) => {
+          if (ln.s && !ln.parts) { (textWidth(inf, ln.s, is) > AW ? wrapText(inf, ln.s, is, AW) : [ln.s]).forEach((t) => rows.push({ s: t })); return; }
+          const full = ln.parts.map((p) => p.pre + p.s).join('');
+          if (textWidth(inf, full, is) <= AW) rows.push({ parts: ln.parts });
+          else ln.parts.forEach((p) => rows.push({ parts: [{ ...p, pre: p.pre.replace(/^\s*·\s*/, '') }] }));
+        });
+        info.length = 0; rows.forEach((r) => info.push(r));
         info.forEach((ln, i) => {
-          if (ln.s && !ln.parts) put(ln.s, X0, yy, { family: b.infoFamily, size: is, align: b.align, w: CW, color: b.infoColor || undefined });
+          if (ln.s && !ln.parts) put(ln.s, AX, yy, { family: b.infoFamily, size: is, align: b.align, w: AW, color: b.infoColor || undefined });
           else {
             const full = ln.parts.map((p) => p.pre + p.s).join(''); const fw = textWidth(inf, full, is);
-            let x = b.align === 'center' ? X0 + (CW - fw) / 2 : b.align === 'right' ? X0 + CW - fw : X0;
+            let x = b.align === 'center' ? AX + (AW - fw) / 2 : b.align === 'right' ? AX + AW - fw : AX;
             ln.parts.forEach((p) => { x += put(p.pre, x, yy, { family: b.infoFamily, size: is, color: b.infoColor || undefined }); x += put(p.s, x, yy, { family: b.infoFamily, size: is, color: p.link ? b.emailColor : (b.infoColor || undefined), underline: p.link }); });
           }
           yy += +b.infoLineH;
@@ -299,7 +312,11 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
         break;
       }
       case 'rule1': case 'rule2': case 'rule3': {
-        ops.push({ t: 'line', x1: X0 + (+b.inset || 0), y1: Y0, x2: X0 + CW - (+b.inset || 0), y2: Y0, w: +b.width, color: b.color }); hgt = +b.width; break;
+        const ins = +b.inset || 0; const full = CW - 2 * ins; const len = Math.max(4, full * Math.min(100, Math.max(5, +(b.length ?? 100))) / 100);
+        const x1 = b.lineAlign === 'left' ? X0 + ins : b.lineAlign === 'right' ? X0 + CW - ins - len : X0 + ins + (full - len) / 2;
+        ops.push({ t: 'line', x1, y1: Y0, x2: x1 + len, y2: Y0, w: +b.width, color: b.color, dash: b.style === 'dashed' ? [4, 3] : b.style === 'dotted' ? [0.8, 2.2] : null });
+        if (b.style === 'double') ops.push({ t: 'line', x1, y1: Y0 + +b.width + 1.6, x2: x1 + len, y2: Y0 + +b.width + 1.6, w: +b.width, color: b.color });
+        hgt = +b.width * (b.style === 'double' ? 2 : 1) + (b.style === 'double' ? 1.6 : 0); break;
       }
       case 'title': {
         const f = F(b.family, b.bold, false); put(titleText, X0, Y0, { family: b.family, bold: b.bold, size: b.size, align: b.align, w: CW, color: b.color || undefined }); hgt = (asc(f) + dsc(f)) * b.size; break;
@@ -318,7 +335,8 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
       case 'billTo': {
         const c = doc.client || {}; let yy = Y0; const L = lineOf(b);
         put(label('to'), tx, yy, {}); yy += L + 3.8;
-        put(c.name || '', tx, yy, { bold: true }); yy += L + 3.6;
+        { const fN = F(T.family, true, false); const nmL = textWidth(fN, c.name || '', T.size) > tw * 0.7 ? wrapText(fN, c.name || '', T.size, tw * 0.7) : [c.name || ''];
+          nmL.forEach((t, i) => { put(t, tx, yy, { bold: true }); yy += i < nmL.length - 1 ? L : L + 3.6; }); }
         const addr = String(c.address || '').split(/\r?\n|\u2028|\u2029/).map((s) => s.trim()).filter(Boolean);
         if (addr.length && b.showAddressLabel) { put(label('address'), tx, yy, { bold: true }); yy += L; }
         const fR = F(T.family, false, false);
@@ -394,9 +412,20 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
           ops.push({ t: 'image', x: cx, y: Y0, w: sw2, h: sh, data: sig.data, iw: sig.w, ih: sig.h });
           ty = Y0 + sh + 3;
         }
-        if (b.position === 'amountCol') put(s, X0 - ML + amountCol.x, ty, { bold: b.bold, align: 'center', w: amountCol.w });
-        else put(s, tx, ty, { bold: b.bold, align: b.position === 'left' ? 'left' : 'right', w: tw });
-        hgt = (ty - Y0) + (asc(f) + dsc(f)) * T.size; break;
+        // long names wrap instead of running off the page
+        const sLH = (asc(f) + dsc(f)) * T.size * 1.15;
+        let sx = tx, sw = tw, sAl = b.position === 'left' ? 'left' : 'right';
+        if (b.position === 'amountCol') { const c = X0 - ML + amountCol.x + amountCol.w / 2; sw = Math.max(amountCol.w, 2 * Math.min(tx + tw - c, c - tx)); sx = c - sw / 2; sAl = 'center'; }
+        else sw = Math.min(tw, Math.max(tw * 0.55, 160));
+        if (b.position !== 'amountCol' && sAl === 'right') sx = tx + tw - sw;
+        const sLines = wrapText(f, s, T.size, sw);
+        if (sLines.length <= 1) {
+          if (b.position === 'amountCol') put(s, X0 - ML + amountCol.x, ty, { bold: b.bold, align: 'center', w: amountCol.w });
+          else put(s, tx, ty, { bold: b.bold, align: b.position === 'left' ? 'left' : 'right', w: tw });
+          hgt = (ty - Y0) + (asc(f) + dsc(f)) * T.size; break;
+        }
+        sLines.forEach((ln, i) => put(ln, sx, ty + i * sLH, { bold: b.bold, align: sAl, w: sw }));
+        hgt = (ty - Y0) + (sLines.length - 1) * sLH + (asc(f) + dsc(f)) * T.size; break;
       }
       case 'bank': {
         const linesB = String(biz.payment || '').split(/\r?\n|\u2028|\u2029/).filter((s) => s.trim() !== ''); if (!linesB.length) { hgt = 0; break; }
@@ -450,7 +479,7 @@ export function renderSVG(L, o = {}) {
   const parts = [];
   for (const op of L.ops) {
     if (op.t === 'text') parts.push(`<text x="${op.x.toFixed(2)}" y="${op.y.toFixed(2)}" font-family="${op.css}" font-size="${op.size}" font-weight="${op.bold ? 700 : 400}" font-style="${op.italic ? 'italic' : 'normal'}" fill="${op.color}" xml:space="preserve">${xesc(op.str)}</text>`);
-    else if (op.t === 'line') parts.push(`<line x1="${op.x1.toFixed(2)}" y1="${op.y1.toFixed(2)}" x2="${op.x2.toFixed(2)}" y2="${op.y2.toFixed(2)}" stroke="${op.color}" stroke-width="${op.w}" stroke-linecap="square"/>`);
+    else if (op.t === 'line') parts.push(`<line x1="${op.x1.toFixed(2)}" y1="${op.y1.toFixed(2)}" x2="${op.x2.toFixed(2)}" y2="${op.y2.toFixed(2)}" stroke="${op.color}" stroke-width="${op.w}" stroke-linecap="${op.dash && op.dash[0] < 1 ? 'round' : 'square'}"${op.dash ? ` stroke-dasharray="${op.dash.join(' ')}"` : ''}/>`);
     else if (op.t === 'rect') parts.push(`<rect x="${op.x}" y="${op.y}" width="${op.w}" height="${op.h}" rx="${op.r || 0}" fill="${op.fill || 'none'}" ${op.stroke ? `stroke="${op.stroke}" stroke-width="${op.lw || 1}"` : ''}/>`);
     else if (op.t === 'image') parts.push(`<image x="${op.x}" y="${op.y}" width="${op.w}" height="${op.h}" href="${op.data}" preserveAspectRatio="none"/>`);
   }
@@ -492,7 +521,8 @@ export async function renderPDF(pages, fonts, meta = {}) {
         let hexs = ''; for (const ch of op.str) { const g = f.cmap.get(ch.codePointAt(0)) || f.cmap.get(0x3F) || 0; uf.used.set(g, ch); hexs += hex4(g); }
         cs += `BT ${rgb(op.color)} rg /${uf.name} ${num(op.size)} Tf 1 0 0 1 ${num(op.x)} ${num(L.pageH - op.y)} Tm <${hexs}> Tj ET\n`;
       } else if (op.t === 'line') {
-        cs += `${rgb(op.color)} RG ${num(op.w)} w 0 J ${num(op.x1)} ${num(L.pageH - op.y1)} m ${num(op.x2)} ${num(L.pageH - op.y2)} l S\n`;
+        if (op.dash) cs += `[${op.dash.map(num).join(' ')}] 0 d ${op.dash[0] < 1 ? 1 : 0} J ${rgb(op.color)} RG ${num(op.w)} w ${num(op.x1)} ${num(L.pageH - op.y1)} m ${num(op.x2)} ${num(L.pageH - op.y2)} l S [] 0 d 0 J\n`;
+        else cs += `${rgb(op.color)} RG ${num(op.w)} w 0 J ${num(op.x1)} ${num(L.pageH - op.y1)} m ${num(op.x2)} ${num(L.pageH - op.y2)} l S\n`;
       } else if (op.t === 'rect') {
         if (op.fill) cs += `${rgb(op.fill)} rg ${num(op.x)} ${num(L.pageH - op.y - op.h)} ${num(op.w)} ${num(op.h)} re f\n`;
         if (op.stroke) cs += `${rgb(op.stroke)} RG ${num(op.lw || 1)} w ${num(op.x)} ${num(L.pageH - op.y - op.h)} ${num(op.w)} ${num(op.h)} re S\n`;
