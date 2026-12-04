@@ -4,7 +4,7 @@
 
 | | Version | Link |
 |---|---|---|
-| **Live app** | 2.18.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
+| **Live app** | 2.19.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
 | **Test version** | 2.19.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
@@ -33,7 +33,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
-- **2.19.0** *(test version)* — times work in any direction: fill hours + start and the end is suggested (or end → start), fill start + end and hours are worked out, with an optional break taken off (“10am–6pm with 1h break”); suggested values are shown in italics and stay editable; **Mark paid…** on entries and in the Ledger records the payment against its invoice (proportional share with GST, editable amount, Undo); invoice editor: **Sheet** view for line items (spreadsheet-style cells, Enter/Tab/arrow keys, Enter on the last row adds one), **Undo / Redo** for every edit (buttons or Ctrl/⌘+Z), long business and client names and addresses wrap instead of overlapping the logo or running off the page, divider lines with adjustable length, position and style (solid, dashed, dotted, double).
+- **2.19.0** — times work in any direction: fill hours + start and the end is suggested (or end → start), fill start + end and hours are worked out, with an optional break taken off (“10am–6pm with 1h break”); suggested values are shown in italics and stay editable; **Mark paid…** on entries and in the Ledger records the payment against its invoice (proportional share with GST, editable amount, Undo); invoice editor: **Sheet** view for line items (spreadsheet-style cells, Enter/Tab/arrow keys, Enter on the last row adds one), **Undo / Redo** for every edit (buttons or Ctrl/⌘+Z), long business and client names and addresses wrap instead of overlapping the logo or running off the page, divider lines with adjustable length, position and style (solid, dashed, dotted, double).
 - **2.18.0** — Board tiles split into Unbilled · Invoiced (awaiting payment) · Received, adding up to the total; tap any tile (or Right now cards) to open the matching list; delete any invoice, quotation or credit note (entries return to Unbilled, with Undo; the last number is freed); warning before issuing a duplicate invoice; duplicate quick-log warning; delete a client together with its entries.
 - **2.17.0** — choose the profile StudioLog opens in; one-tap default service; free-placed, resizable logo with snapping; letterhead from an image or PDF behind invoices; fixes stray “?” from hidden line breaks in imported addresses.
 - **2.16.0** — projects with Hourly / Flat deal / Not billed; deal vs hours, effective hourly rate, planned hours; advance invoices; bill the deal with hours listed, or bill the hours instead; project rates per service; Projects list in More.

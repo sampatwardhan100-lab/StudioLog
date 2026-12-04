@@ -76,6 +76,21 @@
   .hint b{color:var(--ink);font-weight:600}
   #preview{min-height:0}
   #preview.pvon{white-space:normal;overflow:visible;padding:8px 12px 2px}
+  .sh-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface);-webkit-overflow-scrolling:touch}
+  table.sh{border-collapse:collapse;width:100%;min-width:600px;font-size:13.5px}
+  table.sh th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-size:11.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--ink-muted);padding:6px 6px;border-bottom:1px solid var(--border)}
+  table.sh td{border-bottom:1px solid var(--border);border-right:1px solid color-mix(in srgb,var(--border) 60%,transparent);padding:0;vertical-align:top}
+  table.sh td:last-child{border-right:0}
+  table.sh tfoot td{border-bottom:0;padding:8px 6px}
+  .sh-n{width:28px;text-align:center;padding-top:10px!important;color:var(--ink-muted);font-size:12px}
+  .sh-c{display:block;width:100%;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;padding:9px 8px;min-height:40px;outline:none;resize:none;-webkit-appearance:none;appearance:none;border-radius:0}
+  .sh-c:focus{box-shadow:inset 0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
+  .sh-c:disabled{opacity:.35}
+  td input.sh-c{width:78px} td:nth-child(6) input.sh-c{width:96px}
+  .sh-sub{padding:0 8px 6px;font-size:11.5px;color:var(--ink-muted)}
+  .sh-k{border:0;background:transparent;color:var(--ink-muted);font-size:11.5px;padding:0}
+  .sh-x{white-space:nowrap;padding:4px!important} .sh-b{width:30px;height:32px;border-radius:8px;color:var(--ink-muted)} .sh-b:hover{background:var(--surface-2)} .sh-b:disabled{opacity:.3}
+  .inp.is-auto{color:var(--accent-ink);font-style:italic;border-style:dashed}
   .pv{border:1px solid var(--border);background:var(--surface-2);border-radius:14px;padding:8px 12px;max-height:40vh;overflow:auto}
   .pv .pvh{font-size:12.5px;line-height:17px;color:var(--ink-muted);margin-bottom:4px}
   .pv dl{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:2px;margin:0}
@@ -459,7 +474,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.18.0';
+const APP_VERSION = '2.19.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -640,13 +655,18 @@ function parseQuick(text, ctx) {
   const money = (v, k) => toNumP(v) * (k ? 1000 : 1);
   function toNumP(v) { return parseFloat(String(v).replace(/,/g, '')) || 0; }
 
+  // 0. break: "with 1h break", "30 min lunch", "break of 45m" — taken off a time range
+  const BRK = String.raw`(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)(?![a-z])`;
+  const brkMin = (n, u) => Math.round(parseFloat(n) * (/^h/i.test(u) ? 60 : 1));
+  mark(new RegExp(String.raw`(?:\b(?:with|incl(?:uding)?|minus|less|\+|-)\s+)?(?:an?\s+)?${BRK}\s+(?:break|lunch|dinner|tea|pause)\b`, 'i'), 'B', (m) => { out.breakMin = brkMin(m[1], m[2]); }) ||
+    mark(new RegExp(String.raw`\b(?:break|lunch|dinner|pause)\s*(?:of|:|-)?\s*${BRK}`, 'i'), 'B', (m) => { out.breakMin = brkMin(m[1], m[2]); });
   // 1. hours (needs a unit, so it runs before dates)
   mark(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h)(?![a-z])(?:\s*(\d{1,2})\s*(?:minutes?|mins?|m)(?![a-z])|(\d{2})(?!\d))?/i, 'H',
     (m) => { out.hours = parseFloat(m[1]) + (parseInt(m[3] || m[4] || 0, 10) / 60); });
   if (out.hours == null) mark(/(\d+)\s*(?:minutes?|mins?|m)(?![a-z])/i, 'H', (m) => { out.hours = parseInt(m[1], 10) / 60; });
   // Hindi / Marathi: "2 घंटे", "३ तास", "2 ghante"
   if (out.hours == null) mark(/([\d०-९]+(?:[.][\d०-९]+)?)\s*(?:घंटे|घंटा|घण्टे|घण्टा|तास|ghante|ghanta|taas)(?![\p{L}])/iu, 'H', (m) => { out.hours = parseFloat(m[1].replace(/[०-९]/g, (d) => '०१२३४५६७८९'.indexOf(d))); });
-  if (out.hours == null && out.segs.length) { out.hours = Math.round(out.segs.reduce((a, g) => a + g.hours, 0) * 100) / 100; s += ' \u0001H '; }
+  if (out.hours == null && out.segs.length) { out.hours = Math.round(Math.max(0, out.segs.reduce((a, g) => a + g.hours, 0) - (out.breakMin || 0) / 60) * 100) / 100; s += ' \u0001H '; }
 
   // 2. explicit rate: "@600", "@ ₹2,800/hr", "₹600/hr"
   const PER_H = String.raw`\s*\(?\s*(?:\/|per|an?)\s*(?:hour|hr|h)\b\s*\)?`;
@@ -1721,12 +1741,14 @@ function renderSelBar() {
       const w = openSheet(`${sheetHead(`${n} selected`)}
         <div class="lbl mb-2">Set status</div>
         <div class="grid grid-cols-2 gap-2">${STATUSES.map((st) => `<button class="btn" data-st="${st}">${st}</button>`).join('')}</div>
-        <div class="text-[13px] mute mt-2">Settled marks them paid today; Unbilled removes any invoice link.</div>
+        <button class="btn btn-emerald w-full mt-3" data-st="__paid">Mark as paid…</button>
+        <div class="text-[13px] mute mt-2">Mark as paid records the payment (on the invoice, if they’re invoiced). Unbilled removes any invoice link.</div>
         <button class="btn w-full mt-4" data-st="__quote">Make a quotation from these</button>
         <button class="btn btn-danger w-full mt-3" data-st="__del">Delete ${n} entr${n === 1 ? 'y' : 'ies'}</button>`);
       w.addEventListener('click', async (ev) => {
         const st = ev.target.closest('[data-st]')?.dataset.st; if (!st) return;
         const before = S.entries.filter((x) => S.sel?.has(x.id)).map((x) => ({ ...x }));
+        if (st === '__paid' || st === 'Settled') { closeSheet(w); markPaidSheet(before, end); return; }
         if (st === '__quote') {
           const cids = [...new Set(before.map((x) => x.clientId))];
           if (cids.length !== 1 || !cids[0]) { toast('Pick entries for one client to quote.', { kind: 'warn' }); return; }
@@ -3146,9 +3168,9 @@ function describe(p) {
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
   const when = `${esc(fmtDate(p.date, true))}${p.date > todayISO() ? ' · <b>Booked</b>' : ''}`;
   const clientTxt = c ? esc(c.name) : p.newClientName ? `${esc(p.newClientName)}<span class="new">new client</span>` : '<span class="warn">not found — add “for &lt;client&gt;”</span>';
-  const segTxt = p.segs?.length > 1 ? p.segs.map((g) => `${esc(g.label || 'slot')} ${hrs(g.hours)}`).join(' + ') : '';
+  const segTxt = p.segs?.length ? (p.segs.length > 1 ? p.segs.map((g) => `${esc(g.label || 'slot')} ${esc(g.from)}–${esc(g.to)}`).join(' + ') : `${esc(p.segs[0].from)}–${esc(p.segs[0].to)}`) + (p.breakMin ? ` <span class="mute font-normal">· −${p.breakMin} min break</span>` : '') : '';
   if (isLater(p)) {
-    return `<div class="pv"><div class="pvh">${when} · saves as <b>Later</b></div><dl>${row('Hours', p.hours ? `<span class="num">${hrs(p.hours)}</span>` : '')}${row('Project', esc(p.project))}${row('Slots', segTxt)}</dl><div class="pvn">No client or rate yet — add them later from the Board.</div></div>`;
+    return `<div class="pv"><div class="pvh">${when} · saves as <b>Later</b></div><dl>${row('Hours', p.hours ? `<span class="num">${hrs(p.hours)}</span>` : '')}${row('Project', esc(p.project))}${row('Time', segTxt)}</dl><div class="pvn">No client or rate yet — add them later from the Board.</div></div>`;
   }
   if (p.type === 'session') {
     const sv = serviceOf(p.task) || defaultService(); const per = svcPerHour(sv); const qty = svcUnit(sv) === 'flat' ? 1 : (p.qty || 1);
@@ -3161,7 +3183,7 @@ function describe(p) {
     if (pm !== 'hourly') return `<div class="pv"><div class="pvh">${when} · ${esc(sv.label)}</div><dl>${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty}</span>`)}${row('Client', clientTxt)}${row('Project', `${esc(p.project)} <span class="new">${PJ_MODES[pm]}</span>`)}</dl>
       <div class="pvt"><span>${pm === 'deal' ? 'Included in the flat deal' : 'Tracked — not billed'}</span><b class="num">₹0</b></div><div class="pvn">Value at your rates: ${inr(amt)} — shown on the project.</div></div>`;
     return `<div class="pv"><div class="pvh">${when} · ${esc(sv.label)}</div><dl>
-      ${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty} ${UNIT_SHORT[svcUnit(sv)]}${qty > 1 ? 's' : ''}</span>${p.hours ? ` <span class="mute font-normal">· ${hrs(p.hours)} tracked</span>` : ''}`)}${row('Client', clientTxt)}${row('Project', esc(p.project))}${row('Slots', segTxt)}
+      ${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty} ${UNIT_SHORT[svcUnit(sv)]}${qty > 1 ? 's' : ''}</span>${p.hours ? ` <span class="mute font-normal">· ${hrs(p.hours)} tracked</span>` : ''}`)}${row('Client', clientTxt)}${row('Project', esc(p.project))}${row('Time', segTxt)}
       ${row('Rate', `<span class="num">${inr(r.rate)}/${UNIT_SHORT[svcUnit(sv)]}</span> <span class="mute font-normal">· ${RATE_SRC[r.src]}</span>`)}${p.discount ? row('Discount', `<span class="num">−${inr(p.discount)}</span>`) : ''}${g.gst ? row(g.mode === 'incl' ? 'GST incl.' : `GST ${g.r}%`, `<span class="num">${g.mode === 'incl' ? '' : '+'}${inr(g.gst)}</span>`) : ''}</dl>
       <div class="pvt"><span>${g.mode === 'add' ? `Total with GST <span class="mute text-[12px]">(fees ${inr(amt)})</span>` : `Total ${feeWord}`}</span><b class="num">${inr(g.mode === 'add' ? g.total : amt)}</b></div>
       ${willSave ? `<div class="pvn">${inr(p.rate)}/hr will be remembered for ${p.project ? esc(p.project) : c ? esc(c.name) : 'this client'}.</div>` : r.src === 'default' ? `<div class="pvn">Default fee — change it in Settings → Rate card, or type “at Rs 1000”.</div>` : ''}</div>`;
@@ -3196,7 +3218,7 @@ function quickLog(text) {
   const p = parseLine(text);
   const future = p.date > todayISO();
   const hhmm = (m) => `${pad2(Math.floor((m % 1440) / 60))}:${pad2(m % 60)}`;
-  const times = p.segs?.length ? { start: hhmm(p.segs[0].st), end: hhmm(p.segs[p.segs.length - 1].en) } : {};
+  const times = p.segs?.length ? { start: hhmm(p.segs[0].st), end: hhmm(p.segs[p.segs.length - 1].en), ...(p.breakMin ? { breakMin: p.breakMin } : {}) } : {};
   if (isLater(p)) {
     const c = client(p.clientId);
     const e = { id: newId(), type: 'session', date: p.date, clientId: c ? c.id : '', status: future ? 'Booked' : 'Later', ...times, invoiceId: null, settledAt: null, project: p.project || '', task: p.task || defaultService().label, hours: round2(p.hours || 0), rate: p.rate ?? 0, discount: 0, amount: round2((p.hours || 0) * (p.rate ?? 0)), description: p.times, source: text };
@@ -3277,8 +3299,12 @@ function openEntryModal(entry, opts = {}) {
         <div><label class="fl" id="rateLbl">Rate ₹/hr</label><input class="inp num" name="rate" type="number" step="50" min="0" inputmode="decimal" value="${esc(e.rate)}"></div>
       </div>
       <div data-for="session" class="grid grid-cols-2 gap-2">
-        <div><label class="fl">Start time</label><input class="inp" type="time" name="start" value="${esc(e.start || '')}"></div>
-        <div><label class="fl">End time</label><input class="inp" type="time" name="end" value="${esc(e.end || '')}"></div>
+        <div><label class="fl">Start</label><input class="inp" type="time" name="start" value="${esc(e.start || '')}"></div>
+        <div><label class="fl">End</label><input class="inp" type="time" name="end" value="${esc(e.end || '')}"></div>
+      </div>
+      <div data-for="session" class="grid grid-cols-2 gap-2" style="margin-top:-4px">
+        <div><label class="fl">Break <span class="mute font-normal">· minutes</span></label><input class="inp num" type="number" min="0" step="5" inputmode="numeric" name="breakMin" value="${esc(e.breakMin || '')}" placeholder="0"></div>
+        <div class="text-[12px] mute self-end pb-2" id="timeHint">Fill any two of start, end and hours — the third is worked out.</div>
       </div>
       <div data-for="session"><label class="fl">Discount ₹ <span class="mute font-normal">· optional</span></label><input class="inp num" name="discount" type="number" min="0" step="1" inputmode="decimal" value="${esc(e.discount || '')}"></div>
       <div><label class="fl" data-desc-label>Description</label><input class="inp" name="description" value="${esc(e.description)}" placeholder="Cab, plugin, food… / Album mix deal"></div>
@@ -3286,7 +3312,7 @@ function openEntryModal(entry, opts = {}) {
       <div class="well flex items-center justify-between px-4 py-3"><span class="lbl">Total</span><span class="num text-xl font-semibold" id="eTotal">₹0</span></div>
       ${packages().length ? `<div><label class="fl">Package</label><select class="inp" name="pkg"><option value="">None</option>${packages().map((p) => `<option value="${p.id}" ${e.pkg === p.id ? 'selected' : ''}>${esc(p.name)}${p.separate ? ' (kept apart)' : ''}</option>`).join('')}</select></div>` : ''}
       <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide from Board totals</span><span class="block text-[13px] mute">Stays in the Ledger, marked Hidden</span></span><span class="switch"><input type="checkbox" name="hidden" ${e.hidden ? 'checked' : ''}><span></span></span></label>
-      ${existing ? `<div class="grid grid-cols-2 gap-2"><button type="button" class="btn btn-sm" id="eCal">Add to calendar</button><button type="button" class="btn btn-sm" id="eQuote">Make quotation</button></div>` : ''}
+      ${existing ? `<div class="grid grid-cols-${['Unbilled', 'Invoiced'].includes(existing.status) && existing.clientId ? 3 : 2} gap-2">${['Unbilled', 'Invoiced'].includes(existing.status) && existing.clientId ? '<button type="button" class="btn btn-sm" id="ePaid" style="color:var(--success)">Mark paid…</button>' : ''}<button type="button" class="btn btn-sm" id="eCal">Add to calendar</button><button type="button" class="btn btn-sm" id="eQuote">Make quotation</button></div>` : ''}
       <div class="flex gap-2 pt-1">
         ${existing ? `<button type="button" class="btn btn-danger" id="eDel">Delete</button>` : ''}
         <button type="button" class="btn flex-1" data-close>Cancel</button>
@@ -3296,6 +3322,7 @@ function openEntryModal(entry, opts = {}) {
   const f = $('#entryForm', w);
   if (existing) {
     $('#eCal', w).onclick = () => addToCalendar(bookingEvent(S.entries.find((x) => x.id === existing.id) || existing));
+    if ($('#ePaid', w)) $('#ePaid', w).onclick = () => { closeSheet(w); setTimeout(() => markPaidSheet([S.entries.find((x) => x.id === existing.id) || existing]), 60); };
     $('#eQuote', w).onclick = () => { const x = S.entries.find((y) => y.id === existing.id) || existing; if (!x.clientId) return toast('Pick a client first.', { kind: 'warn' }); closeSheet(w); setTimeout(() => openDocEditor({ type: 'quote', clientId: x.clientId, entryIds: [x.id] }), 60); };
   }
   let type = e.type, task = e.task || defaultService().label, rateTouched = !!existing || e.rate !== '';
@@ -3351,6 +3378,33 @@ function openEntryModal(entry, opts = {}) {
   f.project.onchange = () => { if (!rateTouched && type === 'session') f.rate.value = rateFor(curClient(), task, f.project.value.trim()); syncPj(); calc(); };
   f.project.oninput = syncPj; f.clientId.addEventListener('change', syncPj);
   f.rate.oninput = () => { rateTouched = true; calc(); };
+  /* start · end · break · hours: fill any two, the third is suggested (shown lighter until you type over it) */
+  const T2M = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
+  const M2T = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`; };
+  const hrsEl = () => (svcPerHour(curSvc()) ? f.hours : f.hours2);
+  const autoF = new Set();
+  const setAuto = (el, v) => { el.value = v; el.classList.add('is-auto'); el.title = 'Suggested — type to change'; autoF.add(el.name); };
+  const manual = (el) => { el.classList.remove('is-auto'); el.title = ''; autoF.delete(el.name); };
+  const has = (el) => el.value !== '' && el.value != null;
+  const brk = () => Math.max(0, toNum(f.breakMin.value) || 0);
+  const span = () => { const a = T2M(f.start.value), b = T2M(f.end.value); if (a == null || b == null) return null; let d = b - a; if (d <= 0) d += 1440; return d; };
+  const hint = (t) => { const h = $('#timeHint', w); if (h) h.textContent = t; };
+  const timeCalc = (changed) => {
+    const H = hrsEl(); const hv = toNum(H.value); const st = has(f.start), en = has(f.end), hh = has(H) && hv > 0;
+    const fromSpan = () => { const sp = span(); if (sp == null) return false; const v = round2(Math.max(0, sp - brk()) / 60); setAuto(H, v); if (H === f.hours2) f.hours.value = v; hint(`${hrs(sp / 60)} span${brk() ? ` − ${brk()} min break` : ''} = ${hrs(v)}`); return true; };
+    const endFromHours = () => { setAuto(f.end, M2T(T2M(f.start.value) + hv * 60 + brk())); hint(`End worked out from ${hrs(hv)}${brk() ? ` + ${brk()} min break` : ''}`); };
+    const startFromHours = () => { setAuto(f.start, M2T(T2M(f.end.value) - hv * 60 - brk())); hint(`Start worked out from ${hrs(hv)}${brk() ? ` + ${brk()} min break` : ''}`); };
+    if (changed === 'hours') { if (!hh) {} else if (st && !autoF.has('start')) endFromHours(); else if (en && !autoF.has('end')) startFromHours(); else if (st) endFromHours(); else if (en) startFromHours(); }
+    else if (changed === 'start') { if (en && (!hh || autoF.has(H.name)) && !autoF.has('end')) fromSpan(); else if (hh) endFromHours(); else if (en) fromSpan(); }
+    else if (changed === 'end') { if (st && !autoF.has('start')) fromSpan(); else if (hh) startFromHours(); else if (st) fromSpan(); }
+    else if (changed === 'break') { if (st && en && (autoF.has(H.name) || !hh)) fromSpan(); else if (st && hh && !autoF.has('start')) endFromHours(); else if (en && hh) startFromHours(); else if (st && en) fromSpan(); }
+    calc();
+  };
+  f.start.addEventListener('input', () => { manual(f.start); timeCalc('start'); });
+  f.end.addEventListener('input', () => { manual(f.end); timeCalc('end'); });
+  f.breakMin.addEventListener('input', () => timeCalc('break'));
+  f.hours.addEventListener('input', () => { manual(f.hours); timeCalc('hours'); });
+  f.hours2.addEventListener('input', () => { manual(f.hours2); timeCalc('hours'); });
   f.hours.oninput = calc; f.amount.oninput = calc; f.discount.oninput = calc; f.qty.oninput = calc; f.hours2.oninput = () => { f.hours.value = f.hours2.value; calc(); };
   setType(type);
   if (existing && $('#eDel', w)) $('#eDel', w).onclick = async () => {
@@ -3388,17 +3442,21 @@ function openEntryModal(entry, opts = {}) {
       amount: total,
       description: type === 'session' ? f.description.value.trim() : f.description.value.trim() || (type === 'flat' ? 'Flat fee' : 'Reimbursement'),
       hidden: f.hidden.checked || undefined, pkg: (f.pkg ? f.pkg.value : base.pkg) || undefined,
-      start: type === 'session' ? f.start.value || undefined : undefined, end: type === 'session' ? f.end.value || undefined : undefined
+      start: type === 'session' ? f.start.value || undefined : undefined, end: type === 'session' ? f.end.value || undefined : undefined,
+      breakMin: type === 'session' && toNum(f.breakMin.value) > 0 ? Math.round(toNum(f.breakMin.value)) : undefined
     };
     if (status === 'Settled' && !obj.settledAt) obj.settledAt = todayISO();
     if (status !== 'Settled') obj.settledAt = null;
-    if (!BILLED_ST(status)) obj.invoiceId = null;
-    if (obj.type === 'session' && !BILLED_ST(status)) dealAdjust(obj);
+    const payLater = status === 'Settled' && existing && ['Unbilled', 'Invoiced'].includes(existing.status) && obj.clientId;
+    if (payLater) { obj.status = existing.status; obj.settledAt = existing.settledAt || null; }
+    if (!BILLED_ST(obj.status)) obj.invoiceId = null;
+    if (obj.type === 'session' && !BILLED_ST(obj.status)) dealAdjust(obj);
     ops.push({ col: 'entries', obj });
     let syncNote = '';
     if (existing?.invoiceId) { const r = obj.invoiceId ? invoiceSyncOps([obj]) : invoiceSyncOps([], [obj.id]); ops.push(...r.ops); syncNote = r.note; }
     const rateNote = rememberRateOps(ops, obj, existing);
     commit(ops); closeSheet(w);
+    if (payLater) { setTimeout(() => markPaidSheet([S.entries.find((x) => x.id === obj.id) || obj]), 80); return; }
     toast((promoted ? `Moved to Unbilled · <b class="num">${inr(obj.amount)}</b>` : existing ? 'Saved.' : `Added · <b class="num">${inr(obj.amount)}</b>`) + (syncNote ? `<br><span class="mute">Invoice: ${esc(syncNote)}</span>` : '') + (rateNote ? `<br><span class="mute">${rateNote}</span>` : ''), { timeout: syncNote || rateNote ? 6000 : 2500 });
     if (opts.onSave) opts.onSave(obj);
   };
@@ -4178,6 +4236,25 @@ function openDocEditor(o = {}) {
   const root = $('#ed', w);
   const T = () => computeTotals(d);
   const isNew = !existing;
+  /* edit history: every change is a step you can undo / redo */
+  let hist = [], hPos = -1, hTimer = 0, restoring = false;
+  const snapNow = () => { if (restoring) return; clearTimeout(hTimer); const sN = JSON.stringify({ d, updateClient }); if (hist[hPos] === sN) return; hist = hist.slice(0, hPos + 1); hist.push(sN); if (hist.length > 200) hist.shift(); hPos = hist.length - 1; syncHistBtns(); };
+  const snapSoon = () => { clearTimeout(hTimer); hTimer = setTimeout(snapNow, 450); };
+  const syncHistBtns = () => { const u = $('[data-hist="undo"]', root), r = $('[data-hist="redo"]', root); if (u) u.disabled = hPos <= 0; if (r) r.disabled = hPos >= hist.length - 1; };
+  const goHist = (k) => { snapNow(); const to = hPos + k; if (to < 0 || to >= hist.length) return; hPos = to; restoring = true; const o = JSON.parse(hist[hPos]); d = o.d; updateClient = o.updateClient; draw(); restoring = false; syncHistBtns(); toast(k < 0 ? 'Undone' : 'Redone', { kind: 'info', timeout: 900 }); };
+  let sheetMode = (localStorage.getItem('studiolog.edLines') || (window.innerWidth >= 700 ? 'sheet' : 'cards')) === 'sheet';
+  const sheetRow = (l, i) => { const svc = l.kind === 'service'; return `<tr data-li="${i}">
+      <td class="sh-n num">${i + 1}</td>
+      <td><textarea class="sh-c" rows="1" data-lf="desc" data-col="0" placeholder="${LINE_KINDS[l.kind] || 'Description'}">${esc(l.desc)}</textarea>${(l.entryIds || []).length ? `<div class="sh-sub">${l.entryIds.length} logged entr${l.entryIds.length === 1 ? 'y' : 'ies'} · ${esc(LINE_KINDS[l.kind])}</div>` : `<div class="sh-sub"><select class="sh-k" data-lf="kind" aria-label="Line type">${Object.entries(LINE_KINDS).map(([k, v]) => `<option value="${k}" ${l.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`}</td>
+      <td><input class="sh-c num" ${svc ? '' : 'disabled'} type="number" step="0.25" inputmode="decimal" data-lf="qty" data-col="1" value="${svc ? esc(l.qty) : ''}"></td>
+      <td>${svc ? `<select class="sh-c" data-lf="unit" data-col="2">${[['hrs', 'hrs'], ['days', 'days'], ['qty', 'qty']].map(([k, v]) => `<option value="${k}" ${l.unit === k ? 'selected' : ''}>${v}</option>`).join('')}</select>` : '<span class="mute">—</span>'}</td>
+      <td><input class="sh-c num" ${svc ? '' : 'disabled'} type="number" inputmode="decimal" data-lf="rate" data-col="3" value="${svc ? esc(l.rate) : ''}"></td>
+      <td><input class="sh-c num" type="number" inputmode="decimal" data-lf="amount" data-col="4" value="${esc(l.amount)}"></td>
+      <td class="sh-x"><button type="button" class="sh-b" data-lmove="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button type="button" class="sh-b" data-lmove="1" ${i === d.lines.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button><button type="button" class="sh-b" data-ldel aria-label="Delete line" style="color:var(--rose)">✕</button></td>
+    </tr>`; };
+  const linesBlock = () => sheetMode ? `<div class="sh-wrap"><table class="sh"><thead><tr><th>#</th><th style="min-width:200px">Description</th><th>Qty</th><th>Unit</th><th>Rate ₹</th><th>Amount ₹</th><th></th></tr></thead>
+      <tbody>${d.lines.map(sheetRow).join('')}</tbody>
+      <tfoot><tr><td></td><td colspan="4" class="mute text-[12px]">Enter → next row · Tab → next cell · Enter on the last row adds one</td><td class="num font-semibold" id="shSum">${inr(sum(d.lines, (l) => +l.amount || 0))}</td><td></td></tr></tfoot></table></div>` : d.lines.map(lineHTML).join('');
   const lineHTML = (l, i) => `
     <div class="well p-3 mb-2" data-li="${i}">
       <div class="flex items-center gap-2 mb-2">
@@ -4209,7 +4286,7 @@ function openDocEditor(o = {}) {
       <div class="flex items-start justify-between gap-3 mb-3">
         <div><div class="text-[17px] font-bold tracking-tight">${isNew ? 'New ' + DOC_LABEL[d.docType].toLowerCase() : 'Edit ' + DOC_LABEL[d.docType].toLowerCase()}</div>
         <div class="text-[12px] mute">${existing && existing.status !== 'draft' ? 'Issued document — saving updates its PDF. Copies already sent don’t change.' : 'Everything here prints on the PDF'}</div></div>
-        <button class="btn btn-ghost btn-sm" data-close>Close</button>
+        <div class="flex gap-1.5"><button type="button" class="btn btn-sm px-0" style="width:40px" data-hist="undo" ${hPos > 0 ? '' : 'disabled'} aria-label="Undo" title="Undo (Ctrl/⌘+Z)">↶</button><button type="button" class="btn btn-sm px-0" style="width:40px" data-hist="redo" ${hPos < hist.length - 1 ? '' : 'disabled'} aria-label="Redo" title="Redo (Ctrl/⌘+Shift+Z)">↷</button><button class="btn btn-ghost btn-sm" data-close>Close</button></div>
       </div>
       <div class="ed-grid">
       <div>
@@ -4246,8 +4323,8 @@ function openDocEditor(o = {}) {
         <div class="grid grid-cols-2 gap-2"><div><label class="fl">Date (from)</label><input class="inp" type="date" data-f="dateFrom" value="${esc(d.dateFrom || '')}"></div><div><label class="fl">Date (to)</label><input class="inp" type="date" data-f="dateTo" value="${esc(d.dateTo || '')}"></div></div>
       </div>
 
-      <div class="flex items-end justify-between mt-5 mb-2"><div class="lbl">Line items</div><div class="text-[12px] mute">${d.lines.length} line${d.lines.length === 1 ? '' : 's'}</div></div>
-      <div id="lines">${d.lines.map(lineHTML).join('')}</div>
+      <div class="flex items-end justify-between mt-5 mb-2"><div class="lbl">Line items · ${d.lines.length}</div><div class="seg" style="padding:2px"><button type="button" class="${sheetMode ? 'on' : ''}" data-lview="sheet" style="min-height:30px;padding:0 10px;font-size:12.5px">Sheet</button><button type="button" class="${sheetMode ? '' : 'on'}" data-lview="cards" style="min-height:30px;padding:0 10px;font-size:12.5px">Cards</button></div></div>
+      <div id="lines">${linesBlock()}</div>
       <div class="grid grid-cols-2 gap-2">
         ${Object.entries(LINE_KINDS).map(([k, v]) => `<button type="button" class="btn btn-sm" data-addline="${k}">+ ${v}</button>`).join('')}
       </div>
@@ -4281,7 +4358,10 @@ function openDocEditor(o = {}) {
         <button type="button" class="btn btn-amber flex-1" data-save="issue">${existing && existing.status !== 'draft' ? 'Save changes' : d.docType === 'quote' ? 'Save quotation' : d.docType === 'credit' ? 'Issue credit note' : 'Issue invoice'}</button>
       </div>`;
     if (showPrev) refreshPrev();
+    $$('#lines textarea.sh-c', root).forEach(fitTa);
+    snapNow();
   };
+  const fitTa = (ta) => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; };
   let prevTimer = 0;
   const refreshPrev = () => { const el = $('#edPrev', root); if (!el || el.classList.contains('hidden')) return; clearTimeout(prevTimer); prevTimer = setTimeout(() => { if (el._draw) el._draw(); else mountPreview(el, () => ({ ...d, status: existing?.status === 'draft' || !existing ? 'draft' : existing.status, totals: T() })); }, 120); };
   const soft = () => { const t = $('#edTot', root); if (t) t.innerHTML = totalsHTML(); const g = $('#gstNote', root); if (g) g.innerHTML = gstNote(); refreshPrev(); };
@@ -4290,13 +4370,15 @@ function openDocEditor(o = {}) {
     if (l.kind === 'service' && field === 'amount' && +l.qty) l.rate = round2((+l.amount || 0) / +l.qty);
   };
   root.addEventListener('input', (e) => {
-    const t = e.target;
+    const t = e.target; snapSoon();
+    if (t.classList.contains('sh-c') && t.tagName === 'TEXTAREA') fitTa(t);
     if (t.dataset.f) { d[t.dataset.f] = t.type === 'number' ? toNum(t.value) : t.value; if (t.dataset.f === 'placeOfSupply' || t.dataset.f === 'gstRate') return draw(); soft(); }
     if (t.dataset.c) { d.client[t.dataset.c] = t.value; if (t.dataset.c === 'gstin') { const st = stateFromGstin(t.value.toUpperCase()); if (gstinValid(t.value) && st) { d.client.state = st; d.placeOfSupply = st; const sel = $('[data-c="state"]', root); if (sel) sel.value = st; } if (!d.client.pan && gstinValid(t.value)) { d.client.pan = t.value.toUpperCase().slice(2, 12); const p = $('[data-c="pan"]', root); if (p) p.value = d.client.pan; } } soft(); }
     const li = t.closest('[data-li]'); if (li && t.dataset.lf) {
       const l = d.lines[+li.dataset.li]; const k = t.dataset.lf; l[k] = ['qty', 'rate', 'amount'].includes(k) ? (t.value === '' ? '' : toNum(t.value)) : t.value;
       recalcLine(l, k);
       if (k === 'qty' || k === 'rate') { const a = $('[data-lf="amount"]', li); if (a) a.value = l.amount; }
+      { const ss = $('#shSum', root); if (ss) ss.textContent = inr(sum(d.lines, (x) => +x.amount || 0)); }
       if (k === 'amount' && l.kind === 'service') { const r = $('[data-lf="rate"]', li); if (r) r.value = l.rate; }
       soft();
     }
@@ -4317,7 +4399,28 @@ function openDocEditor(o = {}) {
     const li = t.closest('[data-li]'); if (li && t.dataset.lf === 'kind') { const l = d.lines[+li.dataset.li]; l.kind = t.value; if (l.kind !== 'service') { l.unit = 'NA'; l.qty = ''; l.rate = ''; } else { l.unit = 'hrs'; l.qty = l.qty || 1; l.rate = l.rate || l.amount; } return draw(); }
     if (li && t.dataset.lf === 'unit') soft();
   });
+  // sheet keyboard: Enter → same column next row (adds a row at the end), arrows up/down between rows
+  const histKeys = (e) => {
+    if (!root.isConnected) { document.removeEventListener('keydown', histKeys); return; }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && /^[zZyY]$/.test(e.key) && !(document.activeElement && document.activeElement.closest('#sheets') && !root.contains(document.activeElement) && document.activeElement !== document.body)) { e.preventDefault(); goHist(/y/i.test(e.key) || e.shiftKey ? 1 : -1); }
+  };
+  document.addEventListener('keydown', histKeys);
+  root.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && /^[zZyY]$/.test(e.key)) return;
+    const t = e.target; if (!t.classList?.contains('sh-c')) return;
+    const tr = t.closest('tr[data-li]'); const i = +tr.dataset.li; const col = t.dataset.col;
+    const focusAt = (ri) => { const c = $(`tr[data-li="${ri}"] [data-col="${col}"]`, root) || $(`tr[data-li="${ri}"] [data-col="0"]`, root); if (c) { c.focus(); c.select?.(); } };
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (i === d.lines.length - 1) { const last = d.lines[i]; d.lines.push({ id: newId(), kind: last.kind === 'expense' ? 'expense' : last.kind, desc: '', sac: last.sac || '', qty: last.kind === 'service' ? 1 : '', unit: last.unit || 'hrs', rate: last.kind === 'service' ? last.rate : '', amount: last.kind === 'service' ? last.rate || 0 : '', entryIds: [] }); draw(); }
+      focusAt(i + 1);
+    }
+    if (e.key === 'ArrowDown' && t.tagName !== 'TEXTAREA' && t.tagName !== 'SELECT') { e.preventDefault(); focusAt(Math.min(d.lines.length - 1, i + 1)); }
+    if (e.key === 'ArrowUp' && t.tagName !== 'TEXTAREA' && t.tagName !== 'SELECT') { e.preventDefault(); focusAt(Math.max(0, i - 1)); }
+  });
   root.addEventListener('click', (e) => {
+    const hb = e.target.closest('[data-hist]'); if (hb) { goHist(hb.dataset.hist === 'undo' ? -1 : 1); return; }
+    const lv = e.target.closest('[data-lview]'); if (lv) { sheetMode = lv.dataset.lview === 'sheet'; localStorage.setItem('studiolog.edLines', lv.dataset.lview); draw(); return; }
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.dtype) { const keepLines = d.lines; d = { ...newDocDraft({ type: t.dataset.dtype, clientId: d.clientId }), lines: keepLines, client: d.client }; return draw(); }
     if (t.dataset.terms != null) { const n = +t.dataset.terms; d.dueDate = n ? isoDate(addDays(fromISO(d.date || todayISO()), n)) : d.date; return draw(); }
@@ -4518,6 +4621,46 @@ function saveDocRaw(doc, extraOps = []) {
     doc.lines.flatMap((l) => l.entryIds || []).forEach((eid) => { const e = S.entries.find((x) => x.id === eid); if (e) ops.push({ col: 'entries', obj: { ...e, status: paid ? 'Settled' : 'Invoiced', invoiceId: doc.id, settledAt: paid ? (lp?.date || todayISO()) : null } }); });
   }
   commit(ops);
+}
+/* ---------- mark entries as paid, later, the right way ----------
+   entries on an invoice → a payment on that invoice (its share, GST included), so invoice and entries agree;
+   entries never invoiced → marked paid with the date and mode. */
+function markPaidSheet(list, after) {
+  const es = list.filter((e) => e && !['Settled', 'Later', 'Booked'].includes(e.status));
+  if (!es.length) return toast('Those entries are already paid.', { kind: 'info' });
+  const invs = allDocs('invoice'); const byInv = new Map(); const direct = [];
+  es.forEach((e) => { const d = e.invoiceId && invs.find((x) => x.id === e.invoiceId && !['draft', 'cancelled'].includes(x.status)); if (d) { const g = byInv.get(d.id) || { d, es: [] }; g.es.push(e); byInv.set(d.id, g); } else direct.push(e); });
+  const groups = [...byInv.values()].map((g) => {
+    const open = S.entries.filter((x) => x.invoiceId === g.d.id && x.status === 'Invoiced'); const openAmt = sum(open, (x) => x.amount) || 1;
+    const all = open.every((x) => g.es.some((y) => y.id === x.id));
+    const share = all ? g.d.totals.outstanding : round2(g.d.totals.outstanding * Math.min(1, sum(g.es, (x) => x.amount) / openAmt));
+    return { ...g, all, share, open: open.length };
+  });
+  let mode = 'UPI';
+  const w = openSheet(`${sheetHead('Mark as paid', `${es.length} entr${es.length === 1 ? 'y' : 'ies'}`)}
+    <div class="space-y-3">
+      <div class="grid grid-cols-2 gap-2"><div><label class="fl">Received on</label><input class="inp" type="date" id="mpDate" value="${todayISO()}"></div><div><label class="fl">Reference</label><input class="inp" id="mpRef" placeholder="UTR / cheque"></div></div>
+      <div><label class="fl">Mode</label><div class="seg" id="mpMode">${PAY_MODES.concat(['Cheque']).map((m) => `<button type="button" class="${m === mode ? 'on' : ''}" data-m="${m}">${m}</button>`).join('')}</div></div>
+      ${groups.map((g, i) => `<div class="card p-3"><div class="flex justify-between gap-2"><span class="font-semibold num">${esc(g.d.number)}</span><span class="text-[12px] mute">${g.all ? (g.es.length === 1 ? 'its last unpaid entry' : `all ${g.es.length} unpaid entries`) : `${g.es.length} of its ${g.open} unpaid entries`}</span></div>
+        <div class="text-[12.5px] mute mt-1">${g.all ? 'Pays the invoice balance' : 'Pays this share of the invoice'}${g.d.totals.gst ? ' (GST included)' : ''} — recorded as a payment on the invoice.</div>
+        <div class="mt-2"><label class="fl">Amount ₹</label><input class="inp num" type="number" inputmode="decimal" data-gi="${i}" value="${g.share}"></div></div>`).join('')}
+      ${direct.length ? `<div class="card p-3"><div class="flex justify-between"><span class="font-semibold">Not invoiced</span><span class="num font-semibold">${inr(sum(direct, (x) => x.amount))}</span></div><div class="text-[12.5px] mute mt-1">${direct.length} entr${direct.length === 1 ? 'y' : 'ies'} marked paid directly.</div></div>` : ''}
+      <button class="btn btn-emerald w-full" id="mpGo">Mark paid · ${inr(sum(groups, (g) => g.share) + sum(direct, (x) => x.amount))}</button>
+    </div>`);
+  $('#mpMode', w).onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $$('#mpMode [data-m]', w).forEach((x) => x.classList.toggle('on', x === b)); };
+  $('#mpGo', w).onclick = () => {
+    const date = $('#mpDate', w).value || todayISO(); const ref = $('#mpRef', w).value.trim();
+    const keep = { es: S.entries.filter((x) => es.some((y) => y.id === x.id) || groups.some((g) => x.invoiceId === g.d.id)).map((x) => ({ ...x })), docs: groups.map((g) => ({ ...(rawDoc(g.d.id) || clean(g.d)) })) };
+    groups.forEach((g, i) => {
+      const amt = round2(toNum($(`[data-gi="${i}"]`, w).value)); if (!(amt > 0)) return;
+      const nd = clean(rawDoc(g.d.id) || g.d); nd.payments = [...(nd.payments || []), { id: newId(), date, amount: amt, mode, ref, note: g.all ? '' : `For ${g.es.length} entr${g.es.length === 1 ? 'y' : 'ies'}` }];
+      saveDocRaw(nd);
+      if (!g.all) commit(g.es.map((x) => ({ col: 'entries', obj: { ...(S.entries.find((y) => y.id === x.id) || x), status: 'Settled', settledAt: date, paidMode: mode } })));
+    });
+    if (direct.length) commit(direct.map((x) => ({ col: 'entries', obj: { ...x, status: 'Settled', settledAt: date, paidMode: mode, paidRef: ref || undefined } })));
+    closeSheet(w); after?.();
+    toast(`Marked paid · ${es.length} entr${es.length === 1 ? 'y' : 'ies'}${groups.length ? `<br><span class="mute">Payment recorded on ${groups.map((g) => esc(g.d.number)).join(', ')}</span>` : ''}`, { timeout: 7000, actions: [{ label: 'Undo', fn: () => commit([...keep.docs.map((d) => ({ col: 'invoices', obj: d })), ...keep.es.map((x) => ({ col: 'entries', obj: x }))]) }] });
+  };
 }
 function openPayment(doc, parent) {
   let mode = 'UPI'; const t = doc.totals;
@@ -4748,7 +4891,7 @@ function caPack() {
 
 /* ---------- Template designer ---------- */
 const BLOCK_NAMES = { brand: 'Header — your name & contact', rule1: 'Accent line', title: 'Document title (TAX INVOICE…)', meta: 'Invoice no. & date', billTo: 'Client block (“To,”)', rule2: 'Divider line', items: 'Items table', words: 'Amount in words', tds: 'TDS note', project: 'Project details', signature: 'Signature name', bank: 'Bank / payment block', notes: 'Notes & terms', rule3: 'Bottom line', footer: 'Footer note' };
-const PROP = { on: ['Show', 'on'], gap: ['Space above', 'num'], dx: ['Nudge left/right', 'num'], dy: ['Nudge up/down', 'num'], align: ['Alignment', 'sel:left,center,right'], nameFamily: ['Name font', 'font'], nameSize: ['Name size', 'num'], nameColor: ['Name colour', 'color'], nameGap: ['Space under name', 'num'], infoFamily: ['Contact font', 'font'], infoSize: ['Contact size', 'num'], infoLineH: ['Contact line spacing', 'num'], showAddress: ['Show address', 'bool'], showContact: ['Show email / phone / GSTIN', 'bool'], emailColor: ['Email colour', 'color'], logo: ['Logo', 'sel:none,left,center,right'], logoW: ['Logo width', 'num'], color: ['Colour', 'color'], width: ['Thickness', 'num'], inset: ['Inset from edges', 'num'], family: ['Font', 'font'], size: ['Text size', 'num'], bold: ['Bold', 'bool'], italic: ['Italic', 'bool'], showDue: ['Due date', 'auto'], dueLabel: ['Due date label', 'text'], showAddressLabel: ['“Address” label', 'bool'], showGstin: ['GST No line', 'bool'], showPan: ['PAN line', 'bool'], showState: ['State / place of supply', 'auto'], gapBeforeTax: ['Space before GST/PAN', 'num'], minAddrLines: ['Reserve address lines', 'num'], headH: ['Header row height', 'num'], rowH: ['Row height', 'num'], totalH: ['Total row height', 'num'], border: ['Border thickness', 'num'], borderColor: ['Border colour', 'color'], headFill: ['Header shading', 'color'], headBold: ['Bold header', 'bool'], descItalic: ['Italic descriptions', 'bool'], padX: ['Cell padding', 'num'], totalLabel: ['Total label', 'text'], showTotalQty: ['Total hours in TOTAL row', 'bool'], showTaxRows: ['GST rows in table', 'bool'], text: ['Text', 'text'], title: ['Heading', 'text'], labelW: ['Label column width', 'num'], showName: ['Name row', 'bool'], showFrom: ['Date (from) row', 'bool'], showTo: ['Date (to) row', 'bool'], position: ['Position', 'sel:amountCol,left,right'], titleSize: ['First line size', 'num'], titleBold: ['First line bold', 'bool'], lineSize: ['Other lines size', 'num'], lineH: ['Line spacing', 'num'], firstGap: ['Gap after first line', 'num'], band: ['Header band colour (blank = none)', 'color'], bandPad: ['Band padding below', 'num'], infoColor: ['Contact text colour', 'color'], headColor: ['Header text colour', 'color'], grid: ['Table lines', 'sel:full,rows,none'], zebra: ['Stripe every other row', 'color'] };
+const PROP = { length: ['Length %', 'num'], lineAlign: ['Line position', 'sel:center,left,right'], style: ['Line style', 'sel:solid,dashed,dotted,double'], on: ['Show', 'on'], gap: ['Space above', 'num'], dx: ['Nudge left/right', 'num'], dy: ['Nudge up/down', 'num'], align: ['Alignment', 'sel:left,center,right'], nameFamily: ['Name font', 'font'], nameSize: ['Name size', 'num'], nameColor: ['Name colour', 'color'], nameGap: ['Space under name', 'num'], infoFamily: ['Contact font', 'font'], infoSize: ['Contact size', 'num'], infoLineH: ['Contact line spacing', 'num'], showAddress: ['Show address', 'bool'], showContact: ['Show email / phone / GSTIN', 'bool'], emailColor: ['Email colour', 'color'], logo: ['Logo', 'sel:none,left,center,right'], logoW: ['Logo width', 'num'], color: ['Colour', 'color'], width: ['Thickness', 'num'], inset: ['Inset from edges', 'num'], family: ['Font', 'font'], size: ['Text size', 'num'], bold: ['Bold', 'bool'], italic: ['Italic', 'bool'], showDue: ['Due date', 'auto'], dueLabel: ['Due date label', 'text'], showAddressLabel: ['“Address” label', 'bool'], showGstin: ['GST No line', 'bool'], showPan: ['PAN line', 'bool'], showState: ['State / place of supply', 'auto'], gapBeforeTax: ['Space before GST/PAN', 'num'], minAddrLines: ['Reserve address lines', 'num'], headH: ['Header row height', 'num'], rowH: ['Row height', 'num'], totalH: ['Total row height', 'num'], border: ['Border thickness', 'num'], borderColor: ['Border colour', 'color'], headFill: ['Header shading', 'color'], headBold: ['Bold header', 'bool'], descItalic: ['Italic descriptions', 'bool'], padX: ['Cell padding', 'num'], totalLabel: ['Total label', 'text'], showTotalQty: ['Total hours in TOTAL row', 'bool'], showTaxRows: ['GST rows in table', 'bool'], text: ['Text', 'text'], title: ['Heading', 'text'], labelW: ['Label column width', 'num'], showName: ['Name row', 'bool'], showFrom: ['Date (from) row', 'bool'], showTo: ['Date (to) row', 'bool'], position: ['Position', 'sel:amountCol,left,right'], titleSize: ['First line size', 'num'], titleBold: ['First line bold', 'bool'], lineSize: ['Other lines size', 'num'], lineH: ['Line spacing', 'num'], firstGap: ['Gap after first line', 'num'], band: ['Header band colour (blank = none)', 'color'], bandPad: ['Band padding below', 'num'], infoColor: ['Contact text colour', 'color'], headColor: ['Header text colour', 'color'], grid: ['Table lines', 'sel:full,rows,none'], zebra: ['Stripe every other row', 'color'] };
 function sampleDoc() {
   const last = [...S.invoices].filter((i) => (i.docType || 'invoice') === 'invoice').sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
   if (last) return normalizeDoc(last);
@@ -4781,6 +4924,7 @@ function openDesigner(ref = 'mine') {
   };
   const blockPanel = () => {
     const b = tpl.blocks.find((x) => x.id === sel); if (!b) return '';
+    if (/^rule/.test(b.id)) { if (b.length == null) b.length = 100; if (!b.lineAlign) b.lineAlign = 'center'; if (!b.style) b.style = 'solid'; }
     const keys = Object.keys(b).filter((k) => !['id', 'cols'].includes(k));
     const order = ['on', 'gap', 'dx', 'dy', ...keys.filter((k) => !['on', 'gap', 'dx', 'dy'].includes(k))];
     const nums = order.filter((k) => (PROP[k] || [])[1] !== 'bool'), bools = order.filter((k) => (PROP[k] || [])[1] === 'bool');
@@ -5493,7 +5637,7 @@ async function boot() {
   fb.A.onAuthStateChanged(fb.auth, (user) => { if (user) startCloud(user); else showAuth(); });
 }
 // test hook, local development only
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor };
 boot();
 </script>
 </body>
