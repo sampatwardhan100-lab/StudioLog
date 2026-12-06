@@ -482,7 +482,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.20.0';
+const APP_VERSION = '2.21.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1321,7 +1321,25 @@ function applySearch() {
 document.addEventListener('input', (e) => { const t = e.target; if (t.dataset?.search) { S.q[t.dataset.search] = t.value; applySearch(); } });
 
 /* swipe an unpaid invoice left → record payment (tap alternative: open it → Record payment) */
-const canSwipePay = (d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5;
+const canSwipePay = (d) => (d.docType || 'invoice') === 'invoice' && !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5;
+function docSwipe(d, row) {
+  const pay = canSwipePay(d);
+  return swipeWrap(d.id, row, [
+    pay ? swBtn(d.id, 'docPayQ', 'Payment', 'money', 'var(--success)') : '',
+    d.status !== 'draft' ? swBtn(d.id, 'docShareQ', 'Share', 'share', 'var(--info)') : swBtn(d.id, 'docEditQ', 'Edit', 'edit', 'var(--info)'),
+    pay ? swBtn(d.id, 'remindDoc', 'Remind', 'bell', 'var(--amber)') : '',
+    swBtn(d.id, 'docDelQ', 'Delete', 'del', 'var(--rose)')
+  ], pay ? { act: 'docPayQ', label: 'Record payment' } : null);
+}
+function clientSwipe(c, row, un) {
+  const due = S.entries.some((e) => e.clientId === c.id && ['Unbilled', 'Invoiced'].includes(e.status) && +e.amount > 0);
+  return swipeWrap(c.id, row, [
+    swBtn(c.id, 'cLogQ', 'Log', 'plus', 'var(--accent)'),
+    un ? swBtn(c.id, 'genInvoice', 'Invoice', 'inv', 'var(--info)') : '',
+    due ? swBtn(c.id, 'cPayQ', 'Received', 'money', 'var(--success)') : '',
+    swBtn(c.id, 'editClient', 'Edit', 'edit', 'var(--ink-muted)')
+  ], { act: 'cLogQ', label: 'Log work' });
+}
 let sw = null, swiped = false, swOpen = null;
 const swClose = () => { if (!swOpen) return; const r = $(':scope > .row', swOpen); if (r) r.style.transform = ''; swOpen.classList.remove('open'); swOpen = null; };
 document.addEventListener('pointerdown', (e) => {
@@ -1344,7 +1362,7 @@ const swEnd = () => {
     const wrap = r.parentElement; const id = wrap.dataset.swe;
     if (dx < -Math.min(70, W / 2)) { r.style.transform = `translateX(${-W}px)`; wrap.classList.add('open'); swOpen = wrap; localStorage.setItem(LS_SWIPED + '.e', '1'); navigator.vibrate?.(8); return; }
     r.style.transform = '';
-    if (dx > 90) { navigator.vibrate?.(10); const en = S.entries.find((x) => x.id === id); setTimeout(() => { if (en) markPaidSheet([en]); }, 200); }
+    if (dx > 90 && wrap.dataset.swr) { navigator.vibrate?.(10); const act = wrap.dataset.swr; setTimeout(() => ACTIONS[act]?.({ id }), 200); }
     return;
   }
   r.style.transform = '';
@@ -1620,6 +1638,30 @@ function boardOverview(k) {
 }
 
 /* one client or project: totals + hide / package / see entries */
+function sliceEntries(kind, key) {
+  const pred = kind === 'client' ? (e) => e.clientId === key : (e) => projKey(e.clientId, e.project || '(no project)') === key;
+  const es = S.entries.filter(pred).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+  return es.length ? `<div class="flex items-end justify-between mt-5 mb-2"><div class="lbl">Entries</div><div class="text-[12px] mute">tap to open · swipe for more</div></div><div class="card overflow-hidden">${es.slice(0, 12).map((e) => entryRow(e, kind !== 'client', true)).join('')}</div>${es.length > 12 ? `<button class="btn btn-ghost btn-sm mt-1" data-x="see">All ${es.length} in the Ledger →</button>` : ''}` : '';
+}
+function advanceBox(c) {
+  const cr = creditOf(c); if (cr < 0.5) return '';
+  const un = S.entries.some((e) => e.clientId === c.id && e.status === 'Unbilled' && +e.amount > 0) || allDocs('invoice').some((d) => d.clientId === c.id && canSwipePay(d));
+  return `<div class="card p-3 mt-4" style="border-color:color-mix(in srgb,var(--success) 45%,var(--border))"><div class="flex justify-between items-center"><span class="font-semibold">Advance held</span><b class="num" style="color:var(--success)">${inr(cr)}</b></div>
+    <div class="text-[12.5px] mute mt-1">Paid ahead — used automatically on their next work.</div>
+    <div class="flex gap-2 mt-2">${un ? `<button class="btn btn-sm btn-emerald flex-1" data-adv="use" data-id="${c.id}">Use on what’s due</button>` : ''}<button class="btn btn-sm flex-1" data-adv="clear" data-id="${c.id}">Refunded / clear</button></div></div>`;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-adv]'); if (!b) return; const c = client(b.dataset.id); if (!c) return; const cr = creditOf(c);
+  if (b.dataset.adv === 'use') {
+    const plan = paymentPlan(c.id, '', cr); if (!plan.take.length) return toast('Nothing due right now.', { kind: 'info' });
+    const P = { c, proj: '', plan: { ...plan, extra: 0 }, date: todayISO(), mode: 'Advance' }; const before = { ...c };
+    const undo = applyPayment(P); const ops = []; creditOp(ops, c.id, -plan.paid, 'Used on dues'); commit(ops);
+    toast(`Used <b class="num">${inr(plan.paid)}</b> of the advance<br><span class="mute">${planLines({ ...plan, extra: 0 }).replace(/<br>/g, ' · ')}</span>`, { timeout: 7000, actions: [{ label: 'Undo', fn: () => { undo(); commit([{ col: 'clients', obj: before }]); } }] });
+  } else if (await confirmSheet('Clear the advance?', `${esc(c.name)}’s advance of <b class="num">${inr(cr)}</b> goes to ₹0 — use this if you refunded it.`, 'Clear advance', true)) {
+    const before = { ...c }; const ops = []; creditOp(ops, c.id, -cr, 'Refunded / cleared'); commit(ops);
+    toast('Advance cleared.', { actions: [{ label: 'Undo', fn: () => commit([{ col: 'clients', obj: before }]) }] });
+  }
+});
 function openSlice(kind, key) {
   const B = S.board; const r = periodRange(B.range, B.from, B.to);
   const pred = kind === 'client' ? (e) => e.clientId === key : (e) => projKey(e.clientId, e.project || '(no project)') === key;
@@ -1634,7 +1676,8 @@ function openSlice(kind, key) {
     <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(P.value))}${stat('Hours', hrs(P.hours))}${stat('Unbilled', inr(P.unbilled))}${stat('Received', inr(P.received))}</div>
     <div class="lbl mt-4 mb-2">All time · everything</div>
     <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(A.value))}${stat('Hours', hrs(A.hours))}${stat('Unbilled', inr(A.unbilled))}${stat('Invoiced · unpaid', inr(sum(S.entries.filter((e) => pred(e) && e.status === 'Invoiced'), (e) => e.amount)))}</div>
-    ${(() => { const es = S.entries.filter(pred).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0)); return es.length ? `<div class="flex items-end justify-between mt-5 mb-2"><div class="lbl">Entries</div><div class="text-[12px] mute">tap to open · swipe for more</div></div><div class="card overflow-hidden">${es.slice(0, 12).map((e) => entryRow(e, kind !== 'client', true)).join('')}</div>${es.length > 12 ? `<button class="btn btn-ghost btn-sm mt-1" data-x="see">All ${es.length} in the Ledger →</button>` : ''}` : ''; })()}
+    ${kind === 'client' && c ? `<div data-sladv="${c.id}">${advanceBox(c)}</div>` : ''}
+    <div data-slent="1" data-k="${kind}" data-key="${esc(key)}">${sliceEntries(kind, key)}</div>
     <div class="space-y-2 mt-5">
       ${kind === 'project' ? `<button class="btn btn-amber w-full" data-x="proj">Project billing & invoice</button>` : ''}
       <button class="btn w-full" data-x="see">See ${A.count} entries in the Ledger</button>
@@ -1864,7 +1907,12 @@ const PATTERNS = [
   { k: 'later', label: 'Note for later', tpl: 'later: soundcheck 9am to 1pm', why: 'No client yet — finish it from the Board.' }
 ];
 const shapesKey = () => `studiolog.shapes.${S.profile || 'local'}`;
-const loadShapes = () => { try { return JSON.parse(localStorage.getItem(shapesKey()) || '{}') || {}; } catch { return {}; } };
+const loadShapes = () => {
+  let loc = {}; try { loc = JSON.parse(localStorage.getItem(shapesKey()) || '{}') || {}; } catch {}
+  const cloud = S.settings.shapes || {}; const out = { ...loc };
+  Object.entries(cloud).forEach(([k, o]) => { if (!out[k] || (o.n || 0) > (out[k].n || 0) || ((o.n || 0) === (out[k].n || 0) && (o.t || 0) > (out[k].t || 0))) out[k] = o; });
+  return out;
+};
 function shapeOf(text, p) {
   if (/^\s*(?:quote|quotation|estimate)\b/i.test(text)) return 'quote';
   if (p.payment) return p.project || p.description ? 'payProject' : p.amount == null ? 'paymentAll' : 'payment';
@@ -1888,6 +1936,8 @@ function learnShape(text) {
     if (p.project && p.project.length > 1) t = t.replace(new RegExp(escRx(p.project), 'i'), '{p}');
     const all = loadShapes(); const o = all[k] || { n: 0 }; all[k] = { n: o.n + 1, t: Date.now(), text: t.slice(0, 120), c: c ? (c.aliases?.[0] || c.name) : o.c, p: p.project || o.p };
     localStorage.setItem(shapesKey(), JSON.stringify(all));
+    // synced with the profile (so phone, iPad and Mac learn together) — first use of a pattern, then every 3rd
+    if (all[k].n === 1 || all[k].n % 3 === 0 || !S.settings.shapes) putSettings((st) => { st.shapes = all; });
   } catch {}
 }
 function patternFill(tpl, mine) {
@@ -2956,6 +3006,8 @@ function render(force) {
   { const ap = activeProfile(); $('#bizName').innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${ap.color};display:inline-block"></span>${esc(ap.name)}<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`; $('#appHeader').style.borderTopColor = profilesList().length > 1 ? ap.color : 'transparent'; }
   maybeOnboard();
   renderSync();
+  $$('#sheets [data-slent]').forEach((el) => { el.innerHTML = sliceEntries(el.dataset.k, el.dataset.key); });
+  $$('#sheets [data-sladv]').forEach((el) => { const c = client(el.dataset.sladv); el.innerHTML = c ? advanceBox(c) : ''; });
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (S.dirty) render(); }, 60));
 
@@ -2991,16 +3043,20 @@ function entrySub(e) {
 }
 const canPayE = (e) => ['Unbilled', 'Invoiced'].includes(e.status) && e.clientId && +e.amount > 0;
 // actions revealed by swiping an entry left (and swiping right marks it paid)
+const SW_IC = { paid: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', inv: '<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  share: '<path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0"/>', plus: '<path d="M12 5v14M5 12h14"/>', money: '<path d="M3 7h18v10H3zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/>' };
+const swBtn = (id, act, label, ic, bg, extra = '') => `<button type="button" class="swa" data-act="${act}" data-id="${id}" ${extra} style="background:${bg}" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SW_IC[ic]}</svg>${label}</button>`;
+// any row: swipe left shows the buttons, swipe right runs the first action (when given)
+const swipeWrap = (id, row, acts, right) => `<div class="sw swe" data-swe="${id}"${right ? ` data-swr="${right.act}"` : ''}>${right ? `<span class="swl" aria-hidden="true">${right.label}</span>` : ''}<span class="swacts">${acts.filter(Boolean).join('')}</span>${row}</div>`;
 function entrySwipe(e, row) {
-  const IC = { paid: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', inv: '<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
-  const b = (act, label, ic, bg) => `<button type="button" class="swa" data-act="${act}" data-id="${e.id}" style="background:${bg}" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[ic]}</svg>${label}</button>`;
+  const b = (act, label, ic, bg) => swBtn(e.id, act, label, ic, bg);
   const acts = [
     canPayE(e) ? b('ePaidQ', 'Paid', 'paid', 'var(--success)') : '',
     e.status === 'Invoiced' && e.invoiceId ? b('eInvQ', 'Invoice', 'inv', 'var(--info)') : e.status === 'Unbilled' && e.clientId && +e.amount > 0 ? b('eInvQ', 'Invoice', 'inv', 'var(--info)') : '',
     b('editEntry', 'Edit', 'edit', 'var(--ink-muted)'),
     b('eDelQ', 'Delete', 'del', 'var(--rose)')
-  ].join('');
-  return `<div class="sw swe" data-swe="${e.id}">${canPayE(e) ? '<span class="swl" aria-hidden="true">Mark paid</span>' : ''}<span class="swacts">${acts}</span>${row}</div>`;
+  ];
+  return swipeWrap(e.id, row, acts, canPayE(e) ? { act: 'ePaidQ', label: 'Mark paid' } : null);
 }
 function entryRow(e, showClient = true, showDate = false) {
   const why = hiddenWhy(e); const pk = pkgOf(e.pkg); const selOn = S.sel && S.view === 'ledger'; const picked = selOn && S.sel.has(e.id);
@@ -3128,14 +3184,14 @@ const VIEWS = {
         const es = S.entries.filter((e) => e.clientId === c.id);
         const un = sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount);
         const billed = sum(es.filter(BILLED), (e) => e.amount);
-        return `<button class="row" data-act="editClient" data-id="${c.id}" data-s="${esc([c.name, ...(c.aliases || []), c.gstin || '', c.phone || ''].join(' ').toLowerCase())}">
+        return clientSwipe(c, `<button class="row" data-act="editClient" data-id="${c.id}" data-s="${esc([c.name, ...(c.aliases || []), c.gstin || '', c.phone || ''].join(' ').toLowerCase())}">
           <span class="tag tag-session num" style="width:36px;height:36px;font-size:12px">${esc((c.aliases?.[0] || c.name).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3).toUpperCase())}</span>
           <span class="flex-1 min-w-0">
             <span class="block font-semibold truncate">${esc(c.name)}${c.aliases?.length ? ` <span class="mute font-normal text-[12px]">(${esc(c.aliases.join(', '))})</span>` : ''}</span>
-            <span class="block text-[12px] mute mt-0.5 num">${inr(rateFor(c))}/hr${c.rateAuto ? ' (default)' : ''} · billed ${inr(billed)}</span>
+            <span class="block text-[12px] mute mt-0.5 num">${inr(rateFor(c))}/hr${c.rateAuto ? ' (default)' : ''} · billed ${inr(billed)}${creditOf(c) > 0.5 ? ` · <span style="color:var(--success)">advance ${inr(creditOf(c))}</span>` : ''}</span>
           </span>
           <span class="text-right flex-none">${un ? `<span class="block num font-semibold" style="color:var(--amber)">${inr(un)}</span><span class="text-[12px] mute">unbilled</span>` : `<span class="text-[12px] mute">clear</span>`}</span>
-        </button>`;
+        </button>`, un);
       }).join('')}</div>${noMatch()}
       ${hid.length ? `<details class="mt-5"><summary class="lbl px-1 py-3" style="cursor:pointer">Hidden clients (${hid.length}) ▾</summary><div class="card overflow-hidden">${hid.map((c) => `<button class="row row-out" data-act="editClient" data-id="${c.id}" data-s="${esc(c.name.toLowerCase())}"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(c.name)}</span><span class="block text-[12px] mute">Not counted on the Board · tap to show again</span></span></button>`).join('')}</div></details>` : ''}` : `
         <div class="card p-5 text-sm">
@@ -3322,7 +3378,7 @@ function paymentPlan(clientId, project, amount) {
     if (left <= 0.5) break;
     if (u.kind === 'inv') { const pay = round2(Math.min(left, u.value)); take.push({ ...u, pay, whole: pay >= u.value - 0.5 }); left = round2(left - pay); }
     else if (u.value <= left + 0.5) { take.push({ ...u, pay: u.value, whole: true }); left = round2(left - u.value); }
-    else break;
+    else { take.push({ ...u, pay: round2(left), whole: false }); left = 0; break; }
   }
   const paid = round2(sum(take, (u) => u.pay));
   return { take, due, paid, extra: amount == null ? 0 : round2(+amount - paid), total: amount == null ? due : +amount };
@@ -3341,10 +3397,40 @@ function paymentFor(p) {
   if (proj && !plan.take.length) { const all = paymentPlan(c.id, '', p.amount); if (all.take.length) { note = `Nothing due on ${esc(proj)} — applied to ${esc(c.name)}’s other dues.`; plan = all; proj = ''; } }
   return { c, proj, plan, note, date: p.dateSet ? (p.date > todayISO() ? todayISO() : p.date) : todayISO(), mode: p.paid?.mode || '' };
 }
+/* part payment on work that isn't invoiced: split the entry into a paid piece and an unbilled rest (hours shared out) */
+function splitPaidOps(e, pay, date, mode, note) {
+  const f = Math.max(0, Math.min(1, pay / (+e.amount || 1)));
+  const piece = { ...e, id: newId(), amount: round2(pay), hours: round2((+e.hours || 0) * f), discount: 0, status: 'Settled', settledAt: date, paidMode: mode, invoiceId: null, splitOf: e.id, description: [e.description, note || 'part payment'].filter(Boolean).join(' · ') };
+  if (e.qty) piece.qty = round2(e.qty * f);
+  delete piece.createdAt; delete piece.updatedAt;
+  const rest = { ...e, amount: round2(e.amount - pay), hours: round2((+e.hours || 0) - piece.hours), partPaid: round2((+e.partPaid || 0) + pay) };
+  if (e.qty) rest.qty = round2(e.qty - piece.qty);
+  return [{ col: 'entries', obj: rest }, { col: 'entries', obj: piece }];
+}
+// advance money a client paid ahead: kept on the client, used on their next work
+const creditOf = (c) => round2(+c?.credit || 0);
+function creditOp(ops, clientId, delta, note) {
+  const i = ops.findIndex((o) => o.col === 'clients' && o.obj?.id === clientId);
+  const c = i >= 0 ? ops[i].obj : client(clientId); if (!c) return null;
+  const obj = { ...c, credit: Math.max(0, round2(creditOf(c) + delta)), creditLog: [...(c.creditLog || []), { id: newId(), date: todayISO(), amount: round2(delta), note }].slice(-60) };
+  if (i >= 0) ops[i] = { col: 'clients', obj }; else ops.push({ col: 'clients', obj });
+  return obj;
+}
+function applyCredit(ops, e) {
+  const i = ops.findIndex((o) => o.col === 'clients' && o.obj?.id === e.clientId);
+  const c = i >= 0 ? ops[i].obj : client(e.clientId); const cr = creditOf(c);
+  if (!c || cr < 0.5 || e.status !== 'Unbilled' || !(+e.amount > 0) || e.date > todayISO()) return null;
+  const before = { ...(client(e.clientId) || c) }; const use = round2(Math.min(cr, e.amount)); let pieceId = null;
+  if (use >= e.amount - 0.5) Object.assign(e, { status: 'Settled', settledAt: e.date, paidMode: 'Advance' });
+  else { const [rest, piece] = splitPaidOps(e, use, e.date, 'Advance', 'paid from advance'); Object.assign(e, rest.obj); ops.push(piece); pieceId = piece.obj.id; }
+  creditOp(ops, c.id, -use, `Used on work of ${fmtDate(e.date)}`);
+  return { note: `<b class="num">${inr(use)}</b> taken from ${esc(c.name)}’s advance${pieceId ? ` · <span class="num">${inr(e.amount)}</span> still unbilled` : ' — marked paid'}.`, undo: [{ col: 'clients', obj: before }, ...(pieceId ? [{ col: 'entries', id: pieceId, del: true }] : [])] };
+}
 function applyPayment(P, ref = '') {
   const { plan, date } = P; const mode = P.mode || 'UPI';
-  const keepDocs = [], keepEs = new Map(), ops = [];
+  const keepDocs = [], keepEs = new Map(), ops = [], made = [];
   const keepE = (x) => { if (!keepEs.has(x.id)) keepEs.set(x.id, { ...x }); };
+  const keepC = { ...P.c };
   plan.take.forEach((u) => {
     if (u.kind === 'inv') {
       const raw = rawDoc(u.d.id) || clean(u.d); keepDocs.push(JSON.parse(JSON.stringify(raw)));
@@ -3352,15 +3438,19 @@ function applyPayment(P, ref = '') {
       const nd = clean(raw); nd.payments = [...(nd.payments || []), { id: newId(), date, amount: u.pay, mode, ref, note: 'Quick log' + (P.proj ? ' · ' + P.proj : '') }];
       saveDocRaw(nd);
       if (!u.full && u.whole) u.es.forEach((x) => ops.push({ col: 'entries', obj: { ...(S.entries.find((y) => y.id === x.id) || x), status: 'Settled', settledAt: date, paidMode: mode } }));
-    } else u.es.forEach((x) => { keepE(x); ops.push({ col: 'entries', obj: { ...x, status: 'Settled', settledAt: date, paidMode: mode } }); });
+    } else u.es.forEach((x) => { keepE(x);
+      if (u.whole) ops.push({ col: 'entries', obj: { ...x, status: 'Settled', settledAt: date, paidMode: mode } });
+      else { const sp = splitPaidOps(x, u.pay, date, mode); ops.push(...sp); made.push(sp[1].obj.id); } });
   });
+  if (plan.extra > 0.5) creditOp(ops, P.c.id, plan.extra, `Advance · ${mode}${ref ? ' · ' + ref : ''}`);
   if (ops.length) commit(ops);
-  return () => commit([...keepDocs.map((d) => ({ col: 'invoices', obj: d })), ...[...keepEs.values()].map((x) => ({ col: 'entries', obj: x }))]);
+  return () => commit([...keepDocs.map((d) => ({ col: 'invoices', obj: d })), ...[...keepEs.values()].map((x) => ({ col: 'entries', obj: x })), ...made.map((id) => ({ col: 'entries', id, del: true })), ...(plan.extra > 0.5 ? [{ col: 'clients', obj: keepC }] : [])]);
 }
 const planLines = (plan) => {
   const inv = plan.take.filter((u) => u.kind === 'inv'); const es = plan.take.filter((u) => u.kind === 'entry');
   return [...inv.map((u) => `<span class="num">${esc(u.d.number)}</span> · <span class="num">${inr(u.pay)}</span>${u.whole ? '' : ' <span class="mute font-normal">part</span>'}`),
-    es.length ? `${es.length} unbilled entr${es.length === 1 ? 'y' : 'ies'} · <span class="num">${inr(sum(es, (u) => u.pay))}</span>` : ''].filter(Boolean).join('<br>');
+    es.length ? `${es.length} unbilled entr${es.length === 1 ? 'y' : 'ies'} · <span class="num">${inr(sum(es, (u) => u.pay))}</span>${es.some((u) => !u.whole) ? ' <span class="mute font-normal">(last one in part)</span>' : ''}` : '',
+    plan.extra > 0.5 ? `Advance · <span class="num">${inr(plan.extra)}</span>` : ''].filter(Boolean).join('<br>');
 };
 function describePayment(p) {
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
@@ -3370,22 +3460,15 @@ function describePayment(p) {
   return `<div class="pv"><div class="pvh">${esc(fmtDate(P.date, true))} · <b>Payment received</b>${P.mode ? ' · ' + esc(P.mode) : ''}</div><dl>
     ${row('Client', esc(P.c.name))}${row('Project', esc(P.proj))}${row('Due now', `<span class="num">${inr(plan.due)}</span>`)}${row('Pays', planLines(plan) || '<span class="warn">nothing due</span>')}</dl>
     <div class="pvt"><span>Received</span><b class="num">${inr(plan.total)}</b></div>
-    ${P.note ? `<div class="pvn">${P.note}</div>` : ''}${plan.extra > 0.5 ? `<div class="pvn">${plan.take.length ? `${inr(plan.extra)} more than what’s due — the extra isn’t recorded.` : `Nothing is due — ${inr(plan.extra)} logs as a paid entry.`}</div>` : ''}${!P.mode ? '<div class="pvn">Mode: UPI — add “cash”, “bank” or “cheque” to change.</div>' : ''}</div>`;
+    ${P.note ? `<div class="pvn">${P.note}</div>` : ''}${plan.extra > 0.5 ? `<div class="pvn">${plan.take.length ? `${inr(plan.extra)} more than what’s due` : 'Nothing is due'} — kept as ${esc(P.c.name)}’s advance and used on their next work.</div>` : ''}${creditOf(P.c) > 0.5 ? `<div class="pvn">Advance already held: ${inr(creditOf(P.c))}</div>` : ''}${!P.mode ? '<div class="pvn">Mode: UPI — add “cash”, “bank” or “cheque” to change.</div>' : ''}</div>`;
 }
 function quickPayment(text, p) {
   const P = paymentFor(p);
   if (!P.c) { toast(p.newClientName ? `<b>${esc(p.newClientName)}</b> isn’t a client yet — log their work first.` : 'Which client paid? e.g. <b>Asha received ₹5,000 by UPI</b>', { kind: 'warn' }); return false; }
   const { plan } = P;
-  if (!plan.take.length) {
-    if (p.amount == null) { toast(`Nothing due from <b>${esc(P.c.name)}</b>.`, { kind: 'info' }); return true; }
-    // nothing open → keep the money as a paid entry so it's not lost
-    const e = { id: newId(), type: 'flat', date: P.date, clientId: P.c.id, status: 'Settled', settledAt: P.date, paidMode: P.mode || 'UPI', invoiceId: null, project: P.proj || p.project || '', task: '', hours: 0, rate: 0, amount: round2(p.amount), description: p.description && !P.proj ? p.description.charAt(0).toUpperCase() + p.description.slice(1) : 'Payment received', source: text };
-    commit([{ col: 'entries', obj: e }]);
-    toast(`Nothing was due from <b>${esc(P.c.name)}</b> — logged <b class="num">${inr(e.amount)}</b> as a paid entry.`, { timeout: 7000, actions: [{ label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === e.id) || e) }, { label: 'Undo', fn: () => commit([{ col: 'entries', id: e.id, del: true }]) }] });
-    return true;
-  }
+  if (!plan.take.length && p.amount == null) { toast(`Nothing due from <b>${esc(P.c.name)}</b>.${creditOf(P.c) > 0.5 ? ` They have <b class="num">${inr(creditOf(P.c))}</b> advance.` : ''}`, { kind: 'info' }); return true; }
   const undo = applyPayment(P);
-  toast(`Payment <b class="num">${inr(plan.paid)}</b> from ${esc(P.c.name)}${P.mode ? ' · ' + esc(P.mode) : ''}<br><span class="mute">${planLines(plan).replace(/<br>/g, ' · ')}${plan.extra > 0.5 ? ` · ${inr(plan.extra)} extra not recorded` : ''}</span>`, { timeout: 8000, actions: [{ label: 'Undo', fn: () => { undo(); toast('Payment removed.', { kind: 'info', timeout: 2500 }); } }] });
+  toast(`Payment <b class="num">${inr(plan.total)}</b> from ${esc(P.c.name)}${P.mode ? ' · ' + esc(P.mode) : ''}<br><span class="mute">${plan.take.length ? planLines(plan).replace(/<br>/g, ' · ') : `Nothing was due — kept as advance, used on their next work.`}</span>`, { timeout: 8000, actions: [{ label: 'Undo', fn: () => { undo(); toast('Payment removed.', { kind: 'info', timeout: 2500 }); } }] });
   return true;
 }
 
@@ -3420,7 +3503,9 @@ function describe(p) {
   return `<div class="pv"><div class="pvh">${when} · ${TYPE_LABEL[p.type]}</div><dl>${row('Client', clientTxt)}${row('For', esc(p.description || p.project))}${paidRow(p)}</dl>
     <div class="pvt"><span>Amount</span><b class="num">${inr(p.amount)}</b></div></div>`;
 }
-function paidRow(p) { if (!p.paid || p.date > todayISO()) return ''; return `<dt>Payment</dt><dd><b style="color:var(--success)">Paid</b>${p.paid.mode ? ' · ' + esc(p.paid.mode) : ''} <span class="mute font-normal">· logs as Settled</span></dd>`; }
+function paidRow(p) {
+  const c = client(p.clientId); if (!p.paid && c && creditOf(c) > 0.5 && p.date <= todayISO() && !isLater(p)) return `<dt>Advance</dt><dd><b style="color:var(--success)">${inr(creditOf(c))}</b> <span class="mute font-normal">held · used on this</span></dd>`;
+  if (!p.paid || p.date > todayISO()) return ''; return `<dt>Payment</dt><dd><b style="color:var(--success)">Paid</b>${p.paid.mode ? ' · ' + esc(p.paid.mode) : ''} <span class="mute font-normal">· logs as Settled</span></dd>`; }
 const qGrow = () => { const q = $('#qInput'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight + 2, 150) + 'px'; };
 $('#qInput').addEventListener('keydown', (e) => {
   // hardware keyboard: Enter logs, Shift+Enter adds a line. Phone keyboards: Return adds a line, ↑ logs.
@@ -3491,7 +3576,9 @@ function quickLog(text) {
   if (makeDeal) { e.dealFor = projKey(c.id, e.project); e.dealBalance = true; if (!/project fee/i.test(e.description)) e.description = `Project fee — ${e.project}`; }
   const twinE = S.entries.find((x) => x.id !== e.id && x.clientId === e.clientId && x.date === e.date && x.type === e.type && round2(x.hours || 0) === round2(e.hours || 0) && (x.task || '') === (e.task || '') && round2(x.amount || 0) === round2(e.amount || 0));
   ops.push({ col: 'entries', obj: e });
-  const rateNote = (p.rate != null ? rememberRateOps(ops, e, null) : '') + (twinE ? `${p.rate != null ? '<br>' : ''}<b style="color:var(--amber)">Same as an entry already logged for this day</b> — Undo if it’s a duplicate.` : '');
+  let rateNote = (p.rate != null ? rememberRateOps(ops, e, null) : '') + (twinE ? `${p.rate != null ? '<br>' : ''}<b style="color:var(--amber)">Same as an entry already logged for this day</b> — Undo if it’s a duplicate.` : '');
+  const cu = !future && !makeDeal ? applyCredit(ops, e) : null;
+  if (cu) rateNote += (rateNote ? '<br>' : '') + cu.note;
   commit(ops);
   if (makeDeal) { putSettings((st) => { st.projects = { ...(st.projects || {}), [e.dealFor]: { name: e.project, clientId: c.id, mode: 'deal', price: e.amount } }; }); setProjectMode(e.dealFor, 'deal', e.amount, { useEntry: e });
     toast(`<b>${esc(e.project)}</b> is a flat deal · <b class="num">${inr(e.amount)}</b><br><span class="mute">Hours you log for it are tracked, not billed again.</span>`, { timeout: 8000, actions: [{ label: 'Open project', fn: () => openProject(e.dealFor) }] }); return true; }
@@ -3501,7 +3588,7 @@ function quickLog(text) {
     timeout: 7000,
     actions: [
       { label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === e.id) || e) },
-      { label: 'Undo', fn: () => { const o = [{ col: 'entries', id: e.id, del: true }]; if (created) o.push({ col: 'clients', id: c.id, del: true }); commit(o); toast('Removed.', { kind: 'info', timeout: 2500 }); } }
+      { label: 'Undo', fn: () => { const o = [{ col: 'entries', id: e.id, del: true }, ...(cu?.undo || [])]; if (created) o.push({ col: 'clients', id: c.id, del: true }); commit(o); toast('Removed.', { kind: 'info', timeout: 2500 }); } }
     ]
   });
   return true;
@@ -3698,7 +3785,8 @@ function openEntryModal(entry, opts = {}) {
     ops.push({ col: 'entries', obj });
     let syncNote = '';
     if (existing?.invoiceId) { const r = obj.invoiceId ? invoiceSyncOps([obj]) : invoiceSyncOps([], [obj.id]); ops.push(...r.ops); syncNote = r.note; }
-    const rateNote = rememberRateOps(ops, obj, existing);
+    let rateNote = rememberRateOps(ops, obj, existing);
+    const cu = !existing ? applyCredit(ops, obj) : null; if (cu) rateNote += (rateNote ? '<br>' : '') + cu.note;
     commit(ops); closeSheet(w);
     if (payLater) { setTimeout(() => markPaidSheet([S.entries.find((x) => x.id === obj.id) || obj]), 80); return; }
     toast((promoted ? `Moved to Unbilled · <b class="num">${inr(obj.amount)}</b>` : existing ? 'Saved.' : `Added · <b class="num">${inr(obj.amount)}</b>`) + (syncNote ? `<br><span class="mute">Invoice: ${esc(syncNote)}</span>` : '') + (rateNote ? `<br><span class="mute">${rateNote}</span>` : ''), { timeout: syncNote || rateNote ? 6000 : 2500 });
@@ -4888,10 +4976,12 @@ function markPaidSheet(list, after) {
       ${groups.map((g, i) => `<div class="card p-3"><div class="flex justify-between gap-2"><span class="font-semibold num">${esc(g.d.number)}</span><span class="text-[12px] mute">${g.all ? (g.es.length === 1 ? 'its last unpaid entry' : `all ${g.es.length} unpaid entries`) : `${g.es.length} of its ${g.open} unpaid entries`}</span></div>
         <div class="text-[12.5px] mute mt-1">${g.all ? 'Pays the invoice balance' : 'Pays this share of the invoice'}${g.d.totals.gst ? ' (GST included)' : ''} — recorded as a payment on the invoice.</div>
         <div class="mt-2"><label class="fl">Amount ₹</label><input class="inp num" type="number" inputmode="decimal" data-gi="${i}" value="${g.share}"></div></div>`).join('')}
-      ${direct.length ? `<div class="card p-3"><div class="flex justify-between"><span class="font-semibold">Not invoiced</span><span class="num font-semibold">${inr(sum(direct, (x) => x.amount))}</span></div><div class="text-[12.5px] mute mt-1">${direct.length} entr${direct.length === 1 ? 'y' : 'ies'} marked paid directly.</div></div>` : ''}
+      ${direct.length ? `<div class="card p-3"><div class="flex justify-between"><span class="font-semibold">Not invoiced</span><span class="num font-semibold">${inr(sum(direct, (x) => x.amount))}</span></div><div class="text-[12.5px] mute mt-1">${direct.length} entr${direct.length === 1 ? 'y' : 'ies'} · less = part payment (the rest stays unbilled)${new Set(direct.map((x) => x.clientId)).size === 1 ? ' · more = kept as advance' : ''}.</div>
+        <div class="mt-2"><label class="fl">Amount received ₹</label><input class="inp num" type="number" inputmode="decimal" id="mpDir" value="${round2(sum(direct, (x) => x.amount))}"></div></div>` : ''}
       <button class="btn btn-emerald w-full" id="mpGo">Mark paid · ${inr(sum(groups, (g) => g.share) + sum(direct, (x) => x.amount))}</button>
     </div>`);
   $('#mpMode', w).onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $$('#mpMode [data-m]', w).forEach((x) => x.classList.toggle('on', x === b)); };
+  w.addEventListener('input', () => { const t = sum($$('[data-gi]', w), (x) => toNum(x.value)) + ($('#mpDir', w) ? toNum($('#mpDir', w).value) : 0); $('#mpGo', w).textContent = `Mark paid · ${inr(t)}`; });
   $('#mpGo', w).onclick = () => {
     const date = $('#mpDate', w).value || todayISO(); const ref = $('#mpRef', w).value.trim();
     const keep = { es: S.entries.filter((x) => es.some((y) => y.id === x.id) || groups.some((g) => x.invoiceId === g.d.id)).map((x) => ({ ...x })), docs: groups.map((g) => ({ ...(rawDoc(g.d.id) || clean(g.d)) })) };
@@ -4901,9 +4991,19 @@ function markPaidSheet(list, after) {
       saveDocRaw(nd);
       if (!g.all) commit(g.es.map((x) => ({ col: 'entries', obj: { ...(S.entries.find((y) => y.id === x.id) || x), status: 'Settled', settledAt: date, paidMode: mode } })));
     });
-    if (direct.length) commit(direct.map((x) => ({ col: 'entries', obj: { ...x, status: 'Settled', settledAt: date, paidMode: mode, paidRef: ref || undefined } })));
+    const made = []; let keepC = null;
+    if (direct.length) {
+      let left = round2(toNum($('#mpDir', w)?.value ?? sum(direct, (x) => x.amount))); const ops = [];
+      [...direct].sort((a, b) => a.date.localeCompare(b.date)).forEach((x) => {
+        if (left >= x.amount - 0.5) { ops.push({ col: 'entries', obj: { ...x, status: 'Settled', settledAt: date, paidMode: mode, paidRef: ref || undefined } }); left = round2(left - x.amount); }
+        else if (left > 0.5) { const sp = splitPaidOps(x, left, date, mode); ops.push(...sp); made.push(sp[1].obj.id); left = 0; }
+      });
+      const cids = [...new Set(direct.map((x) => x.clientId))];
+      if (left > 0.5 && cids.length === 1) { keepC = { ...client(cids[0]) }; creditOp(ops, cids[0], left, `Advance · ${mode}${ref ? ' · ' + ref : ''}`); }
+      if (ops.length) commit(ops);
+    }
     closeSheet(w); after?.();
-    toast(`Marked paid · ${es.length} entr${es.length === 1 ? 'y' : 'ies'}${groups.length ? `<br><span class="mute">Payment recorded on ${groups.map((g) => esc(g.d.number)).join(', ')}</span>` : ''}`, { timeout: 7000, actions: [{ label: 'Undo', fn: () => commit([...keep.docs.map((d) => ({ col: 'invoices', obj: d })), ...keep.es.map((x) => ({ col: 'entries', obj: x }))]) }] });
+    toast(`Marked paid · ${es.length} entr${es.length === 1 ? 'y' : 'ies'}${groups.length ? `<br><span class="mute">Payment recorded on ${groups.map((g) => esc(g.d.number)).join(', ')}</span>` : ''}`, { timeout: 7000, actions: [{ label: 'Undo', fn: () => commit([...keep.docs.map((d) => ({ col: 'invoices', obj: d })), ...keep.es.map((x) => ({ col: 'entries', obj: x })), ...made.map((id) => ({ col: 'entries', id, del: true })), ...(keepC ? [{ col: 'clients', obj: keepC }] : [])]) }] });
   };
 }
 function openPayment(doc, parent) {
@@ -5013,14 +5113,14 @@ VIEWS.invoices = function () {
     ${type === 'invoice' ? `<div class="grid grid-cols-2 gap-2.5 mt-3">${kpi('Outstanding', inr(sum(open, (d) => d.totals.outstanding)), `${open.length} unpaid${open.filter((d) => docStatus(d) === 'overdue').length ? ` · <span style="color:var(--rose)">${open.filter((d) => docStatus(d) === 'overdue').length} overdue</span>` : ''}`, 'var(--sky)')}${kpi('Next number', `<span class="text-[16px]">${esc(nextNumber('invoice').number)}</span>`, 'auto-increments per FY', 'var(--amber)')}</div>` : ''}
     <div class="flex gap-2 mt-3"><button class="btn btn-amber flex-1" data-act="newDoc" data-v="${type}">+ New ${DOC_LABEL[type].toLowerCase()}</button><button class="btn" data-act="exportRegister">Export .xlsx</button></div>
     <div class="hscroll mt-3">${filters.map(([v, l]) => `<button class="chip ${flt === v ? 'on' : ''}" data-act="invFilter" data-v="${v}">${l}</button>`).join('')}</div>
-    ${type === 'invoice' && list.some(canSwipePay) && !localStorage.getItem(LS_SWIPED) ? '<div class="text-[13px] mute mt-3 px-1">Tip: swipe an unpaid invoice left to record a payment.</div>' : ''}
+    ${type === 'invoice' && list.some(canSwipePay) && !localStorage.getItem(LS_SWIPED) ? '<div class="text-[13px] mute mt-3 px-1">Tip: swipe an invoice left for Payment · Share · Remind · Delete, or right to record a payment.</div>' : ''}
     ${docs.length > 12 ? `<div class="mt-3">${searchField('invoices', 'Search number or client')}</div>` : ''}
-    <div class="card overflow-hidden mt-3 ${list.length > 1 ? 'rows2' : ''}">${list.length ? list.map((d) => `${type === 'invoice' && canSwipePay(d) ? `<div class="sw" data-swpay="${d.id}">` : ''}
+    <div class="card overflow-hidden mt-3 ${list.length > 1 ? 'rows2' : ''}">${list.length ? list.map((d) => docSwipe(d, `
       <button class="row" data-act="openInvoice" data-id="${d.id}" data-s="${esc([d.number, d.client.name, d.projectName, STATUS_LABEL[docStatus(d)]].join(' ').toLowerCase())}">
         <span class="flex-1 min-w-0"><span class="block num text-[13.5px] font-semibold">${esc(d.number || 'Draft')}</span>
         <span class="block text-[12.5px] mute truncate mt-0.5">${esc(d.client.name)} · ${fmtDate(d.date)}${d.dueDate && type === 'invoice' && d.totals.outstanding > 0.5 ? ' · due ' + fmtDate(d.dueDate) : ''}</span></span>
         <span class="flex flex-col items-end gap-1.5"><span class="num font-semibold">${inr(d.totals.total)}</span>${docPill(d)}</span>
-      </button>${type === 'invoice' && canSwipePay(d) ? '<span class="swbg" aria-hidden="true">Record payment</span></div>' : ''}`).join('') : emptyState('M6 3h9l4 4v14H6zM9 12h7M9 16h7', flt === 'all' ? `No ${DOC_LABEL[type].toLowerCase()}s yet.` : 'Nothing with this status.', flt === 'all' ? `<button class="btn btn-amber mt-4" data-act="newDoc" data-v="${type}">+ New ${DOC_LABEL[type].toLowerCase()}</button>` : '')}</div>${noMatch()}`;
+      </button>`)).join('') : emptyState('M6 3h9l4 4v14H6zM9 12h7M9 16h7', flt === 'all' ? `No ${DOC_LABEL[type].toLowerCase()}s yet.` : 'Nothing with this status.', flt === 'all' ? `<button class="btn btn-amber mt-4" data-act="newDoc" data-v="${type}">+ New ${DOC_LABEL[type].toLowerCase()}</button>` : '')}</div>${noMatch()}`;
 };
 
 /* ---------- Reports tab ---------- */
@@ -5583,7 +5683,7 @@ const ACTIONS = {
   fileKind: (d) => { S.fileKind = d.v; S.anim = 'list'; render(true); },
   fileZip: () => downloadAllFiles(),
   templates: () => openTemplates(),
-  remindDoc: (d) => remindNow(d.id),
+  remindDoc: (d) => { swClose(); remindNow(d.id); },
   backupNow: () => backupNow(),
   backupLater: () => { localStorage.setItem(bkKey('snooze'), isoDate(addDays(new Date(), 7))); render(true); },
   allUnpaid: () => { S.docType = 'invoice'; S.invFilter = 'open'; go('invoices'); },
@@ -5592,6 +5692,12 @@ const ACTIONS = {
   more: () => openMore(),
   newEntry: () => openEntryModal(),
   editEntry: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (e) openEntryModal(e); },
+  docPayQ: (d) => { swClose(); const x = allDocs('invoice').find((y) => y.id === d.id); if (x) { localStorage.setItem(LS_SWIPED, '1'); openPayment(x); } },
+  docShareQ: (d) => { swClose(); const x = allDocs().find((y) => y.id === d.id); if (x) sharePDF(x, 'share'); },
+  docEditQ: (d) => { swClose(); openDocEditor({ id: d.id }); },
+  docDelQ: (d) => { swClose(); const x = allDocs().find((y) => y.id === d.id); if (x) deleteDocFull(x); },
+  cLogQ: (d) => { swClose(); const c = client(d.id); if (c) fillQuick(`${(c.aliases?.[0] || c.name).trim()} `); },
+  cPayQ: (d) => { swClose(); const c = client(d.id); if (c) fillQuick(`${(c.aliases?.[0] || c.name).trim()} received `); },
   ePaidQ: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (e) markPaidSheet([e]); },
   eInvQ: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (!e) return;
     if (e.status === 'Invoiced' && e.invoiceId) return openDocView(e.invoiceId);
