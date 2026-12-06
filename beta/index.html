@@ -92,6 +92,8 @@
   .sh-x{white-space:nowrap;padding:4px!important} .sh-b{width:30px;height:32px;border-radius:8px;color:var(--ink-muted)} .sh-b:hover{background:var(--surface-2)} .sh-b:disabled{opacity:.3}
   .inp.is-auto{color:var(--accent-ink);font-style:italic;border-style:dashed}
   .pv{border:1px solid var(--border);background:var(--surface-2);border-radius:14px;padding:8px 12px;max-height:40vh;overflow:auto}
+  .qpat{text-align:left;padding:7px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--border);font-size:14px;min-height:44px}
+  .qpat:active{background:var(--surface-2)}
   .pv .pvh{font-size:12.5px;line-height:17px;color:var(--ink-muted);margin-bottom:4px}
   .pv dl{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:2px;margin:0}
   .pv dt{font-size:13px;line-height:20px;color:var(--ink-muted)}
@@ -177,8 +179,14 @@
   .kpi .kv{font-size:24px;line-height:28px;font-weight:700;margin-top:6px;letter-spacing:-.01em}
   .led{width:8px;height:8px;border-radius:50%;flex:none;background:var(--c)}
   .sw{position:relative;overflow:hidden}
-  .sw>.row{position:relative;z-index:1;touch-action:pan-y;transition:transform .25s var(--ease),background var(--dur-fast)}
+  .sw>.row{position:relative;z-index:1;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .25s var(--ease),background var(--dur-fast)}
   .sw>.row.moving{transition:none}
+  .swacts{position:absolute;top:0;right:0;bottom:0;display:flex;z-index:0}
+  .swa{width:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-size:11.5px;font-weight:650;letter-spacing:.01em}
+  .swa:active{filter:brightness(.9)}
+  .swl{position:absolute;inset:0;display:none;align-items:center;padding-left:22px;background:var(--success);color:var(--on-success,#fff);font-weight:700;font-size:15px;z-index:0}
+  .swe.right>.swl{display:flex} .swe.right>.swacts{display:none}
+  .swe:not(.active):not(.open)>.swacts,.swe:not(.active):not(.open)>.swl{visibility:hidden}
   .swbg{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:24px;background:var(--success);color:var(--on-success);font-weight:700;font-size:15px}
   #betaBar{display:block;text-align:center;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.04em;padding:calc(4px + var(--safe-t)) 12px 4px;background:var(--accent);color:var(--on-accent);text-decoration:none}
   #betaBar~#app #appHeader{padding-top:0!important}
@@ -474,7 +482,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.19.0';
+const APP_VERSION = '2.20.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -609,6 +617,7 @@ function starterServices(key) {
    NATURAL-LANGUAGE PARSER  (pure function — no DOM, no state)
    ===================================================================== */
 // PARSER-START
+const payMode = (w) => { w = String(w || '').toLowerCase().replace(/\s+/g, ''); if (!w) return ''; if (w === 'cash') return 'Cash'; if (/cheque|check/.test(w)) return 'Cheque'; if (/card/.test(w)) return 'Card'; if (/bank|neft|imps|rtgs|transfer|netbanking/.test(w)) return 'Bank Transfer'; return 'UPI'; };
 const MONTH_RX = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 const MONTH_IDX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 const TASK_RX = [
@@ -643,6 +652,8 @@ function parseQuick(text, ctx) {
   // 0. "later:" / "note:" prefix → keep it for later; time ranges like "Soundcheck 9am to 1pm", one per line or inline
   let raw = String(text || '').trim();
   const lp = raw.match(/^(?:later|note|todo|tbd)\s*[:\-–]\s*/i); if (lp) { out.later = true; raw = raw.slice(lp[0].length); }
+  // "New entry for Syntalk …", "add entry of Asha …", "entry: …" — the name after of/for is the client
+  { const ep = raw.match(/^(?:(add|log|create|make|new)\s+)?(?:an?\s+)?(new\s+)?entry\b\s*(of|for|:|-|–)?\s*/i); if (ep && (ep[1] || ep[2] || ep[3])) raw = (/^(?:of|for)$/i.test(ep[3] || '') ? 'client ' : '') + raw.slice(ep[0].length); }
   const lines = raw.split(/\n+/).map((line, i, all) => extractRanges(line, out.segs, all.length > 1 && i > 0));
   if (out.segs.length) out.times = out.segs.map((g) => `${g.label ? g.label + ' ' : ''}${g.from}–${g.to}`).join(' · ');
   let s = ' ' + lines.join(' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
@@ -712,6 +723,18 @@ function parseQuick(text, ctx) {
     return setDate(addDays(today, -back));
   });
 
+  // 4b. already paid / payment received: "paid in cash", "received ₹5,000 by UPI", "amount recovered", "payment from X"
+  const MODE_W = String.raw`cash|upi|g\s*pay|google\s*pay|phone\s*pe|paytm|bhim|bank(?:\s+transfer)?|neft|imps|rtgs|cheque|check|card|online|transfer|net\s*banking`;
+  if (!/\b(?:not|un|yet\s+to\s+be)[\s-]*(?:paid|received|settled)\b|\bpending\b|\bdue\b/i.test(s)) {
+    mark(new RegExp(String.raw`\b(?:(?:amount|payment|money|fees?|balance|dues?|full|part)\s+)?(received|recie?ved|recovered|collected|got\s+paid|paid(?:\s+back)?|settled|cleared)\b(?:\s+(?:in|by|via|through|thru|with|using|over))?(?:\s+(${MODE_W})\b)?`, 'i'), 'P', (m) => { out.paid = { mode: payMode(m[2]), word: m[1].toLowerCase() }; }) ||
+      mark(/\bpayment\b(?:\s+of\b)?/i, 'P', () => { out.paid = { mode: '', word: 'payment' }; out.payIntent = true; });
+    if (out.paid && !out.paid.mode) mark(new RegExp(String.raw`(?:\b(?:in|by|via|through|thru|using)\s+)?\b(${MODE_W})\b`, 'i'), 'P', (m) => { out.paid.mode = payMode(m[1]); });
+    if (out.paid && /^(?:received|recie?ved|recovered|collected)$/.test(out.paid.word)) out.payIntent = out.payIntent || null;
+    // "received 5000" — a bare number is the money when something was paid
+    if (out.paid && out.amount == null) mark(/(?<![\d.:\/\-\p{L}])(\d{1,3}(?:,\d{2,3})+|\d{3,}|\d+(?:\.\d+)?\s*k)(?![\d:.]|\s*(?:am|pm|h\b|hrs?\b|hours?\b|mins?\b|minutes?\b|songs?|tracks?|%|st\b|nd\b|rd\b|th\b))/iu, 'A', (m) => { out.amount = /k$/i.test(m[1]) ? money(m[1].replace(/\s*k$/i, ''), 'k') : money(m[1]); });
+  }
+  s = s.replace(/\b(?:not|un|yet\s+to\s+be)[\s-]*(?:paid|received|settled)(?:\s+yet)?\b|\b(?:payment\s+)?(?:pending|due)\b/gi, ' ');
+
   // 5. leading command words + connector words next to markers ("on 25th Nov", "at Rs 500", "for 8 hours")
   s = s.replace(/^\s*(?:add|log|new|put)\b/i, ' ')
     .replace(/\b(?:on|dated)\s+(?=\u0001D)/gi, ' ')
@@ -770,6 +793,7 @@ function parseQuick(text, ctx) {
     if (!cand && out.hours != null) { const b = tidy(before('H')); if (b && !isTaskish(b) && !EXP_RX.test(b)) cand = { text: before('H'), name: b }; }
     if (!cand && tail && !isTaskish(tail[1])) cand = { text: tail[0], name: tidy(tail[1]) };
     if (!cand && out.amount != null) { const b = tidy(before('A')); if (b && !isTaskish(b) && !EXP_RX.test(b)) cand = { text: before('A'), name: b }; }
+    if (!cand && out.paid) { const lead = s.match(/^\s*([^\u0001]+?)\s*(?=\u0001|$)/); if (lead) { const nm = tidy(lead[1]).replace(/(?:\s+(?:for|on|to|from|with|by|of|and|the|amount|payment|money))+$/i, '').trim(); if (nm && !isTaskish(nm) && !EXP_RX.test(nm) && nm.split(/\s+/).length <= 4) cand = { text: lead[1], name: nm }; } }
     if (cand && cand.name && cand.name.length <= 60) {
       // "Syntalk EP 198 Podcast" → client "Syntalk", project "EP 198 Podcast"
       const cut = cand.name.match(/^(.+?)\s+((?:ep\.?|episode|eps|podcast|song|track|album|single|reel|jingle|dubs?|show|film|series|vol\.?|part|#?\d).*)$/i);
@@ -782,7 +806,7 @@ function parseQuick(text, ctx) {
   const plain = s.replace(/\u0001[A-Z]/g, ' ');
   const TOTAL_RX = /\b(?:flat|total|lump\s*sum|package|fixed|deal|project\s+fee|for\s+the\s+(?:whole\s+|entire\s+)?project|whole\s+project|overall|all\s+in)\b/i;
   if (out.hours != null && out.amount != null) {
-    if (TOTAL_RX.test(plain)) out.amountIsTotal = true;             // "8h ₹5000 flat" → total
+    if (TOTAL_RX.test(plain) || out.paid) out.amountIsTotal = true;  // "8h ₹5000 flat" / "8h received ₹5000" → total
     else { if (out.rate == null) out.rate = out.amount; out.amount = null; }  // per-hour by default
   }
   if (out.hours != null) out.type = 'session';
@@ -793,6 +817,8 @@ function parseQuick(text, ctx) {
     else out.type = 'expense';
   }
 
+  // 7b. money in, no work described → a payment against what this client owes
+  if (out.paid && out.hours == null && !out.segs.length && !out.later && (out.payIntent !== undefined || out.amount == null || !(FLAT_RX.test(plain) || EXP_RX.test(plain) || isTaskish(plain)))) { out.payment = true; out.type = null; }
   // 8. task (sessions) — the profile's own words first, then the built-in ones
   if (out.type === 'session' || out.type == null) {
     for (const [name, rx] of ALL_TASK_RX) {
@@ -808,6 +834,7 @@ function parseQuick(text, ctx) {
     .replace(out.type === 'session' ? /\b(?:flat|total|lump\s*sum|all\s+in|project\s+fee)\b/gi : /\b(?:flat|lump\s*sum|all\s+in|fixed)\b/gi, ' ')
     .replace(/\s+/g, ' ').trim();
   for (let i = 0; i < 3; i++) rest = rest.replace(/^(?:for|on|at|with|to|of|from|and|[-–·,:;])\s*/i, '').replace(/(?:\s+(?:for|on|at|with|to|of|from|and)|\s*[-–·,:;])$/i, '').trim();
+  if (out.payment) { out.project = out.explicitProject || ''; out.description = rest; delete out.explicitProject; return out; }
   if (!out.type && rest && (out.later || out.dateSet)) { out.type = 'session'; out.hours = 0; out.later = true; }
   if (out.explicitProject && !out.clientId && !out.newClientName && rest && rest.split(/\s+/).length <= 4 && !isTaskish(rest) && /^\p{Lu}/u.test(rest)) { out.newClientName = rest; rest = ''; }
   if (out.explicitProject) {
@@ -1295,16 +1322,32 @@ document.addEventListener('input', (e) => { const t = e.target; if (t.dataset?.s
 
 /* swipe an unpaid invoice left → record payment (tap alternative: open it → Record payment) */
 const canSwipePay = (d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5;
-let sw = null, swiped = false;
-document.addEventListener('pointerdown', (e) => { const r = e.target.closest('.sw > .row'); if (r && e.button === 0) sw = { r, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId }; });
+let sw = null, swiped = false, swOpen = null;
+const swClose = () => { if (!swOpen) return; const r = $(':scope > .row', swOpen); if (r) r.style.transform = ''; swOpen.classList.remove('open'); swOpen = null; };
+document.addEventListener('pointerdown', (e) => {
+  if (swOpen && !e.target.closest('.swacts')) { const same = e.target.closest('.sw') === swOpen; swClose(); if (same || e.target.closest('.row')) { swiped = true; setTimeout(() => { swiped = false; }, 300); } }
+  const r = e.target.closest('.sw > .row'); if (!r || e.button !== 0 || lpFired) return;
+  const wrap = r.parentElement; const acts = $(':scope > .swacts', wrap);
+  sw = { r, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId, ent: !!wrap.dataset.swe, W: acts ? acts.offsetWidth : 0, pay: !!$(':scope > .swl', wrap) };
+});
 document.addEventListener('pointermove', (e) => {
   if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-  if (!sw.on) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { sw.on = true; sw.r.classList.add('moving'); try { sw.r.setPointerCapture(sw.id); } catch {} } else if (Math.abs(dy) > 10) { sw = null; return; } else return; }
-  sw.dx = Math.min(0, Math.max(-160, dx)); sw.r.style.transform = `translateX(${sw.dx}px)`;
+  if (!sw.on) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { sw.on = true; sw.r.classList.add('moving'); sw.r.parentElement.classList.add('active'); if (lp) { clearTimeout(lp.t); lp = null; } try { sw.r.setPointerCapture(sw.id); } catch {} } else if (Math.abs(dy) > 10) { sw = null; return; } else return; }
+  sw.dx = sw.ent ? Math.min(sw.pay ? 140 : 0, Math.max(-sw.W - 30, dx)) : Math.min(0, Math.max(-160, dx));
+  sw.r.style.transform = `translateX(${sw.dx}px)`;
+  sw.r.parentElement.classList.toggle('right', sw.dx > 0);
 });
 const swEnd = () => {
-  if (!sw) return; const { r, dx, on } = sw; sw = null; if (!on) return;
-  swiped = true; setTimeout(() => { swiped = false; }, 80); r.classList.remove('moving'); r.style.transform = '';
+  if (!sw) return; const { r, dx, on, ent, W } = sw; sw = null; if (!on) return;
+  swiped = true; setTimeout(() => { swiped = false; }, 80); r.classList.remove('moving'); r.parentElement.classList.remove('active');
+  if (ent) {
+    const wrap = r.parentElement; const id = wrap.dataset.swe;
+    if (dx < -Math.min(70, W / 2)) { r.style.transform = `translateX(${-W}px)`; wrap.classList.add('open'); swOpen = wrap; localStorage.setItem(LS_SWIPED + '.e', '1'); navigator.vibrate?.(8); return; }
+    r.style.transform = '';
+    if (dx > 90) { navigator.vibrate?.(10); const en = S.entries.find((x) => x.id === id); setTimeout(() => { if (en) markPaidSheet([en]); }, 200); }
+    return;
+  }
+  r.style.transform = '';
   if (dx < -90) { localStorage.setItem(LS_SWIPED, '1'); const id = r.closest('.sw').dataset.swpay; setTimeout(() => { const d = allDocs('invoice').find((x) => x.id === id); if (d) openPayment(d); }, 200); }
 };
 document.addEventListener('pointerup', swEnd); document.addEventListener('pointercancel', swEnd);
@@ -1591,6 +1634,7 @@ function openSlice(kind, key) {
     <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(P.value))}${stat('Hours', hrs(P.hours))}${stat('Unbilled', inr(P.unbilled))}${stat('Received', inr(P.received))}</div>
     <div class="lbl mt-4 mb-2">All time · everything</div>
     <div class="grid grid-cols-2 gap-2">${stat('Work logged', inr(A.value))}${stat('Hours', hrs(A.hours))}${stat('Unbilled', inr(A.unbilled))}${stat('Invoiced · unpaid', inr(sum(S.entries.filter((e) => pred(e) && e.status === 'Invoiced'), (e) => e.amount)))}</div>
+    ${(() => { const es = S.entries.filter(pred).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0)); return es.length ? `<div class="flex items-end justify-between mt-5 mb-2"><div class="lbl">Entries</div><div class="text-[12px] mute">tap to open · swipe for more</div></div><div class="card overflow-hidden">${es.slice(0, 12).map((e) => entryRow(e, kind !== 'client', true)).join('')}</div>${es.length > 12 ? `<button class="btn btn-ghost btn-sm mt-1" data-x="see">All ${es.length} in the Ledger →</button>` : ''}` : ''; })()}
     <div class="space-y-2 mt-5">
       ${kind === 'project' ? `<button class="btn btn-amber w-full" data-x="proj">Project billing & invoice</button>` : ''}
       <button class="btn w-full" data-x="see">See ${A.count} entries in the Ledger</button>
@@ -1802,6 +1846,82 @@ function quickExamples() {
   const nm = (c) => (c?.aliases?.[0] || c?.name || '').trim();
   const a = nm(top[0]) || 'Asha', b = nm(top[1]) || 'Blue Room', c = nm(top[2]) || a;
   return [`Today ${a} 3h mix`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
+}
+/* ------- phrase patterns: starters for new users, then the shapes this person actually uses ------- */
+const PATTERNS = [
+  { k: 'hours', label: 'Hours & work', tpl: '{c} 3h mixing', why: 'Hours + the work — the rate comes from your rate card.' },
+  { k: 'times', label: 'Start–end time', tpl: '{c} 10am to 6pm with 1h break', why: 'Hours are worked out, the break taken off.' },
+  { k: 'paidE', label: 'Already paid', tpl: 'New entry for {c} 10am to 6pm paid in cash', why: 'Logs the work as Settled, with how it was paid.' },
+  { k: 'payment', label: 'Money received', tpl: '{c} received ₹10,000 on {d} by UPI', why: 'Pays their oldest invoices first, then unbilled work.' },
+  { k: 'paymentAll', label: 'Cleared everything', tpl: '{c} amount received', why: 'Marks everything they owe as paid today.' },
+  { k: 'project', label: 'On a project', tpl: 'Yesterday {c} 4h on {p}', why: 'Keeps work grouped by project.' },
+  { k: 'payProject', label: 'Paid for a project', tpl: '{c} for project {p} amount received', why: 'Clears only that project’s dues.' },
+  { k: 'units', label: 'Per song / per day', tpl: '{c} mastering 2 songs', why: 'Uses per-unit prices from the rate card.' },
+  { k: 'rate', label: 'Special rate', tpl: '{c} 2h at Rs 1200 on {p}', why: 'Remembers the rate for that project next time.' },
+  { k: 'expense', label: 'Reimbursement', tpl: '₹900 cab reimbursement for {c}', why: 'Adds an expense to their bill.' },
+  { k: 'booking', label: 'Booking', tpl: 'Tomorrow {c} 11am to 3pm', why: 'Future dates save as Booked.' },
+  { k: 'quote', label: 'Quotation', tpl: 'quote {c} album mix 25000', why: 'Drafts a quotation.' },
+  { k: 'later', label: 'Note for later', tpl: 'later: soundcheck 9am to 1pm', why: 'No client yet — finish it from the Board.' }
+];
+const shapesKey = () => `studiolog.shapes.${S.profile || 'local'}`;
+const loadShapes = () => { try { return JSON.parse(localStorage.getItem(shapesKey()) || '{}') || {}; } catch { return {}; } };
+function shapeOf(text, p) {
+  if (/^\s*(?:quote|quotation|estimate)\b/i.test(text)) return 'quote';
+  if (p.payment) return p.project || p.description ? 'payProject' : p.amount == null ? 'paymentAll' : 'payment';
+  if (p.paid) return 'paidE';
+  if (p.date > todayISO()) return 'booking';
+  if (isLater(p)) return 'later';
+  if (p.type === 'expense') return 'expense';
+  if (p.type !== 'session') return '';
+  if (p.qty && !svcPerHour(serviceOf(p.task) || defaultService())) return 'units';
+  if (p.rate != null) return 'rate';
+  if (p.segs?.length) return 'times';
+  return p.project ? 'project' : 'hours';
+}
+// remember how this person phrases things: their own words, with the client / project swapped for slots
+function learnShape(text) {
+  try {
+    const qm = text.match(/^\s*(?:quote|quotation|estimate)\b\s*(?:for\s+)?[:\-–]?\s*/i);
+    const p = parseLine(qm ? text.slice(qm[0].length) : text); const k = shapeOf(text, p); if (!k) return;
+    let t = text.trim(); const c = client(p.clientId);
+    if (c) for (const n of [c.name, ...(c.aliases || [])].filter(Boolean).sort((a, b) => b.length - a.length)) { const rx = new RegExp(`(^|[^\\p{L}\\p{N}])${escRx(n)}(?=[^\\p{L}\\p{N}]|$)`, 'iu'); if (rx.test(t)) { t = t.replace(rx, '$1{c}'); break; } }
+    if (p.project && p.project.length > 1) t = t.replace(new RegExp(escRx(p.project), 'i'), '{p}');
+    const all = loadShapes(); const o = all[k] || { n: 0 }; all[k] = { n: o.n + 1, t: Date.now(), text: t.slice(0, 120), c: c ? (c.aliases?.[0] || c.name) : o.c, p: p.project || o.p };
+    localStorage.setItem(shapesKey(), JSON.stringify(all));
+  } catch {}
+}
+function patternFill(tpl, mine) {
+  if (mine?.c && S.clients.some((c) => !c.hidden && [c.name, ...(c.aliases || [])].includes(mine.c))) tpl = tpl.replace(/\{c\}/g, mine.c).replace(/\{p\}/g, mine.p || '{p}');
+  const used = new Map(); S.entries.forEach((e) => used.set(e.clientId, (used.get(e.clientId) || 0) + 1));
+  const top = [...S.clients].filter((c) => !c.hidden).sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0))[0];
+  const cn = (top?.aliases?.[0] || top?.name || 'Asha').trim();
+  const pr = (top && [...S.entries].filter((e) => e.clientId === top.id && e.project).sort((a, b) => b.date.localeCompare(a.date))[0]?.project) || 'Dhun EP';
+  const d = new Date(); return tpl.replace(/\{c\}/g, cn).replace(/\{p\}/g, pr).replace(/\{d\}/g, `${d.getDate()} ${d.toLocaleString('en-IN', { month: 'short' })}`);
+}
+// what to suggest: the person's own usual phrasings first, then patterns they haven't tried yet
+function suggestPatterns(n = 4) {
+  const sh = loadShapes(); const now = Date.now();
+  const mine = Object.entries(sh).filter(([k, o]) => o.n >= 2 && PATTERNS.some((x) => x.k === k)).sort((a, b) => (b[1].n / (1 + (now - b[1].t) / 864e6)) - (a[1].n / (1 + (now - a[1].t) / 864e6)))
+    .map(([k, o]) => ({ k, text: patternFill(o.text, o), label: PATTERNS.find((x) => x.k === k).label, mine: o.n }));
+  const fresh = PATTERNS.filter((x) => !sh[x.k]).map((x) => ({ k: x.k, text: patternFill(x.tpl), label: x.label }));
+  const tried = PATTERNS.filter((x) => sh[x.k] && !mine.some((m) => m.k === x.k)).map((x) => ({ k: x.k, text: patternFill(x.tpl), label: x.label }));
+  const out = [...mine.slice(0, Math.min(3, n - 1)), ...fresh, ...tried];
+  return out.slice(0, n);
+}
+function patternChips() {
+  const list = suggestPatterns(4); if (!list.length) return '';
+  return `<div class="pv"><div class="pvh flex items-center justify-between gap-2"><span>${Object.keys(loadShapes()).length ? 'Your usual · or try something new' : 'Try typing like this'}</span><button type="button" class="font-semibold" style="color:var(--accent-ink);min-height:28px" data-act="qGuide">All patterns ›</button></div>
+    <div class="flex flex-col gap-1.5">${list.map((x) => `<button type="button" class="qpat" data-act="fillQuick" data-v="${esc(x.text)}"><span class="block text-[11.5px] mute">${esc(x.label)}${x.mine ? ` · you use this ${x.mine}×` : ''}</span><span class="block truncate">${esc(x.text)}</span></button>`).join('')}</div></div>`;
+}
+function openPatternGuide() {
+  const sh = loadShapes();
+  const mine = Object.entries(sh).filter(([k]) => PATTERNS.some((x) => x.k === k)).sort((a, b) => b[1].n - a[1].n);
+  const w = openSheet(`${sheetHead('What you can type', 'Tap one to put it in the quick bar')}
+    ${mine.length ? `<div class="lbl mb-2">Your usual</div><div class="card overflow-hidden mb-4">${mine.map(([k, o]) => `<button class="row" style="min-height:56px" data-pat="${esc(patternFill(o.text, o))}"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(patternFill(o.text, o))}</span><span class="block text-[12px] mute">${esc(PATTERNS.find((x) => x.k === k).label)} · used ${o.n}×</span></span></button>`).join('')}</div>` : ''}
+    <div class="lbl mb-2">Patterns</div>
+    <div class="card overflow-hidden">${PATTERNS.map((x) => `<button class="row" style="min-height:64px" data-pat="${esc(patternFill(x.tpl))}"><span class="flex-1 min-w-0"><span class="block text-[12px] mute">${esc(x.label)}${sh[x.k] ? ' · ✓ used' : ''}</span><span class="block font-semibold truncate">${esc(patternFill(x.tpl))}</span><span class="block text-[12px] mute truncate">${esc(x.why)}</span></span></button>`).join('')}</div>
+    <div class="text-[12.5px] mute mt-3 leading-relaxed">Mix and match: any date (“yesterday”, “3 Dec”), “for project …”, “at Rs 1000”, “with 1h break”, “paid in cash / UPI / bank”. Suggestions learn from what you log.</div>`);
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-pat]'); if (!b) return; closeSheet(w); setTimeout(() => fillQuick(b.dataset.pat), 80); });
 }
 async function resendVerify() {
   try { await fb.A.sendEmailVerification(fb.auth.currentUser); toast('Link sent — check your inbox (and spam).', { kind: 'info' }); }
@@ -2869,9 +2989,22 @@ function entrySub(e) {
   if (e.type === 'session') return e.status === 'Later' && !e.rate ? `${esc(e.task || 'Session')} · <span class="num">${hrs(e.hours)}</span> · rate to add` : `${esc(e.task || 'Session')} · <span class="num">${hrs(e.hours)} × ${inr(e.rate)}${e.discount ? ` − ${inr(e.discount)}` : ''}</span>`;
   return TYPE_LABEL[e.type];
 }
+const canPayE = (e) => ['Unbilled', 'Invoiced'].includes(e.status) && e.clientId && +e.amount > 0;
+// actions revealed by swiping an entry left (and swiping right marks it paid)
+function entrySwipe(e, row) {
+  const IC = { paid: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', inv: '<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+  const b = (act, label, ic, bg) => `<button type="button" class="swa" data-act="${act}" data-id="${e.id}" style="background:${bg}" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[ic]}</svg>${label}</button>`;
+  const acts = [
+    canPayE(e) ? b('ePaidQ', 'Paid', 'paid', 'var(--success)') : '',
+    e.status === 'Invoiced' && e.invoiceId ? b('eInvQ', 'Invoice', 'inv', 'var(--info)') : e.status === 'Unbilled' && e.clientId && +e.amount > 0 ? b('eInvQ', 'Invoice', 'inv', 'var(--info)') : '',
+    b('editEntry', 'Edit', 'edit', 'var(--ink-muted)'),
+    b('eDelQ', 'Delete', 'del', 'var(--rose)')
+  ].join('');
+  return `<div class="sw swe" data-swe="${e.id}">${canPayE(e) ? '<span class="swl" aria-hidden="true">Mark paid</span>' : ''}<span class="swacts">${acts}</span>${row}</div>`;
+}
 function entryRow(e, showClient = true, showDate = false) {
   const why = hiddenWhy(e); const pk = pkgOf(e.pkg); const selOn = S.sel && S.view === 'ledger'; const picked = selOn && S.sel.has(e.id);
-  return `<button class="row${why ? ' row-out' : ''}" data-act="${selOn ? 'selToggle' : 'editEntry'}" data-id="${e.id}" ${selOn ? `aria-pressed="${picked}"` : ''} data-s="${esc([clientName(e.clientId), e.project, e.task, e.description, e.status, inr(e.amount), pk?.name || '', why].join(' ').toLowerCase())}">
+  const row = `<button class="row${why ? ' row-out' : ''}" data-act="${selOn ? 'selToggle' : 'editEntry'}" data-id="${e.id}" ${selOn ? `aria-pressed="${picked}"` : ''} data-s="${esc([clientName(e.clientId), e.project, e.task, e.description, e.status, inr(e.amount), pk?.name || '', why].join(' ').toLowerCase())}">
     ${selOn ? `<span class="selbox${picked ? ' on' : ''}" aria-hidden="true">${picked ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</span>` : ''}
     <span class="tag tag-${e.type} num">${TYPE_TAG[e.type]}</span>
     <span class="flex-1 min-w-0">
@@ -2883,6 +3016,7 @@ function entryRow(e, showClient = true, showDate = false) {
       <span class="num text-[14px] font-semibold">${inr(e.amount)}</span>${pill(e.status)}
     </span>
   </button>`;
+  return selOn ? row : entrySwipe(e, row);
 }
 
 const VIEWS = {
@@ -3080,16 +3214,16 @@ const VIEWS = {
 function clientCard(g) {
   const c = client(g.clientId);
   return `<div class="card p-4 mb-2.5">
-    <div class="flex items-start justify-between gap-3">
+    <button type="button" class="flex items-start justify-between gap-3 w-full text-left" data-act="bOpen" data-k="client" data-id="${g.clientId}" aria-label="Open ${esc(c?.name || 'client')}">
       <div class="min-w-0">
-        <div class="font-semibold text-[15.5px] truncate">${esc(c?.name || 'Unknown client')}</div>
+        <div class="font-semibold text-[15.5px] truncate">${esc(c?.name || 'Unknown client')} <span class="mute font-normal">›</span></div>
         <div class="text-[12px] mute mt-0.5 num">${inr(c?.rate || 0)}/hr · last ${fmtDate(g.last)}</div>
       </div>
       <div class="text-right flex-none">
         <div class="num text-[19px] font-semibold leading-none" style="color:var(--amber)">${inr(g.total)}</div>
         <div class="text-[12px] mute mt-1">${g.count} item${g.count === 1 ? '' : 's'}</div>
       </div>
-    </div>
+    </button>
     <div class="grid grid-cols-3 gap-2 mt-3">
       ${[['Hours', hrs(g.hours)], ['Fees', inr(g.fees)], ['Reimb.', inr(g.reimb)]].map(([l, v]) => `<div class="well px-2.5 py-2"><div class="lbl">${l}</div><div class="num text-[13.5px] mt-0.5">${v}</div></div>`).join('')}
     </div>
@@ -3161,8 +3295,103 @@ function confirmSheet(title, body, okLabel, danger) {
   });
 }
 
+/* ------------------------------ payments from the quick bar ------------------------------
+   "Whitelight received ₹10,000 on 3 Dec by UPI" → oldest open invoices first, then unbilled entries (oldest first).
+   No amount → everything due. Optional project narrows it. */
+function paymentPlan(clientId, project, amount) {
+  const pk = project ? rateKey(project) : '';
+  const invs = allDocs('invoice').filter((d) => d.clientId === clientId && !['draft', 'cancelled'].includes(d.status));
+  const mine = S.entries.filter((e) => e.clientId === clientId && ['Unbilled', 'Invoiced'].includes(e.status) && +e.amount > 0 && (!pk || rateKey(e.project || '') === pk));
+  const byInv = new Map(); const units = [];
+  mine.forEach((e) => {
+    const d = e.status === 'Invoiced' && e.invoiceId && invs.find((x) => x.id === e.invoiceId);
+    if (d) { const g = byInv.get(d.id) || { d, es: [] }; g.es.push(e); byInv.set(d.id, g); }
+    else if (e.status === 'Unbilled') units.push({ kind: 'entry', es: [e], value: round2(+e.amount), date: e.date });
+  });
+  if (!pk) invs.forEach((d) => { if (!byInv.has(d.id) && d.totals.outstanding > 0.5) byInv.set(d.id, { d, es: [] }); });
+  byInv.forEach((g) => {
+    const open = S.entries.filter((x) => x.invoiceId === g.d.id && x.status === 'Invoiced'); const openAmt = sum(open, (x) => x.amount) || 1;
+    const all = !g.es.length || open.every((x) => g.es.some((y) => y.id === x.id));
+    const value = all ? g.d.totals.outstanding : round2(g.d.totals.outstanding * Math.min(1, sum(g.es, (x) => x.amount) / openAmt));
+    if (value > 0.5) units.push({ kind: 'inv', d: g.d, es: g.es, value: round2(value), full: all, date: g.d.date || '' });
+  });
+  units.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'inv' ? -1 : 1) || String(a.date).localeCompare(String(b.date)));
+  const due = round2(sum(units, (u) => u.value));
+  let left = amount == null ? due : +amount; const take = [];
+  for (const u of units) {
+    if (left <= 0.5) break;
+    if (u.kind === 'inv') { const pay = round2(Math.min(left, u.value)); take.push({ ...u, pay, whole: pay >= u.value - 0.5 }); left = round2(left - pay); }
+    else if (u.value <= left + 0.5) { take.push({ ...u, pay: u.value, whole: true }); left = round2(left - u.value); }
+    else break;
+  }
+  const paid = round2(sum(take, (u) => u.pay));
+  return { take, due, paid, extra: amount == null ? 0 : round2(+amount - paid), total: amount == null ? due : +amount };
+}
+// which of the client's projects the words point to ("for project Dhun EP", or just "Dhun")
+function paymentFor(p) {
+  const c = client(p.clientId); if (!c) return { c: null };
+  const q = (p.project || p.description || '').trim();
+  let proj = '';
+  if (q) {
+    const names = [...new Set(S.entries.filter((e) => e.clientId === c.id && e.project).map((e) => e.project))];
+    const k = rateKey(q); proj = names.find((n) => rateKey(n) === k) || names.find((n) => rateKey(n).includes(k) || k.includes(rateKey(n))) || '';
+  }
+  let plan = paymentPlan(c.id, proj, p.amount); let note = '';
+  if (q && !proj && p.project) note = `No work found for “${esc(q)}” — applied to ${esc(c.name)}’s other dues.`;
+  if (proj && !plan.take.length) { const all = paymentPlan(c.id, '', p.amount); if (all.take.length) { note = `Nothing due on ${esc(proj)} — applied to ${esc(c.name)}’s other dues.`; plan = all; proj = ''; } }
+  return { c, proj, plan, note, date: p.dateSet ? (p.date > todayISO() ? todayISO() : p.date) : todayISO(), mode: p.paid?.mode || '' };
+}
+function applyPayment(P, ref = '') {
+  const { plan, date } = P; const mode = P.mode || 'UPI';
+  const keepDocs = [], keepEs = new Map(), ops = [];
+  const keepE = (x) => { if (!keepEs.has(x.id)) keepEs.set(x.id, { ...x }); };
+  plan.take.forEach((u) => {
+    if (u.kind === 'inv') {
+      const raw = rawDoc(u.d.id) || clean(u.d); keepDocs.push(JSON.parse(JSON.stringify(raw)));
+      S.entries.filter((x) => x.invoiceId === u.d.id).forEach(keepE);
+      const nd = clean(raw); nd.payments = [...(nd.payments || []), { id: newId(), date, amount: u.pay, mode, ref, note: 'Quick log' + (P.proj ? ' · ' + P.proj : '') }];
+      saveDocRaw(nd);
+      if (!u.full && u.whole) u.es.forEach((x) => ops.push({ col: 'entries', obj: { ...(S.entries.find((y) => y.id === x.id) || x), status: 'Settled', settledAt: date, paidMode: mode } }));
+    } else u.es.forEach((x) => { keepE(x); ops.push({ col: 'entries', obj: { ...x, status: 'Settled', settledAt: date, paidMode: mode } }); });
+  });
+  if (ops.length) commit(ops);
+  return () => commit([...keepDocs.map((d) => ({ col: 'invoices', obj: d })), ...[...keepEs.values()].map((x) => ({ col: 'entries', obj: x }))]);
+}
+const planLines = (plan) => {
+  const inv = plan.take.filter((u) => u.kind === 'inv'); const es = plan.take.filter((u) => u.kind === 'entry');
+  return [...inv.map((u) => `<span class="num">${esc(u.d.number)}</span> · <span class="num">${inr(u.pay)}</span>${u.whole ? '' : ' <span class="mute font-normal">part</span>'}`),
+    es.length ? `${es.length} unbilled entr${es.length === 1 ? 'y' : 'ies'} · <span class="num">${inr(sum(es, (u) => u.pay))}</span>` : ''].filter(Boolean).join('<br>');
+};
+function describePayment(p) {
+  const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  const P = paymentFor(p);
+  if (!P.c) return `<div class="pv"><div class="pvh"><b>Payment received</b></div><dl>${row('Client', p.newClientName ? `<span class="warn">${esc(p.newClientName)} isn’t a client yet</span>` : '<span class="warn">which client? e.g. “Asha received ₹5,000”</span>')}${row('Amount', p.amount != null ? `<span class="num">${inr(p.amount)}</span>` : '')}</dl></div>`;
+  const { plan } = P;
+  return `<div class="pv"><div class="pvh">${esc(fmtDate(P.date, true))} · <b>Payment received</b>${P.mode ? ' · ' + esc(P.mode) : ''}</div><dl>
+    ${row('Client', esc(P.c.name))}${row('Project', esc(P.proj))}${row('Due now', `<span class="num">${inr(plan.due)}</span>`)}${row('Pays', planLines(plan) || '<span class="warn">nothing due</span>')}</dl>
+    <div class="pvt"><span>Received</span><b class="num">${inr(plan.total)}</b></div>
+    ${P.note ? `<div class="pvn">${P.note}</div>` : ''}${plan.extra > 0.5 ? `<div class="pvn">${plan.take.length ? `${inr(plan.extra)} more than what’s due — the extra isn’t recorded.` : `Nothing is due — ${inr(plan.extra)} logs as a paid entry.`}</div>` : ''}${!P.mode ? '<div class="pvn">Mode: UPI — add “cash”, “bank” or “cheque” to change.</div>' : ''}</div>`;
+}
+function quickPayment(text, p) {
+  const P = paymentFor(p);
+  if (!P.c) { toast(p.newClientName ? `<b>${esc(p.newClientName)}</b> isn’t a client yet — log their work first.` : 'Which client paid? e.g. <b>Asha received ₹5,000 by UPI</b>', { kind: 'warn' }); return false; }
+  const { plan } = P;
+  if (!plan.take.length) {
+    if (p.amount == null) { toast(`Nothing due from <b>${esc(P.c.name)}</b>.`, { kind: 'info' }); return true; }
+    // nothing open → keep the money as a paid entry so it's not lost
+    const e = { id: newId(), type: 'flat', date: P.date, clientId: P.c.id, status: 'Settled', settledAt: P.date, paidMode: P.mode || 'UPI', invoiceId: null, project: P.proj || p.project || '', task: '', hours: 0, rate: 0, amount: round2(p.amount), description: p.description && !P.proj ? p.description.charAt(0).toUpperCase() + p.description.slice(1) : 'Payment received', source: text };
+    commit([{ col: 'entries', obj: e }]);
+    toast(`Nothing was due from <b>${esc(P.c.name)}</b> — logged <b class="num">${inr(e.amount)}</b> as a paid entry.`, { timeout: 7000, actions: [{ label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === e.id) || e) }, { label: 'Undo', fn: () => commit([{ col: 'entries', id: e.id, del: true }]) }] });
+    return true;
+  }
+  const undo = applyPayment(P);
+  toast(`Payment <b class="num">${inr(plan.paid)}</b> from ${esc(P.c.name)}${P.mode ? ' · ' + esc(P.mode) : ''}<br><span class="mute">${planLines(plan).replace(/<br>/g, ' · ')}${plan.extra > 0.5 ? ` · ${inr(plan.extra)} extra not recorded` : ''}</span>`, { timeout: 8000, actions: [{ label: 'Undo', fn: () => { undo(); toast('Payment removed.', { kind: 'info', timeout: 2500 }); } }] });
+  return true;
+}
+
 /* ------------------------------ quick bar ------------------------------ */
 function describe(p) {
+  if (p.payment) return describePayment(p);
   if (!p.type && !p.hours) return '';
   const c = client(p.clientId);
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
@@ -3183,22 +3412,28 @@ function describe(p) {
     if (pm !== 'hourly') return `<div class="pv"><div class="pvh">${when} · ${esc(sv.label)}</div><dl>${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty}</span>`)}${row('Client', clientTxt)}${row('Project', `${esc(p.project)} <span class="new">${PJ_MODES[pm]}</span>`)}</dl>
       <div class="pvt"><span>${pm === 'deal' ? 'Included in the flat deal' : 'Tracked — not billed'}</span><b class="num">₹0</b></div><div class="pvn">Value at your rates: ${inr(amt)} — shown on the project.</div></div>`;
     return `<div class="pv"><div class="pvh">${when} · ${esc(sv.label)}</div><dl>
-      ${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty} ${UNIT_SHORT[svcUnit(sv)]}${qty > 1 ? 's' : ''}</span>${p.hours ? ` <span class="mute font-normal">· ${hrs(p.hours)} tracked</span>` : ''}`)}${row('Client', clientTxt)}${row('Project', esc(p.project))}${row('Time', segTxt)}
+      ${per ? row('Hours', `<span class="num">${hrs(p.hours)}</span>`) : row('Qty', `<span class="num">${qty} ${UNIT_SHORT[svcUnit(sv)]}${qty > 1 ? 's' : ''}</span>${p.hours ? ` <span class="mute font-normal">· ${hrs(p.hours)} tracked</span>` : ''}`)}${row('Client', clientTxt)}${row('Project', esc(p.project))}${row('Time', segTxt)}${paidRow(p)}
       ${row('Rate', `<span class="num">${inr(r.rate)}/${UNIT_SHORT[svcUnit(sv)]}</span> <span class="mute font-normal">· ${RATE_SRC[r.src]}</span>`)}${p.discount ? row('Discount', `<span class="num">−${inr(p.discount)}</span>`) : ''}${g.gst ? row(g.mode === 'incl' ? 'GST incl.' : `GST ${g.r}%`, `<span class="num">${g.mode === 'incl' ? '' : '+'}${inr(g.gst)}</span>`) : ''}</dl>
       <div class="pvt"><span>${g.mode === 'add' ? `Total with GST <span class="mute text-[12px]">(fees ${inr(amt)})</span>` : `Total ${feeWord}`}</span><b class="num">${inr(g.mode === 'add' ? g.total : amt)}</b></div>
       ${willSave ? `<div class="pvn">${inr(p.rate)}/hr will be remembered for ${p.project ? esc(p.project) : c ? esc(c.name) : 'this client'}.</div>` : r.src === 'default' ? `<div class="pvn">Default fee — change it in Settings → Rate card, or type “at Rs 1000”.</div>` : ''}</div>`;
   }
-  return `<div class="pv"><div class="pvh">${when} · ${TYPE_LABEL[p.type]}</div><dl>${row('Client', clientTxt)}${row('For', esc(p.description || p.project))}</dl>
+  return `<div class="pv"><div class="pvh">${when} · ${TYPE_LABEL[p.type]}</div><dl>${row('Client', clientTxt)}${row('For', esc(p.description || p.project))}${paidRow(p)}</dl>
     <div class="pvt"><span>Amount</span><b class="num">${inr(p.amount)}</b></div></div>`;
 }
+function paidRow(p) { if (!p.paid || p.date > todayISO()) return ''; return `<dt>Payment</dt><dd><b style="color:var(--success)">Paid</b>${p.paid.mode ? ' · ' + esc(p.paid.mode) : ''} <span class="mute font-normal">· logs as Settled</span></dd>`; }
 const qGrow = () => { const q = $('#qInput'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight + 2, 150) + 'px'; };
 $('#qInput').addEventListener('keydown', (e) => {
   // hardware keyboard: Enter logs, Shift+Enter adds a line. Phone keyboards: Return adds a line, ↑ logs.
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('#quick').requestSubmit(); }
 });
+const showPatterns = () => { const q = $('#qInput'); if (q.value.trim() || document.activeElement !== q) return; const h = patternChips(); $('#preview').innerHTML = h; $('#preview').classList.toggle('pvon', !!h); };
+$('#qInput').addEventListener('focus', () => setTimeout(showPatterns, 120));
+$('#qInput').addEventListener('blur', () => setTimeout(() => { const q = $('#qInput'); if (!q.value.trim() && document.activeElement !== q) { $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); } }, 180));
+$('#preview').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-act]')) e.preventDefault(); });
 $('#qInput').addEventListener('input', (e) => {
   qGrow();
   const v = e.target.value.trim();
+  if (!v) { showPatterns(); return; }
   const qm = v.match(/^\s*(?:quote|quotation|estimate)\b\s*(?:for\s+)?[:\-–]?\s*/i);
   const html = v.length > 2 ? (qm ? describe(parseLine(v.slice(qm[0].length))).replace('<div class="pvh">', '<div class="pvh"><b>Quotation</b> · ') : describe(parseLine(v))) : '';
   $('#preview').innerHTML = html; $('#preview').classList.toggle('pvon', !!html);
@@ -3207,7 +3442,7 @@ $('#qInput').addEventListener('input', (e) => {
 $('#quick').addEventListener('submit', (e) => {
   e.preventDefault();
   const inp = $('#qInput'); const text = inp.value.trim(); if (!text) return;
-  if (quickLog(text)) { inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); }
+  if (quickLog(text)) { learnShape(text); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); }
 });
 
 // no client named and no price → park it as "Later"; "later:" / "note:" prefix forces it
@@ -3216,6 +3451,7 @@ function quickLog(text) {
   const qm = String(text).match(/^\s*(?:quote|quotation|estimate)\b\s*(?:for\s+)?[:\-–]?\s*/i);
   if (qm) return quickQuote(text.slice(qm[0].length));
   const p = parseLine(text);
+  if (p.payment) return quickPayment(text, p);
   const future = p.date > todayISO();
   const hhmm = (m) => `${pad2(Math.floor((m % 1440) / 60))}:${pad2(m % 60)}`;
   const times = p.segs?.length ? { start: hhmm(p.segs[0].st), end: hhmm(p.segs[p.segs.length - 1].en), ...(p.breakMin ? { breakMin: p.breakMin } : {}) } : {};
@@ -3248,6 +3484,7 @@ function quickLog(text) {
     Object.assign(e, times);
   } else { e.amount = round2(p.amount); e.description = p.description || (p.type === 'flat' ? 'Flat fee' : 'Reimbursement'); if (p.task && p.type === 'flat') e.task = p.task; if (p.type === 'flat' && p.project) e.project = p.project; }
   if (future) e.status = 'Booked';
+  else if (p.paid) { e.status = 'Settled'; e.settledAt = e.date; e.paidMode = p.paid.mode || 'UPI'; }
   dealAdjust(e);
   // "flat deal ₹25,000 for Kabir on Midnight EP" makes Midnight EP a flat-deal project
   const makeDeal = e.type === 'flat' && e.project && /\b(?:deal|project\s+fee|package|lump\s*sum|fixed|whole\s+project)\b/i.test(text) && projMode(c.id, e.project) === 'hourly';
@@ -3260,7 +3497,7 @@ function quickLog(text) {
     toast(`<b>${esc(e.project)}</b> is a flat deal · <b class="num">${inr(e.amount)}</b><br><span class="mute">Hours you log for it are tracked, not billed again.</span>`, { timeout: 8000, actions: [{ label: 'Open project', fn: () => openProject(e.dealFor) }] }); return true; }
   if (future) { bookedToast(e, created ? c : null); return true; }
   const what = e.type === 'session' ? (e.qty ? `<span class="num">${e.qty}×</span> ${esc(e.task)}${e.hours ? ` · ${hrs(e.hours)}` : ''}` : `<span class="num">${hrs(e.hours)}</span> ${esc(e.task)}`) : esc(e.description);
-  toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
+  toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>${e.status === 'Settled' ? ` · <b style="color:var(--success)">paid</b>${e.paidMode ? ' (' + esc(e.paidMode) + ')' : ''}` : ''}${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
     timeout: 7000,
     actions: [
       { label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === e.id) || e) },
@@ -3270,6 +3507,16 @@ function quickLog(text) {
   return true;
 }
 
+async function deleteEntryAsk(existing, after) {
+  const inv = existing.invoiceId && allDocs('invoice').find((d) => d.id === existing.invoiceId && d.status !== 'cancelled');
+  const msg = (inv ? `This entry is on <b class="num">${esc(inv.number)}</b>. Its line will be taken off that invoice and the total recalculated.<br>` : '') + 'You can undo right after.';
+  if (!(await confirmSheet('Delete entry?', msg, 'Delete', true))) return false;
+  const keepDoc = existing.invoiceId && rawDoc(existing.invoiceId) ? JSON.parse(JSON.stringify(rawDoc(existing.invoiceId))) : null; const keepE = { ...existing };
+  const r = existing.invoiceId ? invoiceSyncOps([], [existing.id]) : { ops: [], note: '' };
+  commit([{ col: 'entries', id: existing.id, del: true }, ...r.ops]); after?.();
+  toast('Entry deleted.' + (r.note ? `<br><span class="mute">Invoice: ${esc(r.note)}</span>` : ''), { kind: 'info', timeout: 7000, actions: [{ label: 'Undo', fn: () => { commit([{ col: 'entries', obj: keepE }, ...(keepDoc ? [{ col: 'invoices', obj: keepDoc }] : [])]); toast('Restored.', { kind: 'info', timeout: 2000 }); } }] });
+  return true;
+}
 /* ------------------------------ entry modal ------------------------------ */
 function openEntryModal(entry, opts = {}) {
   const existing = entry?.id ? S.entries.find((x) => x.id === entry.id) : null;
@@ -3407,10 +3654,7 @@ function openEntryModal(entry, opts = {}) {
   f.hours2.addEventListener('input', () => { manual(f.hours2); timeCalc('hours'); });
   f.hours.oninput = calc; f.amount.oninput = calc; f.discount.oninput = calc; f.qty.oninput = calc; f.hours2.oninput = () => { f.hours.value = f.hours2.value; calc(); };
   setType(type);
-  if (existing && $('#eDel', w)) $('#eDel', w).onclick = async () => {
-    const msg = inv ? `This entry is on <b class="num">${esc(inv.number)}</b>. Its line will be taken off that invoice and the total recalculated.` : 'This can’t be undone.';
-    if (await confirmSheet('Delete entry?', msg, 'Delete', true)) { const r = existing.invoiceId ? invoiceSyncOps([], [existing.id]) : { ops: [], note: '' }; commit([{ col: 'entries', id: existing.id, del: true }, ...r.ops]); closeSheet(w); toast('Entry deleted.' + (r.note ? `<br><span class="mute">Invoice: ${esc(r.note)}</span>` : ''), { kind: 'info' }); }
-  };
+  if (existing && $('#eDel', w)) $('#eDel', w).onclick = () => deleteEntryAsk(existing, () => closeSheet(w));
   f.onsubmit = (ev) => {
     ev.preventDefault();
     const ops = []; let cid = f.clientId.value;
@@ -4815,6 +5059,8 @@ VIEWS.quick = function () {
   const create = [
     have.has('newEntry') ? '' : tile({ act: 'newEntry', icon: 'plus', title: 'New entry', sub: 'Fill in a form' }),
     tile({ act: 'qFill', attrs: 'data-v="Tomorrow "', icon: 'cal', title: 'Book a session', sub: 'Future date → Booked', color: 'info' }),
+    tile({ act: 'qFill', attrs: `data-v="${esc(patternFill('{c} received '))}"`, icon: 'money', title: 'Payment received', sub: 'Clears what they owe', color: 'success' }),
+    tile({ act: 'qGuide', icon: 'bolt', title: 'What can I type?', sub: 'Patterns that learn from you' }),
     have.has('quote') ? '' : tile({ act: 'qNew', attrs: 'data-v="quote"', icon: 'quote', title: 'New quotation' }),
     have.has('invoice') ? '' : tile({ act: 'qNew', attrs: 'data-v="invoice"', icon: 'inv', title: 'New invoice' }),
     have.has('upload') ? '' : tile({ act: 'qUpload', icon: 'up', title: 'Upload PDFs', sub: 'To Files' }),
@@ -5323,6 +5569,7 @@ const ACTIONS = {
   scFreq: (d) => { const f = (S.freq || [])[+d.i]; if (f) fillQuick(f.text); },
   scManage: () => openShortcuts(),
   qFill: (d) => fillQuick(d.v),
+  qGuide: () => { $('#qInput')?.blur(); openPatternGuide(); },
   qLog: (d) => { const f = (S.freq || [])[+d.i]; if (f) quickLog(f.text); },
   qNew: (d) => openDocEditor({ type: d.v }),
   qUpload: () => pickAndUpload({}),
@@ -5344,7 +5591,14 @@ const ACTIONS = {
   deleteAccount: () => deleteAccount(),
   more: () => openMore(),
   newEntry: () => openEntryModal(),
-  editEntry: (d) => { const e = S.entries.find((x) => x.id === d.id); if (e) openEntryModal(e); },
+  editEntry: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (e) openEntryModal(e); },
+  ePaidQ: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (e) markPaidSheet([e]); },
+  eInvQ: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (!e) return;
+    if (e.status === 'Invoiced' && e.invoiceId) return openDocView(e.invoiceId);
+    const more = S.entries.filter((x) => x.clientId === e.clientId && x.status === 'Unbilled' && x.id !== e.id && (!e.project || x.project === e.project));
+    openDocEditor({ type: 'invoice', clientId: e.clientId, entryIds: [e.id, ...more.map((x) => x.id)] });
+    if (more.length) toast(`Added ${more.length} more unbilled entr${more.length === 1 ? 'y' : 'ies'} for ${esc(clientName(e.clientId))}${e.project ? ' · ' + esc(e.project) : ''} — remove any you don’t want.`, { kind: 'info', timeout: 5000 }); },
+  eDelQ: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (e) deleteEntryAsk(e); },
   fillQuick: (d) => { const i = $('#qInput'); i.value = d.v; i.dispatchEvent(new Event('input')); i.focus(); },
   genInvoice: (d) => openDocEditor({ type: 'invoice', clientId: d.id, entryIds: S.entries.filter((e) => e.clientId === d.id && e.status === 'Unbilled').map((e) => e.id) }),
   ledgerClient: (d) => { S.filters = { ...S.filters, client: d.id, status: 'Unbilled' }; S.scroll.ledger = 0; go('ledger'); },
