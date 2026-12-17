@@ -1,6 +1,6 @@
 /* StudioLog service worker — app shell offline cache.
    Bump VERSION whenever you upload a new index.html so phones pick it up. */
-const VERSION = 'studiolog-v2.21.0';
+const VERSION = 'studiolog-v2.22.0';
 // The live app (/StudioLog/) and the test version (/StudioLog/beta/) each keep their own cache
 const SCOPE = new URL(self.registration.scope).pathname;
 const IS_BETA = SCOPE.endsWith('/beta/');
@@ -19,6 +19,7 @@ const SHELL = [
   './icons/mark-dark.svg',
   './brand/studiolog-horizontal-dark.svg',
   './js/invoice-engine.js',
+  './js/qr.js',
   './fonts/SLSerif-Regular.ttf',
   './fonts/SLSerif-Bold.ttf',
   './fonts/SLSerif-Italic.ttf',

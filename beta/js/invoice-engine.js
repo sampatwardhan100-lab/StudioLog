@@ -433,7 +433,18 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
         put(linesB[0], tx, Y0, { family: b.family, bold: b.titleBold, size: b.titleSize });
         let yy = Y0 + (asc(ft) + dsc(ft)) * b.titleSize + (+b.firstGap) - (b.lineH - (asc(fl) + dsc(fl)) * b.lineSize) * 0;
         linesB.slice(1).forEach((ln, i) => { put(ln, tx, yy + i * b.lineH, { family: b.family, size: b.lineSize }); });
-        hgt = (yy - Y0) + (linesB.length - 2) * b.lineH + (asc(fl) + dsc(fl)) * b.lineSize; break;
+        hgt = (yy - Y0) + (linesB.length - 2) * b.lineH + (asc(fl) + dsc(fl)) * b.lineSize;
+        // optional "scan to pay" QR on the right (UPI), drawn as filled module runs
+        const q = h.qr ? h.qr(doc) : null;
+        if (q && q.size) {
+          const QS = +q.pt || 74, mod = QS / (q.size + 2), qx = X0 + CW - ind - QS, qy = Y0;
+          ops.push({ t: 'rect', x: qx, y: qy, w: QS, h: QS, fill: '#ffffff' });
+          for (let r = 0; r < q.size; r++) { let c = 0; while (c < q.size) { if (!q.dark(c, r)) { c++; continue; } let e = c; while (e < q.size && q.dark(e, r)) e++; ops.push({ t: 'rect', x: qx + (c + 1) * mod, y: qy + (r + 1) * mod, w: (e - c) * mod + 0.05, h: mod + 0.05, fill: '#000000' }); c = e; } }
+          const fs = 6.8; const fq = F(T.family, false, false);
+          (q.label || []).forEach((ln, i) => put(ln, qx - 20, qy + QS + 3 + i * fs * 1.25, { size: fs, align: 'center', w: QS + 40, color: '#444444' }));
+          hgt = Math.max(hgt, QS + 3 + (q.label || []).length * fs * 1.25 + (asc(fq) + dsc(fq)) * fs * 0.2);
+        }
+        break;
       }
       case 'notes': {
         const L = lineOf(b); const f = F(T.family, false, false); let yy = Y0;
