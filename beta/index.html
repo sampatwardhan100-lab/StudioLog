@@ -177,6 +177,9 @@
   details.dvmore>summary{list-style:none} details.dvmore>summary::-webkit-details-marker{display:none}
   details.dvmore[open]>summary span{transform:rotate(180deg)}
   .setnav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);margin:0 -4px 10px;padding:6px 4px}
+  .shbanner{margin:-4px 0 12px;padding:9px 12px;border-radius:12px;font-size:13px;background:color-mix(in srgb,var(--info) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--info) 35%,var(--border))}
+  .shbanner.ro{background:color-mix(in srgb,var(--amber) 12%,var(--surface));border-color:color-mix(in srgb,var(--amber) 40%,var(--border))}
+  .rcthumb{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--border);flex:none;background:var(--surface-2)}
   .tmr{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:18px;background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border));box-shadow:0 4px 18px rgba(0,0,0,.12)}
   .tmr b{font-size:17px;letter-spacing:.02em}
   .tdot{width:10px;height:10px;border-radius:50%;background:var(--rose);flex:none;animation:tpulse 1.4s ease-in-out infinite}
@@ -496,7 +499,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.22.0';
+const APP_VERSION = '2.23.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -930,8 +933,10 @@ function applyOps(ops) {
 }
 function commit(ops) {
   if (!ops.length) return;
-  const now = Date.now();
-  ops.forEach((op) => { if (op.obj) { op.obj.updatedAt = now; op.obj.createdAt = op.obj.createdAt || now; } });
+  if (viewOnly()) { toast('View only — the owner of this profile hasn’t given you edit access.', { kind: 'warn' }); return; }
+  const now = Date.now(); const team = S.mode === 'cloud' && (isShared() || sharesOf(S.profile).length);
+  ops.forEach((op) => { if (op.obj) { op.obj.updatedAt = now; op.obj.createdAt = op.obj.createdAt || now; if (team) op.obj.by = S.email || ''; } });
+  portalTouch(ops);
   applyOps(ops);                          // optimistic: UI updates instantly
   if (S.mode === 'local') saveLocal();
   else if (S.mode === 'cloud') cloudWrite(ops);
@@ -1630,19 +1635,62 @@ function statementText(cid) {
   if (b.owner || b.name) L.push('', `— ${b.owner || b.name}`);
   return { text: L.join('\n').replace(/\n{3,}/g, '\n\n'), total, invDue, unAmt, cr, invs: invs.length, un: un.length, c };
 }
+/* client link: a read-only page for one client (portal.html#token) — what they owe, with a UPI button */
+const newToken = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, (x) => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 56]).join(''); };
+const portalUrl = (tok) => `${appLink()}portal.html#${tok}`;
+function portalData(cid) {
+  const c = client(cid); const b = S.settings.business || {}; const today = todayISO();
+  const invs = allDocs('invoice').filter((d) => d.clientId === cid && canSwipePay(d)).sort((a, x) => (a.date || '').localeCompare(x.date || ''));
+  const un = S.entries.filter((e) => e.clientId === cid && e.status === 'Unbilled' && +e.amount > 0).sort((a, x) => a.date.localeCompare(x.date));
+  const paid = allDocs('invoice').filter((d) => d.clientId === cid && docStatus(d) === 'paid').sort((a, x) => (x.date || '').localeCompare(a.date || '')).slice(0, 6);
+  const cr = creditOf(c); const due = Math.max(0, round2(sum(invs, (d) => d.totals.outstanding) + sum(un, (e) => e.amount) - cr));
+  return { v: 1, client: c.name, asOf: today, updatedAt: Date.now(), due, credit: cr,
+    biz: { name: b.name || '', owner: b.owner || '', phone: b.phone || '', email: b.email || '', payment: b.payment || '', upi: upiOk(upiId()) ? upiId() : '' },
+    invoices: invs.map((d) => ({ no: d.number, date: d.date, dueDate: d.dueDate || '', total: d.totals.total, out: d.totals.outstanding, late: d.dueDate && d.dueDate < today ? Math.round((fromISO(today) - fromISO(d.dueDate)) / 864e5) : 0 })),
+    work: un.slice(0, 60).map((e) => ({ date: e.date, what: entryTitle(e), hrs: e.type === 'session' ? +e.hours || 0 : 0, amt: +e.amount || 0 })), more: Math.max(0, un.length - 60),
+    paid: paid.map((d) => ({ no: d.number, date: d.date, total: d.totals.total })) };
+}
+async function publishPortal(cid, quiet) {
+  const c = client(cid); if (!c?.portal || S.mode !== 'cloud' || viewOnly()) return false;
+  try { await fb.F.setDoc(fb.F.doc(fb.db, 'portal', c.portal), { ownerUid: S.uid, data: JSON.stringify(portalData(cid)), updatedAt: Date.now() }); return true; }
+  catch (e) { if (!quiet) toast(e.code === 'permission-denied' ? 'Client links aren’t switched on yet — publish the new Firestore rules (see the README).' : 'Couldn’t update the client link: ' + esc(e.code || e.message), { kind: 'err', timeout: 8000 }); return false; }
+}
+let portalQ = new Set(), portalT = 0;
+function portalTouch(ops) {
+  if (S.mode !== 'cloud') return;
+  ops.forEach((op) => { const o = op.obj || (op.id && (S.entries.find((x) => x.id === op.id) || S.invoices.find((x) => x.id === op.id))); const cid = o?.clientId || (op.col === 'clients' ? o?.id : ''); if (cid && client(cid)?.portal) portalQ.add(cid); });
+  if (!portalQ.size) return; clearTimeout(portalT);
+  portalT = setTimeout(() => { const q = [...portalQ]; portalQ = new Set(); q.forEach((cid) => publishPortal(cid, true)); }, 4000);
+}
+function portalBox(c) {
+  if (S.mode !== 'cloud') return '<div class="text-[12.5px] mute mt-3">Sign in to make a <b>client link</b> — a page your client can open any time to see what’s due and pay by UPI.</div>';
+  if (!c.portal) return `<div class="card p-3 mt-3"><div class="font-semibold">Client link</div><div class="text-[12.5px] mute mt-1">A private page for ${esc(c.name)}: what’s due, unpaid invoices, work not invoiced yet and a UPI pay button. It updates by itself when you log or record payments.</div><button class="btn btn-sm btn-amber w-full mt-2" data-stx="plink">Create client link</button></div>`;
+  return `<div class="card p-3 mt-3"><div class="flex justify-between items-center"><span class="font-semibold">Client link</span><span class="text-[12px]" style="color:var(--success)">on · updates by itself</span></div>
+    <div class="text-[12px] mute mt-1 break-all num">${esc(portalUrl(c.portal))}</div>
+    <div class="grid grid-cols-3 gap-2 mt-2"><button class="btn btn-sm btn-emerald" data-stx="pwa">WhatsApp</button><button class="btn btn-sm" data-stx="pcopy">Copy</button><button class="btn btn-sm" data-stx="popen">Open</button></div>
+    <button class="btn btn-sm btn-ghost w-full mt-1" data-stx="poff" style="color:var(--rose)">Turn off this link</button></div>`;
+}
 function openStatement(cid) {
   const D = statementText(cid); if (!D) return;
   const w = openSheet(`${sheetHead('Statement', esc(D.c.name))}
     <div class="grid grid-cols-3 gap-2 mb-3">${[['Invoices unpaid', D.invDue], ['Not invoiced', D.unAmt], ['Total due', D.total]].map(([l, v], i) => `<div class="well px-2.5 py-2"><div class="lbl">${l}</div><div class="num text-[14px] mt-0.5 ${i === 2 ? 'font-semibold' : ''}">${inr(v)}</div></div>`).join('')}</div>
     <textarea class="inp" rows="12" id="stTxt" style="font-size:13.5px;line-height:1.45">${esc(D.text)}</textarea>
     <div class="text-[12px] mute mt-1">Edit anything before sending.${D.cr > 0.5 ? ' The advance is taken off the total.' : ''}</div>
-    <div class="grid grid-cols-2 gap-2 mt-3"><button class="btn btn-emerald" data-stx="wa">WhatsApp</button><button class="btn" data-stx="share">Share…</button><button class="btn" data-stx="copy">Copy</button><button class="btn" data-stx="mail">Email</button></div>`);
+    <div class="grid grid-cols-2 gap-2 mt-3"><button class="btn btn-emerald" data-stx="wa">WhatsApp</button><button class="btn" data-stx="share">Share…</button><button class="btn" data-stx="copy">Copy</button><button class="btn" data-stx="mail">Email</button></div>
+    <div id="pBox">${portalBox(D.c)}</div>`);
+  if (D.c.portal) publishPortal(cid, true);
   w.addEventListener('click', async (e) => {
     const x = e.target.closest('[data-stx]')?.dataset.stx; if (!x) return; const tx = $('#stTxt', w).value;
     if (x === 'wa') window.open(waLink({ client: D.c, clientId: D.c.id }, tx), '_blank');
     if (x === 'copy') toast((await copyText(tx)) ? 'Copied.' : 'Couldn’t copy.', { timeout: 1500 });
     if (x === 'share') { if (navigator.share) navigator.share({ text: tx, title: `Statement — ${D.c.name}` }).catch(() => {}); else toast((await copyText(tx)) ? 'Copied — paste it anywhere.' : 'Couldn’t copy.', { timeout: 2000 }); }
     if (x === 'mail') location.href = `mailto:${encodeURIComponent(D.c.email || '')}?subject=${encodeURIComponent(`Statement — ${D.c.name}`)}&body=${encodeURIComponent(tx)}`;
+    const c = client(cid); const redraw = () => { $('#pBox', w).innerHTML = portalBox(client(cid)); };
+    if (x === 'plink') { const tok = newToken(); commit([{ col: 'clients', obj: { ...c, portal: tok } }]); if (await publishPortal(cid)) { redraw(); toast('Client link ready — send it to them.', { timeout: 2500 }); } else { commit([{ col: 'clients', obj: { ...client(cid), portal: null } }]); redraw(); } }
+    if (x === 'pcopy') toast((await copyText(portalUrl(c.portal))) ? 'Link copied.' : 'Couldn’t copy.', { timeout: 1500 });
+    if (x === 'popen') window.open(portalUrl(c.portal), '_blank');
+    if (x === 'pwa') window.open(waLink({ client: c, clientId: c.id }, `Hi ${c.name}, here’s your account with ${(S.settings.business || {}).name || 'me'} — what’s due and how to pay:\n${portalUrl(c.portal)}`), '_blank');
+    if (x === 'poff' && (await confirmSheet('Turn off the client link?', 'The page stops working straight away. You can make a new link later (with a different address).', 'Turn off', true))) { fb.F.deleteDoc(fb.F.doc(fb.db, 'portal', c.portal)).catch(() => {}); commit([{ col: 'clients', obj: { ...c, portal: null } }]); redraw(); }
   });
 }
 /* ---------- Settings: a jump menu of its sections ---------- */
@@ -1657,25 +1705,30 @@ function buildSetNav() {
   nav.addEventListener('click', (e) => { const b = e.target.closest('[data-setgo]'); if (!b) return; const el = document.getElementById(b.dataset.setgo); if (!el) return; if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({ behavior: RM.matches ? 'auto' : 'smooth', block: 'start' }); });
 }
 /* ---------- session timer: start when you start, stop → the entry is filled in ---------- */
-const tmrKey = () => `studiolog.timer.${S.profile || 'local'}`;
-const tmrGet = () => { try { return JSON.parse(localStorage.getItem(tmrKey()) || 'null'); } catch { return null; } };
-const tmrSet = (t) => { if (t) localStorage.setItem(tmrKey(), JSON.stringify(t)); else localStorage.removeItem(tmrKey()); renderTimer(); };
+// signed in: one timer per person, synced (start on the phone, stop on the Mac); otherwise kept on this device
+const tmrKey = () => 'studiolog.timer';
+const tmrGet = () => { if (S.mode === 'cloud') return S.timer || null; try { return JSON.parse(localStorage.getItem(tmrKey()) || 'null'); } catch { return null; } };
+const tmrSet = (t) => {
+  if (S.mode === 'cloud') { S.timer = t || null; fb.F.setDoc(fb.F.doc(fb.db, 'users', S.uid, 'meta', 'timer'), { t: t || null, at: Date.now() }).catch((e) => console.warn('timer', e)); }
+  else if (t) localStorage.setItem(tmrKey(), JSON.stringify(t)); else localStorage.removeItem(tmrKey());
+  renderTimer();
+};
 const tmrElapsed = (t) => Math.max(0, (t.pausedAt || Date.now()) - t.start - (t.pausedMs || 0));
 const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 let tmrTick = 0;
 function renderTimer() {
   const box = $('#tmr'); if (!box) return; const t = tmrGet(); clearInterval(tmrTick);
   if (!t) { box.innerHTML = ''; box.classList.add('hidden'); return; }
-  const c = t.clientId ? client(t.clientId) : null; const long = tmrElapsed(t) > 14 * 3600e3;
+  const c = t.clientId && t.pid === S.profile ? client(t.clientId) : null; const long = tmrElapsed(t) > 14 * 3600e3; const other = t.pid && t.pid !== S.profile;
   box.classList.remove('hidden');
   box.innerHTML = `<div class="tmr ${t.pausedAt ? 'paused' : ''}">
-    <span class="tdot" aria-hidden="true"></span><span class="min-w-0 flex-1"><b class="num" id="tmrT">${clock(tmrElapsed(t))}</b><span class="block text-[11.5px] mute truncate">${t.pausedAt ? 'Paused · ' : ''}${esc(c ? c.name : 'Session')}${t.project ? ' · ' + esc(t.project) : ''}${long ? ' · still running?' : ''}</span></span>
+    <span class="tdot" aria-hidden="true"></span><span class="min-w-0 flex-1"><b class="num" id="tmrT">${clock(tmrElapsed(t))}</b><span class="block text-[11.5px] mute truncate">${t.pausedAt ? 'Paused · ' : ''}${esc(c ? c.name : 'Session')}${t.project ? ' · ' + esc(t.project) : ''}${other ? ' · in ' + esc(t.pname || 'another profile') : ''}${long ? ' · still running?' : ''}</span></span>
     <button class="btn btn-sm" data-act="tmrPause">${t.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn btn-sm btn-amber" data-act="tmrStop">Stop & log</button></div>`;
   if (!t.pausedAt) tmrTick = setInterval(() => { const el = $('#tmrT'); if (el) el.textContent = clock(tmrElapsed(tmrGet() || t)); }, 1000);
 }
 function startTimer(o = {}) {
   if (tmrGet()) { toast('A timer is already running — stop it first.', { kind: 'warn' }); return; }
-  tmrSet({ start: Date.now(), clientId: o.clientId || '', project: o.project || '', task: o.task || '', pausedMs: 0 });
+  tmrSet({ start: Date.now(), clientId: o.clientId || '', project: o.project || '', task: o.task || '', pausedMs: 0, pid: S.profile, pname: activeProfile().name });
   toast(`Timer started${o.clientId ? ` for <b>${esc(clientName(o.clientId))}</b>` : ''}. Stop it when the session ends — the entry fills itself in.`, { timeout: 4000 });
 }
 function openTimerStart() {
@@ -1691,6 +1744,7 @@ function openTimerStart() {
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 function stopTimer() {
   const t = tmrGet(); if (!t) return;
+  if (t.pid && t.pid !== S.profile) { switchProfile(t.pid, true); toast(`Opening <b>${esc(t.pname || 'its profile')}</b> to log the session…`, { kind: 'info', timeout: 2500 }); let n = 0; const go = () => (S.mode !== 'cloud' || S.synced.clients || n++ > 40 ? stopTimer() : setTimeout(go, 150)); setTimeout(go, 300); return; }
   const end = t.pausedAt || Date.now(); const st = new Date(t.start), en = new Date(end);
   const workMs = tmrElapsed({ ...t, pausedAt: end }); const brk = Math.round((t.pausedMs || 0) / 60000);
   if (workMs < 60000) { tmrSet(null); toast('Timer stopped — under a minute, nothing logged.', { kind: 'info' }); return; }
@@ -2626,6 +2680,7 @@ const FileStore = {
     const all = await idbDo('meta', 'readonly', (st) => st.getAll()); return (all || []).filter((m) => m.profile === S.profile).map(({ key, ...m }) => m);
   },
   async put(meta, bytes, onProgress) {
+    if (viewOnly()) throw new Error('View only — you can’t add files to this shared profile.');
     const n = Math.max(1, Math.ceil(bytes.length / CHUNK)); meta.chunks = n;
     if (S.mode === 'cloud') {
       const { F, db } = fb;
@@ -3154,6 +3209,8 @@ function render(force) {
   $$('#nav .navb').forEach((b) => b.classList.contains('on') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('#viewTitle').textContent = title;
   const qi = $('#qInput'); if (qi && !qi.value) qi.placeholder = quickExamples()[0];
+  if (isShared()) { const sh = sharedList().find((x) => x.id === S.profile); v.querySelector('h1')?.insertAdjacentHTML('afterend', `<div class="shbanner ${S.role === 'view' ? 'ro' : ''}"><b>${S.role === 'view' ? 'View only' : 'Shared with you'}</b> · ${esc(sh?.name || 'Shared profile')} from ${esc(sh?.owner || 'its owner')}${S.role === 'edit' ? ' · you can add and edit' : ''}</div>`); }
+  if (S.view === 'dash' && pendingInvites().length) v.querySelector('h1')?.insertAdjacentHTML('afterend', pendingInvites().map((x) => `<div class="card p-4 mb-3" style="border-color:color-mix(in srgb,var(--accent) 50%,var(--border))"><div class="font-semibold">${esc(x.ownerName || x.ownerEmail)} shared “${esc(x.profileName || 'a profile')}” with you</div><div class="text-[12.5px] mute mt-1">You can ${x.role === 'edit' ? 'add and edit everything in it' : 'look at everything in it, but not change it'}. It opens as a separate profile — your own books stay apart.</div><div class="flex gap-2 mt-3"><button class="btn btn-amber btn-sm flex-1" data-act="shAccept" data-id="${esc(x._id)}">Accept</button><button class="btn btn-sm" data-act="shDecline" data-id="${esc(x._id)}">Decline</button></div></div>`).join(''));
   applySearch();
   if (S.anim) { const k = S.anim; S.anim = null; animateIn(k); }
   runRetainers(); maybeGuestImport();
@@ -3216,6 +3273,19 @@ function entrySwipe(e, row) {
   ];
   return swipeWrap(e.id, row, acts, canPayE(e) ? { act: 'ePaidQ', label: 'Mark paid' } : null);
 }
+// a phone photo → JPEG ≤1600px (~150–300 KB) + a tiny thumbnail kept on the entry
+async function compressPhoto(file) {
+  const bmp = await (window.createImageBitmap ? createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null) : null) || await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('not an image')); i.src = URL.createObjectURL(file); });
+  const draw = (max, q) => { const k = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
+  const full = draw(1600, 0.72); const thumb = draw(160, 0.6);
+  return { bytes: b64dec(full.split(',')[1]), thumb, url: full };
+}
+async function viewReceipt(src) {
+  let url = src?.url || '';
+  if (!url && src?.receiptId) { try { await loadFiles(); const m = (S.files || []).find((x) => x.id === src.receiptId); if (!m) throw new Error('not found — it may still be uploading from another device'); url = URL.createObjectURL(new Blob([await FileStore.get(m)], { type: 'image/jpeg' })); } catch (e) { toast('Couldn’t open the receipt: ' + esc(e.message || e), { kind: 'err' }); return; } }
+  if (!url) return;
+  openSheet(`${sheetHead('Receipt', esc(src.description || ''))}<img src="${url}" alt="Receipt photo" style="width:100%;border-radius:12px;border:1px solid var(--border)"><a class="btn w-full mt-3" href="${url}" download="receipt.jpg">Save photo</a>`);
+}
 function entryRow(e, showClient = true, showDate = false) {
   const why = hiddenWhy(e); const pk = pkgOf(e.pkg); const selOn = S.sel && S.view === 'ledger'; const picked = selOn && S.sel.has(e.id);
   const row = `<button class="row${why ? ' row-out' : ''}" data-act="${selOn ? 'selToggle' : 'editEntry'}" data-id="${e.id}" ${selOn ? `aria-pressed="${picked}"` : ''} data-s="${esc([clientName(e.clientId), e.project, e.task, e.description, e.status, inr(e.amount), pk?.name || '', why].join(' ').toLowerCase())}">
@@ -3223,7 +3293,7 @@ function entryRow(e, showClient = true, showDate = false) {
     <span class="tag tag-${e.type} num">${TYPE_TAG[e.type]}</span>
     <span class="flex-1 min-w-0">
       <span class="block text-[14px] font-semibold truncate">${showClient ? esc(clientName(e.clientId)) + ' <span class="mute font-normal">·</span> ' : ''}${esc(entryTitle(e))}</span>
-      <span class="block text-[12px] mute truncate mt-0.5">${showDate ? fmtDate(e.date) + ' · ' : ''}${entrySub(e)}${e.type === 'session' && e.description ? ' · ' + esc(e.description) : ''}</span>
+      <span class="block text-[12px] mute truncate mt-0.5">${showDate ? fmtDate(e.date) + ' · ' : ''}${entrySub(e)}${e.type === 'session' && e.description ? ' · ' + esc(e.description) : ''}${e.receiptId ? ' · 🧾 receipt' : ''}${e.by && e.by !== S.email && (isShared() || sharesOf(S.profile).length) ? ' · by ' + esc(String(e.by).split('@')[0]) : ''}</span>
       ${pk || why ? `<span class="flex gap-1.5 mt-1 flex-wrap">${pk ? `<span class="mini">${esc(pk.name)}</span>` : ''}${why && why !== pk?.name ? `<span class="mini">${esc(why)}</span>` : ''}</span>` : ''}
     </span>
     <span class="flex flex-col items-end gap-1.5 flex-none">
@@ -3683,6 +3753,7 @@ $('#quick').addEventListener('submit', (e) => {
   { const sm = text.match(/^\s*(?:start|begin)(?:\s+(?:a\s+)?(?:timer|session|clock))?(?:\s+(?:for|with))?\s*(.*)$/i);
     if (sm && !/\d/.test(sm[1] || '')) { const p = sm[1] ? parseLine(sm[1]) : {}; startTimer({ clientId: p.clientId || '', project: p.project || '' }); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); return; }
     if (/^\s*(?:stop|end|finish)(?:\s+(?:the\s+)?(?:timer|session|clock))?\s*$/i.test(text) && tmrGet()) { stopTimer(); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); return; } }
+  if (viewOnly()) { toast('View only — you can’t log in this shared profile.', { kind: 'warn' }); return; }
   if (quickLog(text)) { learnShape(text); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); }
 });
 
@@ -3799,6 +3870,7 @@ function openEntryModal(entry, opts = {}) {
       <div data-for="session"><label class="fl">Discount ₹ <span class="mute font-normal">· optional</span></label><input class="inp num" name="discount" type="number" min="0" step="1" inputmode="decimal" value="${esc(e.discount || '')}"></div>
       <div><label class="fl" data-desc-label>Description</label><input class="inp" name="description" value="${esc(e.description)}" placeholder="Cab, plugin, food… / Album mix deal"></div>
       <div data-for="expense flat"><label class="fl">Amount ₹</label><input class="inp num" name="amount" type="number" min="0" step="1" inputmode="decimal" value="${esc(e.amount)}"></div>
+      <div data-for="expense"><label class="fl">Receipt photo</label><div id="rcBox"></div></div>
       <div class="well flex items-center justify-between px-4 py-3"><span class="lbl">Total</span><span class="num text-xl font-semibold" id="eTotal">₹0</span></div>
       ${packages().length ? `<div><label class="fl">Package</label><select class="inp" name="pkg"><option value="">None</option>${packages().map((p) => `<option value="${p.id}" ${e.pkg === p.id ? 'selected' : ''}>${esc(p.name)}${p.separate ? ' (kept apart)' : ''}</option>`).join('')}</select></div>` : ''}
       <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide from Board totals</span><span class="block text-[13px] mute">Stays in the Ledger, marked Hidden</span></span><span class="switch"><input type="checkbox" name="hidden" ${e.hidden ? 'checked' : ''}><span></span></span></label>
@@ -3810,6 +3882,17 @@ function openEntryModal(entry, opts = {}) {
       </div>
     </form>`);
   const f = $('#entryForm', w);
+  // receipt photo (reimbursements): picked now, saved to Files when the entry is saved
+  let rc = { pending: null, removed: false };
+  const rcDraw = () => {
+    const box = $('#rcBox', w); if (!box) return;
+    const thumb = rc.pending ? rc.pending.thumb : !rc.removed && existing?.receiptId ? existing.receiptThumb : '';
+    box.innerHTML = thumb ? `<div class="flex items-center gap-3"><img class="rcthumb" src="${thumb}" alt="Receipt"><span class="flex-1 text-[12.5px] mute">${rc.pending ? 'Will be saved with this entry' : 'Saved in Files · Receipts'}</span><button type="button" class="btn btn-sm" data-rc="view">View</button><button type="button" class="btn btn-sm btn-ghost" data-rc="rm" style="color:var(--rose)">Remove</button></div>`
+      : `<label class="btn btn-sm w-full" style="cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Add a photo of the bill<input type="file" accept="image/*" hidden data-rc="file"></label>`;
+  };
+  rcDraw();
+  w.addEventListener('change', async (ev) => { if (ev.target.dataset?.rc !== 'file') return; const file = ev.target.files?.[0]; if (!file) return; try { rc.pending = await compressPhoto(file); rc.removed = false; rcDraw(); } catch (er) { toast('Couldn’t read that photo: ' + esc(er.message || er), { kind: 'err' }); } });
+  w.addEventListener('click', async (ev) => { const a = ev.target.closest('[data-rc]')?.dataset.rc; if (a === 'rm') { rc.pending = null; rc.removed = true; rcDraw(); } if (a === 'view') viewReceipt(rc.pending || existing); });
   if (existing) {
     $('#eCal', w).onclick = () => addToCalendar(bookingEvent(S.entries.find((x) => x.id === existing.id) || existing));
     if ($('#ePaid', w)) $('#ePaid', w).onclick = () => { closeSheet(w); setTimeout(() => markPaidSheet([S.entries.find((x) => x.id === existing.id) || existing]), 60); };
@@ -3938,7 +4021,13 @@ function openEntryModal(entry, opts = {}) {
     if (payLater) { obj.status = existing.status; obj.settledAt = existing.settledAt || null; }
     if (!BILLED_ST(obj.status)) obj.invoiceId = null;
     if (obj.type === 'session' && !BILLED_ST(obj.status)) dealAdjust(obj);
+    let rcSave = null, rcDrop = null;
+    if (obj.type === 'expense' && rc.pending) { const id = newId(); rcSave = { id, ...rc.pending }; obj.receiptId = id; obj.receiptThumb = rc.pending.thumb; if (existing?.receiptId) rcDrop = existing.receiptId; }
+    else if ((rc.removed || obj.type !== 'expense') && existing?.receiptId) { rcDrop = existing.receiptId; obj.receiptId = null; obj.receiptThumb = null; }
     ops.push({ col: 'entries', obj });
+    if (rcSave) { const meta = { id: rcSave.id, name: `Receipt · ${obj.description || 'expense'} · ${obj.date}.jpg`, type: 'image/jpeg', size: rcSave.bytes.length, hash: '', uploadedAt: todayISO(), pages: 1, text: '', thumb: rcSave.thumb, kind: 'receipt', clientId: obj.clientId || '', invoiceId: obj.invoiceId || '', entryId: obj.id, date: obj.date, fy: fyOf(obj.date), notes: obj.description || '' };
+      FileStore.put(meta, rcSave.bytes).then(() => { if (S.files) S.files.push(meta); }).catch((er) => toast('The receipt photo didn’t save: ' + esc(er.message || er), { kind: 'err', timeout: 7000 })); }
+    if (rcDrop) loadFiles().then(() => { const m = (S.files || []).find((x) => x.id === rcDrop); if (m) FileStore.remove(m).then(() => { S.files = S.files.filter((x) => x.id !== rcDrop); }).catch(() => {}); }).catch(() => {});
     let syncNote = '';
     if (existing?.invoiceId) { const r = obj.invoiceId ? invoiceSyncOps([obj]) : invoiceSyncOps([], [obj.id]); ops.push(...r.ops); syncNote = r.note; }
     let rateNote = rememberRateOps(ops, obj, existing);
@@ -5843,6 +5932,9 @@ const ACTIONS = {
   scManage: () => openShortcuts(),
   qFill: (d) => fillQuick(d.v),
   glossary: () => openGlossary(),
+  shAccept: (d) => shareRespond(d.id, true),
+  shDecline: (d) => shareRespond(d.id, false),
+  shLeave: async (d) => { const x = (S.shareIn || []).find((y) => y._id === d.id); if (x && (await confirmSheet('Leave this profile?', `You’ll stop seeing “${esc(x.profileName)}”. The owner can share it again.`, 'Leave', true))) { $$('#sheets .sheet').forEach((w) => closeSheet(w)); shareRespond(d.id, null); } },
   tmrStart: () => openTimerStart(),
   tmrStop: () => stopTimer(),
   tmrPause: () => { const t = tmrGet(); if (!t) return; if (t.pausedAt) tmrSet({ ...t, pausedMs: (t.pausedMs || 0) + (Date.now() - t.pausedAt), pausedAt: null }); else tmrSet({ ...t, pausedAt: Date.now() }); },
@@ -6021,8 +6113,17 @@ function profilesList() {
   const list = S.profiles.length ? S.profiles : [main];
   return list.some((x) => x.id === 'main') ? list : [main, ...list];
 }
-const activeProfile = () => profilesList().find((x) => x.id === S.profile) || profilesList()[0];
-const basePath = (pid = S.profile) => (pid === 'main' ? ['users', S.uid] : ['users', S.uid, 'profiles', pid]);
+const activeProfile = () => profilesList().find((x) => x.id === S.profile) || sharedList().find((x) => x.id === S.profile) || (isShared() ? { id: S.profile, name: 'Shared profile', color: '#60a5fa' } : profilesList()[0]);
+/* Sharing. shares/{ownerUid_pid_email} = { ownerUid, ownerEmail, ownerName, pid, profileName, color, email, role: 'view'|'edit', uid?, memberName?, acceptedAt?, createdAt }
+   A shared profile opens as "sh~ownerUid~pid" and reads/writes the owner's own documents; Firestore rules check the share. */
+const isShared = (pid = S.profile) => String(pid || '').startsWith('sh~');
+const sharedParts = (pid) => { const [, owner, p] = String(pid).split('~'); return { owner, pid: p }; };
+const shareId = (owner, pid, email) => `${owner}_${pid}_${String(email).trim().toLowerCase()}`;
+const sharedList = () => (S.shareIn || []).filter((x) => x.uid === S.uid).map((x) => ({ id: `sh~${x.ownerUid}~${x.pid}`, name: x.profileName || 'Shared profile', color: x.color || '#60a5fa', owner: x.ownerName || x.ownerEmail, role: x.role, share: x }));
+const pendingInvites = () => (S.shareIn || []).filter((x) => !x.uid);
+const sharesOf = (pid) => (S.shareOut || []).filter((x) => x.pid === pid);
+const viewOnly = () => S.mode === 'cloud' && S.role === 'view';
+const basePath = (pid = S.profile) => { if (isShared(pid)) { const { owner, pid: p } = sharedParts(pid); return p === 'main' ? ['users', owner] : ['users', owner, 'profiles', p]; } return pid === 'main' ? ['users', S.uid] : ['users', S.uid, 'profiles', pid]; };
 const localKey = (pid = S.profile) => (pid === 'main' ? LS.local : `${LS.local}.${pid}`);
 function saveProfiles(list) {
   S.profiles = list;
@@ -6048,13 +6149,18 @@ function openProfiles() {
           <span class="min-w-0"><span class="block font-semibold truncate">${esc(pr.name)}</span><span class="block text-[12px] mute">${pr.id === S.profile ? 'Open now' : 'Tap to switch'}${pr.prefix ? ` · invoices ${esc(pr.prefix)}/…` : ''}</span></span>
         </button>
         ${pr.id === S.profile ? '<span class="pill pill-settled">Active</span>' : ''}
+        ${S.mode === 'cloud' ? `<button class="btn btn-sm btn-ghost" data-share="${pr.id}">${sharesOf(pr.id).length ? `Shared · ${sharesOf(pr.id).length}` : 'Share'}</button>` : ''}
         <button class="btn btn-sm btn-ghost" data-edit="${pr.id}">Edit</button>
       </div>`).join('')}</div>
+    ${pendingInvites().length ? `<div class="lbl mt-4 mb-2">Invitations</div><div class="card overflow-hidden">${pendingInvites().map((x) => `<div class="row"><span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(x.profileName || 'Profile')}</span><span class="block text-[12px] mute truncate">from ${esc(x.ownerName || x.ownerEmail)} · ${x.role === 'edit' ? 'can edit' : 'view only'}</span></span><button class="btn btn-sm btn-amber" data-act="shAccept" data-id="${esc(x._id)}">Accept</button><button class="btn btn-sm btn-ghost" data-act="shDecline" data-id="${esc(x._id)}">Decline</button></div>`).join('')}</div>` : ''}
+    ${sharedList().length ? `<div class="lbl mt-4 mb-2">Shared with you</div><div class="card overflow-hidden">${sharedList().map((pr) => `<div class="row"><button class="flex-1 flex items-center gap-3 text-left min-w-0" data-sw="${esc(pr.id)}"><span style="width:12px;height:12px;border-radius:50%;background:${pr.color};flex:none"></span><span class="min-w-0"><span class="block font-semibold truncate">${esc(pr.name)}</span><span class="block text-[12px] mute truncate">${esc(pr.owner)} · ${pr.role === 'edit' ? 'you can edit' : 'view only'}</span></span></button>${pr.id === S.profile ? '<span class="pill pill-settled">Active</span>' : ''}<button class="btn btn-sm btn-ghost" data-act="shLeave" data-id="${esc(pr.share._id)}">Leave</button></div>`).join('')}</div>` : ''}
+    ${S.mode === 'cloud' && S.shareErr === 'permission-denied' && S.user && !S.user.emailVerified ? '<div class="text-[12.5px] mt-3" style="color:var(--amber)">Verify your email address to see profiles other people share with you.</div>' : ''}
     <button class="btn btn-amber w-full mt-3" data-new>+ New profile</button>
     <div class="text-[12px] mute mt-3 leading-relaxed">Each profile has its own clients, log, invoices, numbering, business details, bank block and invoice design. Reports and the dashboard show only the open profile.</div>`);
   w.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.sw) { closeSheet(w); switchProfile(b.dataset.sw); }
+    if (b.dataset.share) { closeSheet(w); openShare(b.dataset.share); }
     if (b.dataset.edit) { closeSheet(w); openProfileForm(list.find((x) => x.id === b.dataset.edit)); }
     if (b.dataset.new !== undefined) { closeSheet(w); openProfileForm(null); }
   });
@@ -6077,7 +6183,7 @@ function openProfileForm(pr) {
   const pfx = $('#pfPrefix', w); if (pfx) pfx.oninput = () => { $('#pfEx', w).textContent = `${(pfx.value || 'XX').toUpperCase()}/${fyOf(todayISO())}/001`; };
   $('#pfGo', w).onclick = async () => {
     const name = $('#pfName', w).value.trim(); if (!name) { toast('Give the profile a name.', { kind: 'warn' }); return; }
-    if (!isNew) { saveProfiles(list.map((x) => (x.id === pr.id ? { ...x, name, color } : x))); closeSheet(w); toast('Profile saved.', { timeout: 1500 }); return; }
+    if (!isNew) { saveProfiles(list.map((x) => (x.id === pr.id ? { ...x, name, color } : x))); sharesOf(pr.id).forEach((x) => { const { _id, ...d } = x; fb.F.setDoc(fb.F.doc(fb.db, 'shares', _id), { ...d, profileName: name, color }).catch(() => {}); }); closeSheet(w); toast('Profile saved.', { timeout: 1500 }); return; }
     const prefix = (pfx.value.trim() || name.replace(/[^A-Za-z]/g, '').slice(0, 2) || 'XX').toUpperCase();
     if (list.some((x) => (x.prefix || (x.id === S.profile ? S.settings.invoicePrefix : '')) === prefix) || (S.settings.invoicePrefix === prefix)) { if (!(await confirmSheet('Same prefix as another profile', `${esc(prefix)} is already used, so invoice numbers could repeat across profiles. Use it anyway?`, 'Use anyway'))) return; }
     const id = 'p' + newId().replace(/-/g, '').slice(0, 10);
@@ -6095,8 +6201,65 @@ function openProfileForm(pr) {
   if (del) del.onclick = async () => {
     if (!(await confirmSheet(`Delete ${esc(pr.name)}?`, 'This empty profile will be removed.', 'Delete', true))) return;
     if (S.mode === 'cloud') fb.F.deleteDoc(fb.F.doc(fb.db, ...basePath(pr.id), 'meta', 'settings')).catch(() => {}); else localStorage.removeItem(localKey(pr.id));
+    sharesOf(pr.id).forEach((x) => fb.F.deleteDoc(fb.F.doc(fb.db, 'shares', x._id)).catch(() => {}));
     saveProfiles(list.filter((x) => x.id !== pr.id)); closeSheet(w); switchProfile('main');
   };
+}
+/* ---------- share a profile, like a Drive folder ---------- */
+const appLink = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+function openShare(pid) {
+  if (S.mode !== 'cloud') { toast('Sign in first (Settings → Account) — sharing works between signed-in StudioLog users.', { kind: 'warn', timeout: 5000 }); return; }
+  if (isShared(pid)) { toast('Only the owner can share this profile.', { kind: 'warn' }); return; }
+  const pr = profilesList().find((x) => x.id === pid) || { id: pid, name: 'Main', color: '#fbbf24' };
+  const pname = pid === S.profile ? activeProfile().name : pr.name;
+  const b = S.settings.business || {}; const me = b.owner || b.name || S.user?.displayName || S.email;
+  const w = openSheet(`${sheetHead(`Share “${esc(pname)}”`, 'People you add open this profile in their own StudioLog')}<div id="shBody"></div>`);
+  const body = $('#shBody', w);
+  const invite = (em) => `Hi! I've shared my StudioLog profile “${pname}” with you.\n\n1. Open ${appLink()}\n2. Sign in with this email: ${em}\n3. Accept the invitation on the Board.\n\n— ${me}`;
+  const draw = (justAdded) => {
+    const list = sharesOf(pid).sort((a, x) => (a.createdAt || 0) - (x.createdAt || 0));
+    body.innerHTML = `
+      ${list.length ? `<div class="card overflow-hidden mb-3">${list.map((x) => `<div class="row" style="flex-wrap:wrap;row-gap:6px"><span class="min-w-0" style="flex:1 1 100%"><span class="block font-semibold" style="overflow-wrap:anywhere">${esc(x.memberName || x.email)}</span><span class="block text-[12px] mute truncate">${x.memberName ? esc(x.email) + ' · ' : ''}${x.uid ? '<span style="color:var(--success)">joined</span>' : 'invite sent — not accepted yet'}</span></span>
+        <select class="inp" style="width:auto;min-height:38px;padding:4px 30px 4px 10px" data-role="${esc(x._id)}"><option value="view" ${x.role !== 'edit' ? 'selected' : ''}>Can view</option><option value="edit" ${x.role === 'edit' ? 'selected' : ''}>Can edit</option></select>
+        <span class="flex-1"></span><button class="btn btn-sm btn-ghost" data-rm="${esc(x._id)}" style="color:var(--rose)">Remove</button></div>`).join('')}</div>` : '<div class="text-[13px] mute mb-3">Not shared with anyone yet.</div>'}
+      <div class="card p-3"><label class="fl">Add a person by email</label><input class="inp" id="shEm" type="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="their sign-in email">
+        <div class="seg mt-2" id="shRole"><button type="button" class="on" data-r="view">Can view</button><button type="button" data-r="edit">Can edit</button></div>
+        <button class="btn btn-amber w-full mt-3" id="shAdd">Share</button></div>
+      ${justAdded ? `<div class="card p-3 mt-3" style="border-color:color-mix(in srgb,var(--success) 45%,var(--border))"><div class="font-semibold">Invitation ready for ${esc(justAdded)}</div><div class="text-[12.5px] mute mt-1">StudioLog doesn’t send emails — send them this message so they know.</div>
+        <div class="grid grid-cols-3 gap-2 mt-2"><button class="btn btn-sm btn-emerald" data-inv="wa">WhatsApp</button><button class="btn btn-sm" data-inv="mail">Email</button><button class="btn btn-sm" data-inv="copy">Copy</button></div></div>` : ''}
+      <div class="text-[12px] mute mt-3 leading-relaxed"><b>Can view</b>: they see everything in this profile but can’t change it. <b>Can edit</b>: they can log, invoice, record payments and change settings. Only you can share it or delete it. They must sign in with that exact email (Google, or a verified email). Remove someone any time — their access stops straight away.</div>`;
+    let role = 'view';
+    $('#shRole', body).onclick = (e) => { const x = e.target.closest('[data-r]'); if (!x) return; role = x.dataset.r; $$('#shRole [data-r]', body).forEach((y) => y.classList.toggle('on', y === x)); };
+    $('#shAdd', body).onclick = async () => {
+      const em = $('#shEm', body).value.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast('Type their email address.', { kind: 'warn' }); return; }
+      if (em === String(S.email || '').toLowerCase()) { toast('That’s you — add someone else.', { kind: 'warn' }); return; }
+      if (sharesOf(pid).some((x) => x.email === em)) { toast('Already shared with that email.', { kind: 'info' }); return; }
+      const d = { ownerUid: S.uid, ownerEmail: String(S.email || '').toLowerCase(), ownerName: me, pid, profileName: pname, color: pr.color || '#fbbf24', email: em, role, createdAt: Date.now() };
+      try { await Promise.race([fb.F.setDoc(fb.F.doc(fb.db, 'shares', shareId(S.uid, pid, em)), d), new Promise((r) => setTimeout(r, 2500))]); }
+      catch (e) { toast(e.code === 'permission-denied' ? 'Sharing isn’t switched on yet — publish the new Firestore rules (see the README).' : 'Couldn’t share: ' + esc(e.code || e.message), { kind: 'err', timeout: 8000 }); return; }
+      if (!S.shareOut.some((x) => x._id === shareId(S.uid, pid, em))) S.shareOut = [...S.shareOut, { ...d, _id: shareId(S.uid, pid, em) }];
+      draw(em); body.dataset.last = em;
+    };
+    body.onchange = (e) => { const id = e.target.dataset.role; if (!id) return; const x = S.shareOut.find((y) => y._id === id); if (!x) return; const { _id, ...d } = x; fb.F.setDoc(fb.F.doc(fb.db, 'shares', id), { ...d, role: e.target.value }).then(() => toast(`${esc(x.email)} ${e.target.value === 'edit' ? 'can now edit' : 'can now only view'}.`, { timeout: 2200 })).catch((er) => toast('Couldn’t change it: ' + esc(er.code || er.message), { kind: 'err' })); };
+    body.onclick = async (e) => {
+      const rm = e.target.closest('[data-rm]')?.dataset.rm; const inv = e.target.closest('[data-inv]')?.dataset.inv;
+      if (rm) { const x = S.shareOut.find((y) => y._id === rm); if (!(await confirmSheet('Stop sharing?', `${esc(x?.email || '')} will lose access to “${esc(pname)}” straight away.`, 'Remove', true))) return; await fb.F.deleteDoc(fb.F.doc(fb.db, 'shares', rm)).catch(() => {}); S.shareOut = S.shareOut.filter((y) => y._id !== rm); draw(); }
+      if (inv) { const em = body.dataset.last; const t = invite(em);
+        if (inv === 'wa') window.open(`https://wa.me/?text=${encodeURIComponent(t)}`, '_blank');
+        if (inv === 'mail') location.href = `mailto:${encodeURIComponent(em)}?subject=${encodeURIComponent(`StudioLog: “${pname}” shared with you`)}&body=${encodeURIComponent(t)}`;
+        if (inv === 'copy') toast((await copyText(t)) ? 'Copied.' : 'Couldn’t copy.', { timeout: 1500 }); }
+    };
+  };
+  draw();
+}
+async function shareRespond(id, accept) {
+  const x = (S.shareIn || []).find((y) => y._id === id); if (!x) return;
+  try {
+    if (accept) { await fb.F.updateDoc(fb.F.doc(fb.db, 'shares', id), { uid: S.uid, acceptedAt: Date.now(), memberName: S.user?.displayName || S.email || '' }); x.uid = S.uid; toast(`Added “${esc(x.profileName)}” to your profiles.`, { timeout: 6000, actions: [{ label: 'Open it', fn: () => switchProfile(`sh~${x.ownerUid}~${x.pid}`) }] }); }
+    else { await fb.F.deleteDoc(fb.F.doc(fb.db, 'shares', id)); S.shareIn = S.shareIn.filter((y) => y._id !== id); toast(accept === null ? `You left “${esc(x.profileName)}”.` : 'Invitation declined.', { kind: 'info', timeout: 2500 }); if (accept === null && S.profile === `sh~${x.ownerUid}~${x.pid}`) switchProfile('main', true); }
+  } catch (e) { toast('Couldn’t do that: ' + esc(e.code || e.message), { kind: 'err' }); }
+  render(true);
 }
 
 let onboardShown = false;
@@ -6113,17 +6276,31 @@ function startLocal() {
   loadLocal();
   show('app'); render(true); if (!window.__dl) { window.__dl = 1; handleDeepLink(); }
 }
+function syncRole() {
+  if (!isShared()) { S.role = 'owner'; return; }
+  const sh = sharedList().find((x) => x.id === S.profile);
+  if (!sh && S.sharesLoaded) { toast('You no longer have access to that shared profile.', { kind: 'warn', timeout: 6000 }); switchProfile('main', true); return; }
+  S.role = sh?.role === 'edit' ? 'edit' : 'view';
+}
 function stopCloud() { S.unsubs.forEach((u) => { try { u(); } catch {} }); S.unsubs = []; }
 function startCloud(user) {
   stopCloud();
   // Cloud is the single source of truth: start empty, fill ONLY from Firestore snapshots.
-  Object.assign(S, { mode: 'cloud', user, uid: user.uid, email: user.email, clients: [], entries: [], invoices: [], settings: mergeSettings(), synced: { clients: false, entries: false, invoices: false, settings: false }, pending: false });
+  Object.assign(S, { mode: 'cloud', user, uid: user.uid, email: user.email, clients: [], entries: [], invoices: [], settings: mergeSettings(), synced: { clients: false, entries: false, invoices: false, settings: false }, pending: false, role: isShared() ? 'view' : 'owner', sharesLoaded: false });
   const { F, db } = fb; const pend = {};
+  const em = String(user.email || '').toLowerCase();
+  if (em && F.query) S.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'shares'), F.where('email', '==', em)), (snap) => {
+    S.shareIn = snap.docs.map((d) => ({ ...d.data(), _id: d.id })); S.shareErr = '';
+    if (!snap.metadata.fromCache) S.sharesLoaded = true;
+    syncRole(); scheduleRender();
+  }, (err) => { S.shareErr = err.code || 'error'; if (isShared()) syncRole(); scheduleRender(); }));
+  if (F.query) S.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'shares'), F.where('ownerUid', '==', user.uid)), (snap) => { S.shareOut = snap.docs.map((d) => ({ ...d.data(), _id: d.id })); scheduleRender(); }, (err) => console.warn('shares out', err.code)));
+  S.unsubs.push(F.onSnapshot(F.doc(db, 'users', user.uid, 'meta', 'timer'), (snap) => { S.timer = snap.exists() ? snap.data().t || null : null; renderTimer(); }, (err) => console.warn('timer', err.code)));
   S.unsubs.push(F.onSnapshot(F.doc(db, 'users', user.uid, 'meta', 'profiles'), (snap) => {
     S.profiles = (snap.exists() && snap.data().list) || [];
     if (snap.exists() && snap.data().defaultId !== undefined) { S.defaultProfile = snap.data().defaultId || ''; localStorage.setItem(LS_DEFPROF, S.defaultProfile); }
     if (!defProfApplied && snap.exists()) { defProfApplied = true; const d = S.defaultProfile; if (d && d !== S.profile && (d === 'main' || S.profiles.some((x) => x.id === d))) { switchProfile(d, true); return; } }
-    if (!snap.metadata.fromCache && S.profile !== 'main' && !S.profiles.some((x) => x.id === S.profile)) { switchProfile('main'); return; }
+    if (!snap.metadata.fromCache && S.profile !== 'main' && !isShared() && !S.profiles.some((x) => x.id === S.profile)) { switchProfile('main'); return; }
     scheduleRender();
   }, (err) => console.warn(err)));
   ['clients', 'entries', 'invoices'].forEach((col) => {
@@ -6132,7 +6309,7 @@ function startCloud(user) {
       if (!snap.metadata.fromCache) S.synced[col] = true;
       pend[col] = snap.metadata.hasPendingWrites; S.pending = Object.values(pend).some(Boolean);
       scheduleRender();
-    }, (err) => toast(`Sync error (${esc(col)}): ${esc(err.code)}`, { kind: 'err', timeout: 9000 })));
+    }, (err) => { if (isShared() && err.code === 'permission-denied') { toast('You no longer have access to that shared profile.', { kind: 'warn', timeout: 6000 }); switchProfile('main', true); return; } toast(`Sync error (${esc(col)}): ${esc(err.code)}`, { kind: 'err', timeout: 9000 }); }));
   });
   S.unsubs.push(F.onSnapshot(F.doc(db, ...basePath(), 'meta', 'settings'), { includeMetadataChanges: true }, (snap) => {
     S.settings = mergeSettings(snap.exists() ? snap.data() : {});

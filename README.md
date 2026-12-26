@@ -5,7 +5,7 @@
 | | Version | Link |
 |---|---|---|
 | **Live app** | 2.22.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.22.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Test version** | 2.23.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -33,6 +33,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
+- **2.23.0** *(test version)* — **profile sharing** like Google Drive: share any profile by email as *Can view* or *Can edit*, invitations appear on the other person's Board, shared profiles open next to your own, changes show who made them, remove someone and their access stops at once; **client links** — a private page per client (what's due, unpaid invoices, work not invoiced, UPI pay button + QR) that updates by itself; **receipt photos** on reimbursements (saved in Files → Receipts); the **session timer syncs** across your devices when signed in. *Needs the new Firestore rules — see “Firebase” below.*
 - **2.22.0** — clearer everywhere: one set of words (Unbilled · Invoiced · **Paid** · Booked · **To finish**; invoices *Unpaid* instead of *Issued*), a *What do these mean?* guide, “Not synced” instead of “Guest”, icons instead of S/R/F letters; Board shows the summary first with a clearer “vs Nov” change, compact client cards (Make invoice · Statement · Entries) and an optional **monthly goal** bar; Ledger filters in one *Filters* button; invoice screen with two main actions and the rest under *More actions*; Settings jump menu. New: **session timer** (Quick tab or type “start Asha” / “stop” — pauses count as break, stopping fills the entry), **client statements** (everything a client owes, ready for WhatsApp), and **UPI scan-to-pay QR** on unpaid invoices (add your UPI ID in Settings → Business profile).
 - **2.21.0** — advances: money paid beyond what's due is kept on the client and used automatically on their next work (shown in previews, client list and client totals, with *Use on what's due* and *Refunded / clear*); part payments on work that isn't invoiced (the entry splits into a paid part and an unbilled rest), from the quick bar or the Mark paid sheet; swipe menus on invoices (Payment · Share · Remind · Delete, swipe right to record a payment) and clients (Log · Invoice · Received · Edit, swipe right to log); client/project totals sheets update live; learned typing patterns sync across your devices.
 - **2.20.0** — swipe an entry left for Paid · Invoice · Edit · Delete, or right to mark it paid; tap any entry to open it, including from Board client cards and client/project totals; quick bar understands already-paid work (“New entry for Syntalk 10am to 6pm paid in cash” logs 8h as Settled · Cash) and payments (“Whitelight received ₹10,000 on 3 Dec by UPI”, “Whitelight for project Neon amount received”) — paid against the oldest invoices first, then unbilled work, with Undo; pattern suggestions under the quick bar that learn from how you type, plus a *What can I type?* guide; delete an entry with Undo.
@@ -57,12 +58,12 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 The live app and the test version keep separate offline caches, so one never overwrites the other.
 
 ## Files
-`index.html`, `sw.js`, `manifest.json`, `firestore.rules`, and the folders `icons/`, `brand/`, `fonts/`, `js/` — plus the same set inside `beta/`. Keep the folder names.
+`index.html`, `portal.html` (client links), `sw.js`, `manifest.json`, `firestore.rules`, and the folders `icons/`, `brand/`, `fonts/`, `js/` — plus the same set inside `beta/`. Keep the folder names.
 **Never upload** backups or import files (`*.json` exports) — they hold your clients and bank details.
 
 ## Firebase (one time)
 1. Authentication → Sign-in method → enable **Email/Password** and **Google**; Settings → Authorized domains → add `sampatwardhan100-lab.github.io`.
-2. Firestore → Rules → paste `firestore.rules` → Publish (each user can only read and write their own `users/{uid}` data).
+2. Firestore → Rules → paste the whole of `firestore.rules` → Publish. Your own data stays private to you; the rules also allow **sharing** (only people you invite, by their verified email, with view or edit access) and **client links** (anyone with a link can read that one page, nothing else). Re-publish whenever `firestore.rules` changes — it last changed in 2.23.
 3. The web config is in `index.html` (`FIREBASE_CONFIG`). Publishing your own copy? Replace it with your project's config.
 
 ## Before inviting others
