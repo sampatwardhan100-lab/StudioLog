@@ -277,6 +277,17 @@
   .navb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:var(--tap);font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
   .navp{display:grid;place-items:center;width:56px;height:30px;border-radius:var(--radius-pill);transition:transform var(--dur-fast)}
   .navb svg{width:22px;height:22px}
+  .thread{display:flex;flex-direction:column;gap:6px;padding:2px 0 6px}
+  .tb{max-width:84%;text-align:left;padding:9px 12px;border-radius:16px;font-size:14px;line-height:1.35;background:var(--surface-2);color:var(--ink)}
+  .tb.tl{align-self:flex-start;border-bottom-left-radius:5px}
+  .tb.tr{align-self:flex-end;border-bottom-right-radius:5px;background:color-mix(in srgb,var(--success) 16%,var(--surface));text-align:right}
+  .tb.tc{align-self:center;max-width:94%;font-size:12.5px;padding:6px 12px;background:transparent;border:1px solid var(--line);border-radius:12px;color:var(--ink-muted);text-align:center}
+  .tb .pill{vertical-align:middle}
+  .tdate{align-self:center;font-size:11.5px;font-weight:600;color:var(--ink-muted);margin:10px 0 2px}
+  .pullhint{position:fixed;top:calc(var(--safe-t) + 54px);left:50%;transform:translate(-50%,0);z-index:60;background:var(--surface);color:var(--ink-muted);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.12);pointer-events:none}
+  .pullhint.ready{color:var(--accent-ink);border-color:var(--accent)}
+  .cchip{display:inline-flex;align-items:center;gap:8px;padding-left:5px;-webkit-touch-callout:none;user-select:none}
+  .cav{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent-ink)}
   .navb{min-width:0}.navt{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
   /* Indian scripts: letter spacing and capitals break joined letters, so turn them off */
   html:not([lang=en]) body *{letter-spacing:normal!important}
@@ -508,7 +519,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.25.0';
+const APP_VERSION = '2.26.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1031,11 +1042,13 @@ function commit(ops) {
   const now = Date.now(); const team = S.mode === 'cloud' && (isShared() || sharesOf(S.profile).length);
   ops.forEach((op) => { if (op.obj) { op.obj.updatedAt = now; op.obj.createdAt = op.obj.createdAt || now; if (team) op.obj.by = S.email || ''; } });
   portalTouch(ops);
+  const ding = moneyIn(ops);
   const credited = new Set(ops.filter((o) => o.col === 'invoices').map((o) => o.obj || S.invoices.find((x) => x.id === o.id)).filter((x) => x && x.docType === 'credit' && x.refId).map((x) => x.refId));
   applyOps(ops);                          // optimistic: UI updates instantly
   credited.forEach((rid) => { const r = S.invoices.find((x) => x.id === rid); if (r) { const more = entryLinkOps(normalizeDoc(r)); if (more.length) queueMicrotask(() => commit(more)); } });
   if (S.mode === 'local') saveLocal();
   else if (S.mode === 'cloud') cloudWrite(ops);
+  if (ding) chime();
   scheduleRender();
 }
 function cloudWrite(ops) {
@@ -1788,6 +1801,109 @@ function openStatement(cid) {
     if (x === 'pwa') window.open(waLink({ client: c, clientId: c.id }, `Hi ${c.name}, here’s your account with ${(S.settings.business || {}).name || 'me'} — what’s due and how to pay:\n${portalUrl(c.portal)}`), '_blank');
     if (x === 'poff' && (await confirmSheet('Turn off the client link?', 'The page stops working straight away. You can make a new link later (with a different address).', 'Turn off', true))) { fb.F.deleteDoc(fb.F.doc(fb.db, 'portal', c.portal)).catch(() => {}); commit([{ col: 'clients', obj: { ...c, portal: null } }]); redraw(); }
   });
+}
+/* ---------- client timeline: one thread per client, like a chat — work on the left, money on the right ---------- */
+function clientThreadItems(cid) {
+  const c = client(cid); const out = [];
+  S.entries.filter((e) => e.clientId === cid).forEach((e) => {
+    out.push({ k: 'work', d: e.date, t: e.createdAt || 0, e });
+    if (e.status === 'Settled' && !e.invoiceId && +e.amount > 0 && e.paidMode !== 'Advance') out.push({ k: 'paidDirect', d: e.settledAt || e.date, t: (e.updatedAt || 0) + 1, e });
+  });
+  allDocs().filter((d) => d.clientId === cid && docStatus(d) !== 'draft').forEach((d) => {
+    out.push({ k: d.docType === 'quote' ? 'quote' : d.docType === 'credit' ? 'credit' : 'inv', d: d.date || '', t: d.createdAt || 0, doc: d });
+    if ((d.docType || 'invoice') === 'invoice') (d.payments || []).forEach((p, i) => out.push({ k: 'pay', d: p.date || d.date, t: (d.createdAt || 0) + 10 + i, doc: d, p }));
+  });
+  (c?.creditLog || []).forEach((x) => out.push({ k: x.amount >= 0 ? 'advIn' : 'advUse', d: x.date, t: 0, x }));
+  return out.sort((a, b) => (a.d || '').localeCompare(b.d || '') || a.t - b.t);
+}
+function threadBubble(it) {
+  const side = (k) => (['pay', 'paidDirect', 'advIn'].includes(k) ? 'tr' : ['inv', 'quote', 'credit', 'advUse'].includes(k) ? 'tc' : 'tl');
+  const cls = side(it.k);
+  if (it.k === 'work') { const e = it.e;
+    return `<button class="tb ${cls}" data-act="editEntry" data-id="${e.id}"><span class="block font-medium">${esc(entryTitle(e))}</span>
+      <span class="flex items-center gap-2 mt-1 text-[12px] mute num">${e.type === 'session' && e.hours ? `${hrs(e.hours)} · ` : ''}${+e.amount ? inr(e.amount) : 'no price'} ${pill(e.status)}${e.invoiceId ? ` · ${esc(S.invoices.find((x) => x.id === e.invoiceId)?.number || '')}` : ''}</span></button>`; }
+  if (it.k === 'paidDirect') return `<button class="tb ${cls}" data-act="editEntry" data-id="${it.e.id}"><span class="block font-semibold num">+ ${inr(it.e.amount)}</span><span class="block text-[12px] mute">paid${it.e.paidMode ? ' · ' + esc(it.e.paidMode) : ''} · without an invoice</span></button>`;
+  if (it.k === 'pay') return `<button class="tb ${cls}" data-act="viewDocId" data-id="${it.doc.id}"><span class="block font-semibold num">+ ${inr(it.p.amount)}</span><span class="block text-[12px] mute">${esc(it.p.mode || 'paid')} · ${esc(it.doc.number || 'invoice')}${it.p.note ? ' · ' + esc(it.p.note) : ''}</span></button>`;
+  if (it.k === 'advIn') return `<div class="tb ${cls}"><span class="block font-semibold num">+ ${inr(it.x.amount)}</span><span class="block text-[12px] mute">${esc(it.x.note || 'Advance')}</span></div>`;
+  if (it.k === 'advUse') return `<div class="tb ${cls}"><span class="num">${inr(-it.x.amount)}</span> taken from advance${it.x.note ? ' · ' + esc(it.x.note.replace(/^Used on /, 'for ')) : ''}</div>`;
+  const d = it.doc; const kind = it.k === 'quote' ? 'Quotation' : it.k === 'credit' ? 'Credit note' : 'Invoice';
+  const due = it.k === 'inv' && canSwipePay(d) ? ` · <span class="num">${inr(d.totals.outstanding)}</span> due` : '';
+  return `<button class="tb ${cls}" data-act="viewDocId" data-id="${d.id}"><span class="font-medium">${kind} ${esc(d.number || '')}</span> · <span class="num">${inr(d.totals?.total || 0)}</span> ${docPill(d)}${due}</button>`;
+}
+function openClientThread(cid, more = 0) {
+  const c = client(cid); if (!c) return;
+  const items = clientThreadItems(cid); const show = 80 + more; const cut = Math.max(0, items.length - show);
+  const D = statementText(cid); const un = S.entries.some((e) => e.clientId === cid && e.status === 'Unbilled');
+  const owe = S.entries.some((e) => e.clientId === cid && ['Unbilled', 'Invoiced'].includes(e.status) && +e.amount > 0);
+  let lastM = '';
+  const body = items.slice(cut).map((it) => { const m = (it.d || '').slice(0, 7); const sep = m && m !== lastM ? `<div class="tdate">${fromISO(m + '-01').toLocaleString('en-IN', { month: 'long', year: 'numeric' })}</div>` : ''; lastM = m || lastM; return sep + threadBubble(it); }).join('');
+  const w = openSheet(`${sheetHead(esc(c.name), `<span class="num">${D.total > 0 ? `${inr(D.total)} due` : 'Nothing due'}</span>${D.cr > 0.5 ? ` · <span style="color:var(--success)">advance <span class="num">${inr(D.cr)}</span></span>` : ''}`)}
+    <div class="hscroll mb-3" style="gap:8px"><button class="chip" data-th="log">+ Log</button>${owe ? '<button class="chip" data-th="paid">Received</button>' : ''}${un ? '<button class="chip" data-th="inv">Make invoice</button>' : ''}<button class="chip" data-th="stmt">Statement</button><button class="chip" data-th="edit">Edit client</button></div>
+    <div class="thread" id="thBox">${cut ? `<button class="btn btn-ghost btn-sm w-full" data-th="more">Show earlier (${cut})</button>` : ''}${body || '<div class="mute text-[14px] p-4 text-center">Nothing yet — log their first session from the bar.</div>'}</div>
+    <div class="text-[12px] mute mt-2 text-center">Work on the left · money in on the right · invoices in the middle. Tap any to open it.</div>`, { tall: true });
+  const box = $('#thBox', w); requestAnimationFrame(() => { const sc = box.closest('.sheet-body, .sheet') || box.parentElement; try { box.lastElementChild?.scrollIntoView({ block: 'end' }); } catch {} });
+  w.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-th]')?.dataset.th; if (!a) { if (e.target.closest('[data-act]')) closeSheet(w); return; }
+    if (a === 'more') { closeSheet(w); setTimeout(() => openClientThread(cid, more + 120), 30); return; }
+    closeSheet(w);
+    const nm = (c.aliases?.[0] || c.name).trim();
+    setTimeout(() => { if (a === 'log') fillQuick(`${nm} `); if (a === 'paid') fillQuick(`${nm} received `); if (a === 'inv') ACT.genInvoice({ id: cid }); if (a === 'stmt') openStatement(cid); if (a === 'edit') openClientModal(client(cid)); }, 60);
+  });
+}
+/* ---------- pull down at the top of any screen to search ---------- */
+let pull = null;
+document.addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 1 || document.querySelector('#sheets .sheet-wrap') || window.scrollY > 2 || e.target.closest('input,textarea,select,.hscroll,.sw,.tiles,#quick,canvas,[data-nopull]')) { pull = null; return; }
+  pull = { y: e.touches[0].clientY, x: e.touches[0].clientX, dy: 0 };
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!pull) return; const t = e.touches[0]; pull.dy = t.clientY - pull.y;
+  if (Math.abs(t.clientX - pull.x) > 30 && Math.abs(t.clientX - pull.x) > pull.dy) { pull = null; $('#pullHint')?.remove(); return; }
+  if (pull.dy > 24 && window.scrollY <= 2) {
+    let h = $('#pullHint'); if (!h) { h = document.createElement('div'); h.id = 'pullHint'; h.className = 'pullhint'; document.body.appendChild(h); }
+    const ready = pull.dy > 90; h.textContent = ready ? 'Let go to search' : 'Pull to search'; h.classList.toggle('ready', ready); h.style.transform = `translate(-50%, ${Math.min(pull.dy, 120) * 0.5}px)`;
+  }
+}, { passive: true });
+document.addEventListener('touchend', () => {
+  const ready = pull && pull.dy > 90 && window.scrollY <= 2; pull = null; $('#pullHint')?.remove();
+  if (ready && S.settings.pullSearch !== false) { try { navigator.vibrate?.(8); } catch {} openSearch(); }
+}, { passive: true });
+// press and hold anything with data-hold for its second action (client chips → timeline)
+let hold = null, holdFired = false;
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-hold]'); if (!b || e.button !== 0) return; hold = { x: e.clientX, y: e.clientY, t: setTimeout(() => { holdFired = true; hold = null; navigator.vibrate?.(10); ACTIONS[b.dataset.hold]?.(b.dataset, b); }, 480) }; });
+document.addEventListener('pointermove', (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) { clearTimeout(hold.t); hold = null; } });
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => { if (hold) { clearTimeout(hold.t); hold = null; } }));
+document.addEventListener('click', (e) => { if (holdFired) { holdFired = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
+/* ---------- a soft chime when money comes in (Settings → Appearance) ---------- */
+let chimeAt = 0, actx = null;
+function chime() {
+  if (S.settings.moneySound === false || Date.now() - chimeAt < 1200) return; chimeAt = Date.now();
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime + 0.02;
+    [[880, 0], [1318.5, 0.11]].forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.16, t + d + 0.015); g.gain.exponentialRampToValueAtTime(0.0008, t + d + 0.5); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + 0.55); });
+  } catch {}
+  try { navigator.vibrate?.([12, 40, 12]); } catch {}
+}
+// money came in if a payment was added, an advance went up, or work turned Paid
+function moneyIn(ops) {
+  return ops.some((op) => {
+    const o = op.obj; if (!o || op.del) return false;
+    if (op.col === 'invoices') { const old = S.invoices.find((x) => x.id === o.id); return sum(o.payments || [], (p) => p.amount) > sum(old?.payments || [], (p) => p.amount) + 0.5; }
+    if (op.col === 'clients') { const old = client(o.id); return (+o.credit || 0) > creditOf(old) + 0.5 && (o.creditLog || []).length > (old?.creditLog || []).length; }
+    if (op.col === 'entries') { const old = S.entries.find((x) => x.id === o.id); return o.status === 'Settled' && !o.invoiceId && o.paidMode !== 'Advance' && old?.status !== 'Settled' && +o.amount > 0; }
+    return false;
+  });
+}
+/* ---------- open ready to type (Settings → Appearance) ---------- */
+function readyQuick() { if (!S.settings.quickReady || document.querySelector('#sheets .sheet-wrap') || document.activeElement?.matches?.('input,textarea')) return; const q = $('#qInput'); if (q) { q.focus({ preventScroll: true }); } }
+window.addEventListener('load', () => setTimeout(readyQuick, 1600));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(readyQuick, 300); });
+/* ---------- your clients, one tap away on the Quick tab ---------- */
+function topClients(n = 8) {
+  const since = isoDate(addDays(new Date(), -120)), recent = isoDate(addDays(new Date(), -21)); const cnt = {};
+  S.entries.forEach((e) => { if (e.clientId && e.date >= since) cnt[e.clientId] = (cnt[e.clientId] || 0) + 1 + (e.date >= recent ? 1 : 0); });
+  return Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([id]) => client(id)).filter((c) => c && !c.hidden).slice(0, n);
 }
 /* ---------- Settings: a jump menu of its sections ---------- */
 function buildSetNav() {
@@ -3531,7 +3647,7 @@ const VIEWS = {
         const es = S.entries.filter((e) => e.clientId === c.id);
         const un = sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount);
         const billed = sum(es.filter(BILLED), (e) => e.amount);
-        return clientSwipe(c, `<button class="row" data-act="editClient" data-id="${c.id}" data-s="${esc([c.name, ...(c.aliases || []), c.gstin || '', c.phone || ''].join(' ').toLowerCase())}">
+        return clientSwipe(c, `<button class="row" data-act="cThread" data-id="${c.id}" data-s="${esc([c.name, ...(c.aliases || []), c.gstin || '', c.phone || ''].join(' ').toLowerCase())}">
           <span class="tag tag-session num" style="width:36px;height:36px;font-size:12px">${esc((c.aliases?.[0] || c.name).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3).toUpperCase())}</span>
           <span class="flex-1 min-w-0">
             <span class="block font-semibold truncate">${esc(c.name)}${c.aliases?.length ? ` <span class="mute font-normal text-[12px]">(${esc(c.aliases.join(', '))})</span>` : ''}</span>
@@ -3631,7 +3747,7 @@ function clientCard(g) {
     <div class="flex gap-2 mt-3">
       <button class="btn btn-amber btn-sm flex-1" data-act="genInvoice" data-id="${g.clientId}">Make invoice</button>
       <button class="btn btn-sm flex-1" data-act="stmtGo" data-id="${g.clientId}">Statement</button>
-      <button class="btn btn-sm btn-ghost" data-act="ledgerClient" data-id="${g.clientId}">Entries</button>
+      <button class="btn btn-sm btn-ghost" data-act="cThread" data-id="${g.clientId}">Timeline</button>
     </div>
   </div>`;
 }
@@ -4887,11 +5003,13 @@ function engineHelpers(tpl) {
 // UPI "scan to pay" for an invoice that still has money due (Settings → Business profile → UPI ID)
 const upiId = () => String(S.settings.business?.upi || '').trim();
 const upiOk = (v) => /^[\w.\-]{2,}@[a-z][\w]{1,}$/i.test(String(v || '').trim());
+const QR_THEMES = { black: { label: 'Black', c: '#000000' }, navy: { label: 'Navy', c: '#14213d' }, green: { label: 'Deep green', c: '#0b4d32' }, maroon: { label: 'Maroon', c: '#6b1622' }, purple: { label: 'Deep purple', c: '#3b1e6e' },
+  blackF: { label: 'Black · with frame', c: '#000000', f: 1 }, navyF: { label: 'Navy · with frame', c: '#14213d', f: 1 }, greenF: { label: 'Deep green · with frame', c: '#0b4d32', f: 1 }, maroonF: { label: 'Maroon · with frame', c: '#6b1622', f: 1 } };
 function upiQR(doc) {
   const b = S.settings.business || {}; if (!upiOk(upiId()) || b.upiQR === false) return null;
   if ((doc.docType || 'invoice') !== 'invoice' || ['paid', 'cancelled'].includes(docStatus(doc))) return null;
   const due = round2(doc.totals?.outstanding ?? doc.totals?.net ?? 0); if (!(due > 0)) return null;
-  try { const q = qrMatrix(upiLink({ pa: upiId(), pn: b.name || b.owner || '', am: due, tn: `Invoice ${doc.number || ''}`.trim() })); return { ...q, pt: 74, label: ['Scan to pay by UPI', `₹${due.toLocaleString('en-IN', { maximumFractionDigits: 2 })} · ${upiId()}`] }; } catch { return null; }
+  try { const q = qrMatrix(upiLink({ pa: upiId(), pn: b.name || b.owner || '', am: due, tn: `Invoice ${doc.number || ''}`.trim() })); const th = QR_THEMES[b.qrTheme] || QR_THEMES.black; return { ...q, pt: 74, ...(th.c !== '#000000' ? { color: th.c } : {}), ...(th.f ? { frame: 1 } : {}), label: ['Scan to pay by UPI', `₹${due.toLocaleString('en-IN', { maximumFractionDigits: 2 })} · ${upiId()}`] }; } catch { return null; }
 }
 const bizProfile = () => ({ ...S.settings.business, logo: S.settings.logo || null, letterhead: S.settings.letterhead || null, signature: S.settings.sigOn !== false ? S.settings.signature || null : null });
 
@@ -5616,7 +5734,10 @@ VIEWS.quick = function () {
     have.has('search') ? '' : tile({ act: 'qSearch', icon: 'search', title: 'Search', sub: 'Entries, invoices, files' }),
     S.mode === 'demo' ? '' : tile({ act: 'backupNow', icon: 'down', title: 'Back up now', sub: (() => { const l = localStorage.getItem(bkKey('last')); return l ? `Last ${agoTxt(daysSince(l))}` : 'Not backed up yet'; })(), color: 'warning' })
   ];
+  const tops = topClients();
   return `<div class="pt-1">
+    ${tops.length ? `<div class="lbl mb-2 px-1">Your clients <span class="mute font-normal" style="text-transform:none">· tap to log · hold for their timeline</span></div>
+    <div class="hscroll mb-4" style="gap:8px">${tops.map((c) => `<button class="chip cchip" data-act="cLogQ" data-id="${c.id}" data-hold="cThread"><span class="cav">${esc((c.aliases?.[0] || c.name).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase())}</span>${esc(c.aliases?.[0] || c.name)}</button>`).join('')}</div>` : ''}
     <div class="lbl mb-2.5 px-1">At a glance</div><div class="tiles">${glance.join('')}</div>
     ${head('My shortcuts', '<button class="text-[13px] font-semibold" style="color:var(--accent-ink);min-height:32px" data-act="scManage">Edit</button>')}
     <div class="tiles">${mine.join('')}<button class="tile add" data-act="scManage" aria-label="Add a shortcut"><span class="text-[28px] leading-none">＋</span><span class="ts">Add shortcut</span></button></div>
@@ -5966,6 +6087,9 @@ VIEWS.settings = function () {
       <div class="lbl mb-3">Appearance</div>
       ${themeSeg()}
       <div class="text-[13px] mute mt-2">System follows your phone’s light or dark mode.</div>
+      <div class="mt-3 space-y-1">${sw('moneySound', 'Sound when money comes in', st.moneySound !== false, 'A soft chime when you record a payment or mark work paid')}
+      ${sw('pullSearch', 'Pull down to search', st.pullSearch !== false, 'On any screen, pull down from the top to search everything')}
+      ${sw('quickReady', 'Open ready to type', !!st.quickReady, 'Puts the cursor in the quick bar when the app opens (phones may still need a tap for the keyboard)')}</div>
       <div class="lbl mt-4 mb-2">Language</div>
       <div class="seg langseg" id="langSeg" data-notr>${Object.entries(LANGS).map(([k, v]) => `<button type="button" data-lang="${k}" class="${UI_LANG === k ? 'on' : ''}">${v}</button>`).join('')}</div>
       <div class="text-[12.5px] mute mt-2">Changes the app’s screens on this device. Hindi and Marathi cover every screen; Gujarati, Bengali, Tamil, Telugu and Kannada cover the main screens and buttons. Invoices, quotations and messages to clients stay in English. The quick bar understands all of these, plus Punjabi and Malayalam numbers and hour words.</div>
@@ -5982,7 +6106,8 @@ VIEWS.settings = function () {
     ${sec('Business profile (prints on invoices)', `${field('business.owner', 'Your name (header)', b.owner)}${field('business.name', 'Business / brand', b.name)}<div><label class="fl">Address</label><textarea class="inp" rows="2" data-setting="business.address">${esc(b.address || '')}</textarea></div><div class="grid grid-cols-2 gap-2">${field('business.phone', 'Phone', b.phone, 'tel')}${field('business.email', 'Email', b.email, 'email')}</div>
       <div><label class="fl">Bank / payment block (first line prints bold)</label><textarea class="inp" rows="6" data-setting="business.payment">${esc(b.payment || '')}</textarea></div>
       <div><label class="fl">UPI ID ${b.upi ? (upiOk(b.upi) ? '<span style="color:var(--emerald)">✓</span>' : '<span style="color:var(--rose)">looks wrong — like name@okhdfcbank</span>') : ''}</label><input class="inp" data-setting="business.upi" value="${esc(b.upi || '')}" placeholder="yourname@okhdfcbank" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email"></div>
-      ${sw('business.upiQR', 'Scan-to-pay QR on invoices', b.upiQR !== false, 'Unpaid invoices get a UPI QR for the amount due, next to the bank block. Reminders and statements include the UPI ID.')}`, true)}
+      ${sw('business.upiQR', 'Scan-to-pay QR on invoices', b.upiQR !== false, 'Unpaid invoices get a UPI QR for the amount due, next to the bank block. Reminders and statements include the UPI ID.')}
+      <div><label class="fl">QR colour</label><select class="inp" data-setting="business.qrTheme">${Object.entries(QR_THEMES).map(([k, t]) => `<option value="${k}" ${(b.qrTheme || 'black') === k ? 'selected' : ''}>${t.label}</option>`).join('')}</select><div class="text-[12px] mute mt-1">Dark colours only, so every UPI app can still scan it. “With frame” adds a thin border.</div></div>`, true)}
     ${sec('GST & tax', `${sw('business.gstRegistered', 'GST-registered', b.gstRegistered, 'Enables GST on invoices and the TAX INVOICE title')}
       <div class="grid grid-cols-2 gap-2"><div><label class="fl">Your GSTIN ${gstOk}</label><input class="inp num" data-setting="business.gstin" value="${esc(b.gstin || '')}" autocapitalize="characters"></div>${field('business.pan', 'Your PAN', b.pan)}</div>
       <div class="grid grid-cols-2 gap-2"><div><label class="fl">Your state</label><select class="inp" data-setting="business.state">${stateOpts(b.state || '')}</select></div>${field('business.sac', 'Default SAC', b.sac || '999611')}</div>
@@ -6210,6 +6335,8 @@ const ACTIONS = {
   wipe: () => wipeAll(),
   newClient: () => openClientModal(),
   editClient: (d) => openClientModal(client(d.id)),
+  cThread: (d) => { swClose(); openClientThread(d.id); },
+  viewDocId: (d) => openDocView(d.id),
   starterClients,
   exportJSON, exportCSV,
   importJSON: () => $('#importFile').click(),
