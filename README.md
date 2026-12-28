@@ -5,7 +5,7 @@
 | | Version | Link |
 |---|---|---|
 | **Live app** | 2.22.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.23.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Test version** | 2.24.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -33,6 +33,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
+- **2.24.0** *(test version)* — **Hindi and Marathi screens** (Settings → Appearance → Language; per device; invoices, quotations and client messages stay in English); the quick bar understands Hindi/Marathi — Devanagari digits, आज / कल / काल / उद्या, सुबह 10 से शाम 6, सकाळी 11 ते संध्याकाळी 5, 3 घंटे / 3 तास, पैसे मिले / पैसे मिळाले, नकद / रोख — and a plain “10 to 6” is read as 10am–6pm. Includes everything in 2.23.
 - **2.23.0** *(test version)* — **profile sharing** like Google Drive: share any profile by email as *Can view* or *Can edit*, invitations appear on the other person's Board, shared profiles open next to your own, changes show who made them, remove someone and their access stops at once; **client links** — a private page per client (what's due, unpaid invoices, work not invoiced, UPI pay button + QR) that updates by itself; **receipt photos** on reimbursements (saved in Files → Receipts); the **session timer syncs** across your devices when signed in. *Needs the new Firestore rules — see “Firebase” below.*
 - **2.22.0** — clearer everywhere: one set of words (Unbilled · Invoiced · **Paid** · Booked · **To finish**; invoices *Unpaid* instead of *Issued*), a *What do these mean?* guide, “Not synced” instead of “Guest”, icons instead of S/R/F letters; Board shows the summary first with a clearer “vs Nov” change, compact client cards (Make invoice · Statement · Entries) and an optional **monthly goal** bar; Ledger filters in one *Filters* button; invoice screen with two main actions and the rest under *More actions*; Settings jump menu. New: **session timer** (Quick tab or type “start Asha” / “stop” — pauses count as break, stopping fills the entry), **client statements** (everything a client owes, ready for WhatsApp), and **UPI scan-to-pay QR** on unpaid invoices (add your UPI ID in Settings → Business profile).
 - **2.21.0** — advances: money paid beyond what's due is kept on the client and used automatically on their next work (shown in previews, client list and client totals, with *Use on what's due* and *Refunded / clear*); part payments on work that isn't invoiced (the entry splits into a paid part and an unbilled rest), from the quick bar or the Mark paid sheet; swipe menus on invoices (Payment · Share · Remind · Delete, swipe right to record a payment) and clients (Log · Invoice · Received · Edit, swipe right to log); client/project totals sheets update live; learned typing patterns sync across your devices.

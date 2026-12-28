@@ -483,6 +483,7 @@
 <script type="module">
 import * as IE from './js/invoice-engine.js';
 import { qrMatrix, upiLink } from './js/qr.js';
+import { LANGS, makeTranslator, translateTree } from './js/i18n.js';
 /* =====================================================================
    StudioLog
    1) Paste your Firebase web config below (Project settings → Your apps).
@@ -499,7 +500,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.23.0';
+const APP_VERSION = '2.24.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -658,7 +659,41 @@ const FLAT_RX = /\b(?:flat(?:\s+fee)?|deal|retainer|fixed|package|lump\s*sum|adv
 const EXP_RX = /\b(?:reimburse(?:ment|ments|d)?|expenses?|cab|uber|ola|rapido|taxi|auto|food|lunch|dinner|breakfast|snacks?|chai|plugins?|travel|fuel|petrol|parking|toll|strings|cables?|hdd|ssd|hard\s*drive|drive|rental|hire|courier|hotel|flight|train)\b/i;
 const escRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Hindi / Marathi (Devanagari or Roman) → the English words the parser knows. Client names are left alone.
+function normalizeIndic(t) {
+  if (!/[\u0900-\u097F]|\b(?:aaj|kal|kaal|udya|subah|sakali|shaam|sham|dopahar|dupari|raat|ratri|ghante|ghanta|taas|baje|tak|paise|mile|milale|bhugtan|naqad|nakad|rokh)\b/i.test(t)) return t;
+  const B = (w) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${w.replace(/ /g, '\\s+')})(?![\\p{L}\\p{M}])`, 'giu');
+  const R = [
+    ['नहीं मिले|नहीं मिला|मिळाले नाहीत|मिळाले नाही|paise nahi mile', 'not paid'],
+    ['पैसे मिले|पैसे मिला|पैसे मिळाले|paise mile|paise milale|भुगतान मिला|भुगतान हुआ|मिल गए|मिळाले|मिले|जमा हुए|जमा|bhugtan', 'received'],
+    ['पैसे|paise', ''], ['नकद|नक़द|कैश|रोख|रोकड|naqad|nakad|rokh', 'cash'], ['यूपीआई|यूपीआय', 'upi'], ['बैंक|बँक', 'bank'], ['चेक', 'cheque'],
+    ['आज|aaj', 'today'], ['कल|काल|kal|kaal', 'yesterday'], ['उद्या|udya', 'tomorrow'],
+    ['सुबह|सकाळी|sakali|subah', 'morning'], ['दोपहर|दुपारी|dopahar|dupari', 'afternoon'], ['शाम|संध्याकाळी|shaam|sham', 'evening'], ['रात|रात्री|raat|ratri', 'night'],
+    ['घंटे|घंटा|घण्टे|घण्टा|तास|ghante|ghanta|taas', 'h'], ['मिनट|मिनिटे|मिनिट|मिनिटं', 'min'], ['ब्रेक|विश्राम', 'break'],
+    ['बजे|वाजता|baje', ''], ['तक|पर्यंत|tak', ''], ['रुपये|रुपए|रु\\.|रू\\.|रु|रू', 'Rs'], ['प्रोजेक्ट', 'project'],
+    ['मिक्सिंग', 'mixing'], ['रिकॉर्डिंग|रेकॉर्डिंग', 'recording'], ['एडिटिंग', 'editing'], ['मास्टरिंग', 'mastering'], ['डबिंग', 'dubbing'],
+    ['के लिए|साठी', ' ']
+  ];
+  let o = t.replace(/[०-९]/g, (d) => '०१२३४५६७८९'.indexOf(d));
+  R.forEach(([w, to]) => { o = o.replace(B(w), ` ${to} `); });
+  // "10 से 6", "11 ते 5", "10 se 6" → "10 to 6" (only between two times, so "Asha से 5000 मिले" still means from)
+  o = o.replace(/(\d(?::\d{2})?\s*(?:am|pm)?)\s+(?:से|ते|se|te)\s+(?=(?:(?:morning|afternoon|evening|night)\s+)?\d)/giu, '$1 to ');
+  o = o.replace(/\b(morning|afternoon|evening|night)\s+(\d{1,2}(?::\d{2})?)(?!\s*(?:am|pm|h\b))/gi, (m, p, n) => `${n}${/morning/i.test(p) ? 'am' : 'pm'}`)
+       .replace(/(\d{1,2}(?::\d{2})?)\s+(morning|afternoon|evening|night)\b/gi, (m, n, p) => `${n}${/morning/i.test(p) ? 'am' : 'pm'}`)
+       .replace(/\b(?:morning|afternoon|evening|night)\b/gi, ' ')
+       .replace(/(?<![\p{L}\p{M}])(?:से|se)(?![\p{L}\p{M}])/giu, ' from ');
+  o = o.replace(/\s+/g, ' ');
+  // "10 to 6" with no am/pm → a working day: 7–11 start in the morning, the end is the next time after the start
+  o = o.replace(/(?<![\d:])(\d{1,2})(?::(\d{2}))? to (\d{1,2})(?::(\d{2}))?(?![\d:]|\s*(?:am|pm|h\b))/gi, (m, a, am, b, bm) => {
+    a = +a; b = +b; if (a > 12 || b > 12 || a < 1 || b < 1) return m;
+    const s24 = a >= 7 && a <= 11 ? a : (a % 12) + 12; const e24 = [b % 12, (b % 12) + 12].find((x) => x > s24) ?? (b % 12) + 12;
+    const f = (h, mm) => `${((h + 11) % 12) + 1}${mm ? ':' + mm : ''}${h >= 12 ? 'pm' : 'am'}`;
+    return `${f(s24, am)} to ${f(e24, bm)}`;
+  });
+  return o.replace(/\s+/g, ' ').trim();
+}
 function parseQuick(text, ctx) {
+  text = normalizeIndic(String(text || ''));
   const SVC_RX = []; const BUILTIN = new Set(TASK_RX.map(([n]) => n));
   (ctx.services || []).forEach(({ label, words }) => {
     const ws = String(words || '').split(/[,;\n]/).map((w) => w.trim()).filter((w) => w.length >= 2);
@@ -2098,6 +2133,25 @@ function quickExamples() {
   const a = nm(top[0]) || 'Asha', b = nm(top[1]) || 'Blue Room', c = nm(top[2]) || a;
   return [`Today ${a} 3h mix`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
 }
+/* ---------- screen language (Settings → Appearance) ---------- */
+let UI_LANG = localStorage.getItem('studiolog.lang') || 'en';
+let TR = makeTranslator(UI_LANG);
+const trT = (s) => (TR ? TR(s) || s : s);
+let trObs = null;
+function startTranslate() {
+  document.documentElement.lang = UI_LANG === 'en' ? 'en' : UI_LANG;
+  trObs?.disconnect(); if (!TR) return;
+  translateTree(document.body, TR);
+  trObs = new MutationObserver((ms) => { trObs.disconnect(); ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) translateTree(n, TR); else if (n.nodeType === 3 && n.parentElement) translateTree(n.parentElement, TR); })); trObs.observe(document.body, { childList: true, subtree: true }); });
+  trObs.observe(document.body, { childList: true, subtree: true });
+}
+function setLang(l) {
+  localStorage.setItem('studiolog.lang', l);
+  if ((UI_LANG !== 'en') && l === 'en') { location.reload(); return; } // put the English text back cleanly
+  UI_LANG = l; TR = makeTranslator(l); startTranslate(); render(true);
+  toast(l === 'hi' ? 'भाषा: हिंदी' : l === 'mr' ? 'भाषा: मराठी' : 'Language: English', { timeout: 1800 });
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#langSeg [data-lang]'); if (b) setLang(b.dataset.lang); });
 /* ------- phrase patterns: starters for new users, then the shapes this person actually uses ------- */
 const PATTERNS = [
   { k: 'hours', label: 'Hours & work', tpl: '{c} 3h mixing', why: 'Hours + the work — the rate comes from your rate card.' },
@@ -5773,6 +5827,9 @@ VIEWS.settings = function () {
       <div class="lbl mb-3">Appearance</div>
       ${themeSeg()}
       <div class="text-[13px] mute mt-2">System follows your phone’s light or dark mode.</div>
+      <div class="lbl mt-4 mb-2">Language</div>
+      <div class="seg" id="langSeg" data-notr>${Object.entries(LANGS).map(([k, v]) => `<button type="button" data-lang="${k}" class="${UI_LANG === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+      <div class="text-[12.5px] mute mt-2">Changes the app’s screens on this device. Invoices, quotations and messages to clients stay in English.</div>
     </section>
     <section class="card p-4">
       <div class="lbl mb-3">Account</div>
@@ -6356,6 +6413,7 @@ async function boot() {
 }
 // test hook, local development only
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor };
+startTranslate();
 boot();
 </script>
 </body>
