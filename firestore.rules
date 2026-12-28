@@ -1,66 +1,8 @@
 rules_version = '2';
-// StudioLog — Firestore security rules (2.23: profile sharing + client links)
-// Paste this whole file into Firebase console → Firestore Database → Rules, then Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function signedIn() { return request.auth != null; }
-    // invites only work for the exact, verified email they were sent to
-    function verified() { return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true; }
-    function myEmail() { return request.auth.token.email.lower(); }
-    function sharePath(owner, pid) { return /databases/$(database)/documents/shares/$(owner + '_' + pid + '_' + myEmail()); }
-    function member(owner, pid) { return verified() && exists(sharePath(owner, pid)) && get(sharePath(owner, pid)).data.uid == request.auth.uid; }
-    function editor(owner, pid) { return member(owner, pid) && get(sharePath(owner, pid)).data.role == 'edit'; }
-    function sharedCol(col) { return col in ['clients', 'entries', 'invoices', 'files', 'fileChunks']; }
-
-    // 1. Your own data — only you (unchanged from before)
     match /users/{uid}/{document=**} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
-    }
-
-    // 2. A profile someone shared with you (extra profiles)
-    match /users/{owner}/profiles/{pid}/{document=**} {
-      allow read: if member(owner, pid);
-      allow write: if editor(owner, pid);
-    }
-
-    // 3. The owner's Main profile, when shared — data and settings only, never the owner's private lists
-    match /users/{owner}/{col}/{id} {
-      allow read: if (sharedCol(col) || (col == 'meta' && id == 'settings')) && member(owner, 'main');
-      allow write: if (sharedCol(col) || (col == 'meta' && id == 'settings')) && editor(owner, 'main');
-    }
-
-    // 4. Invitations: shares/{ownerUid_profileId_email}
-    match /shares/{sid} {
-      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || (verified() && resource.data.email == myEmail()));
-      allow create: if signedIn()
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.email == request.resource.data.email.lower()
-        && sid == request.auth.uid + '_' + request.resource.data.pid + '_' + request.resource.data.email
-        && request.resource.data.role in ['view', 'edit']
-        && !('uid' in request.resource.data);
-      allow update: if signedIn() && (
-        // the owner can change the role or the names (not who it's for)
-        (resource.data.ownerUid == request.auth.uid
-          && request.resource.data.ownerUid == resource.data.ownerUid
-          && request.resource.data.email == resource.data.email
-          && request.resource.data.pid == resource.data.pid
-          && request.resource.data.get('uid', null) == resource.data.get('uid', null)
-          && request.resource.data.role in ['view', 'edit'])
-        // the invited person can accept it — only for themselves
-        || (verified() && resource.data.email == myEmail()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'acceptedAt', 'memberName'])
-          && request.resource.data.uid == request.auth.uid));
-      allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || (verified() && resource.data.email == myEmail()));
-    }
-
-    // 5. Client links: anyone with the (long, random) link can read that one page; only its creator can change it
-    match /portal/{token} {
-      allow get: if true;
-      allow list: if false;
-      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid && request.resource.data.ownerUid == request.auth.uid;
-      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
 }

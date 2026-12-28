@@ -439,7 +439,8 @@ export function layoutInvoice(doc, tpl, biz, fonts, h) {
         if (q && q.size) {
           const QS = +q.pt || 74, mod = QS / (q.size + 2), qx = X0 + CW - ind - QS, qy = Y0;
           ops.push({ t: 'rect', x: qx, y: qy, w: QS, h: QS, fill: '#ffffff' });
-          for (let r = 0; r < q.size; r++) { let c = 0; while (c < q.size) { if (!q.dark(c, r)) { c++; continue; } let e = c; while (e < q.size && q.dark(e, r)) e++; ops.push({ t: 'rect', x: qx + (c + 1) * mod, y: qy + (r + 1) * mod, w: (e - c) * mod + 0.05, h: mod + 0.05, fill: '#000000' }); c = e; } }
+          for (let r = 0; r < q.size; r++) { let c = 0; while (c < q.size) { if (!q.dark(c, r)) { c++; continue; } let e = c; while (e < q.size && q.dark(e, r)) e++; ops.push({ t: 'rect', x: qx + (c + 1) * mod, y: qy + (r + 1) * mod, w: (e - c) * mod + 0.05, h: mod + 0.05, fill: q.color || '#000000' }); c = e; } }
+          if (q.frame) ops.push({ t: 'rect', x: qx - 1.5, y: qy - 1.5, w: QS + 3, h: QS + 3, r: 3, stroke: q.color || '#000000', lw: 1 });
           const fs = 6.8; const fq = F(T.family, false, false);
           (q.label || []).forEach((ln, i) => put(ln, qx - 20, qy + QS + 3 + i * fs * 1.25, { size: fs, align: 'center', w: QS + 40, color: '#444444' }));
           hgt = Math.max(hgt, QS + 3 + (q.label || []).length * fs * 1.25 + (asc(fq) + dsc(fq)) * fs * 0.2);
