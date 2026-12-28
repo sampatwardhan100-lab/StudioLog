@@ -1,4 +1,4 @@
-// StudioLog screen language: Hindi (hi) and Marathi (mr).
+// StudioLog screen language: Hindi (hi) and Marathi (mr) in full; Gujarati, Bengali, Tamil, Telugu and Kannada for the main screens (js/i18n-more.js).
 // Translates the app's own wording on screen only — your data, invoice PDFs and messages to clients stay as they are.
 // Everyday studio words (GST, invoice, mixing, UPI) stay the way people say them.
 
@@ -222,6 +222,12 @@ const D = {
   "Job description wording": ["काम के विवरण का शब्द", "कामाच्या वर्णनाचा मजकूर"],
   "Client / default (My design)": ["क्लाइंट / डिफ़ॉल्ट (मेरा डिज़ाइन)", "क्लायंट / डिफॉल्ट (माझे डिझाइन)"],
   "Default (My design)": ["डिफ़ॉल्ट (मेरा डिज़ाइन)", "डिफॉल्ट (माझे डिझाइन)"],
+  "Mark unpaid": ["बकाया करें", "थकीत करा"], "Invoice it (already paid)": ["इनवॉइस बनाएँ (भुगतान हो चुका)", "इनवॉइस बनवा (पैसे मिळाले आहेत)"],
+  "On invoice": ["इनवॉइस पर", "इनवॉइसवर"], "Paid without an invoice": ["बिना इनवॉइस भुगतान", "इनवॉइसशिवाय पैसे मिळाले"], "Project": ["प्रोजेक्ट", "प्रोजेक्ट"],
+  "Sign out": ["साइन आउट", "साइन आउट"], "Payments": ["भुगतान", "भरणा"], "Nothing to invoice there.": ["यहाँ इनवॉइस करने को कुछ नहीं।", "इथे इनवॉइस करण्यासारखे काही नाही."],
+  "Pick entries of one client.": ["एक ही क्लाइंट की एंट्री चुनें।", "एकाच क्लायंटच्या नोंदी निवडा."], "Those entries are already paid.": ["इन एंट्री का भुगतान हो चुका है।", "या नोंदींचे पैसे आधीच मिळाले आहेत."],
+  "Your own words": ["अपने शब्दों में", "तुमच्या शब्दांत"], "Your language": ["आपकी भाषा", "तुमची भाषा"],
+  "Paid before this invoice": ["इस इनवॉइस से पहले भुगतान", "या इनवॉइसच्या आधी पैसे मिळाले"],
 };
 
 // sentences with numbers in them
@@ -236,10 +242,11 @@ const P = [
   [/^Share “(.+)”$/, ['“$1” शेयर करें', '“$1” शेअर करा']], [/^from (.+) · (can edit|view only)$/, ['$1 से · $2', '$1 कडून · $2']],
 ];
 const SUFFIX = /\s*(›|…|:)$/;
-export const LANGS = { en: 'English', hi: 'हिंदी', mr: 'मराठी' };
+import { MORE_LANGS, moreTranslator } from './i18n-more.js';
+export const LANGS = { en: 'English', hi: 'हिंदी', mr: 'मराठी', ...MORE_LANGS };
 export function makeTranslator(lang) {
   const k = lang === 'hi' ? 0 : lang === 'mr' ? 1 : -1;
-  if (k < 0) return null;
+  if (k < 0) return moreTranslator(lang);
   const tr = (s) => {
     if (D[s]) return D[s][k];
     const m = s.match(SUFFIX); if (m) { const base = s.slice(0, -m[0].length); if (D[base]) return D[base][k] + m[0]; }

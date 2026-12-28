@@ -154,6 +154,7 @@
   .fl{display:block;font-size:13px;line-height:18px;font-weight:600;color:var(--ink);margin:0 0 6px 2px}
   .seg{display:flex;background:var(--surface-2);border-radius:var(--radius-pill);padding:3px;gap:2px}
   .seg button{flex:1;min-height:42px;border-radius:var(--radius-pill);font-size:14px;font-weight:600;color:var(--ink-muted);white-space:nowrap;padding:0 10px;transition:background var(--dur-fast),color var(--dur-fast)}
+  .seg.langseg{flex-wrap:wrap;border-radius:16px}.seg.langseg button{flex:1 0 30%}
   .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
   .chip{position:relative;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:var(--radius-pill);border:1px solid var(--border);font-size:14px;font-weight:600;color:var(--ink-muted);background:var(--surface);white-space:nowrap;transition:transform var(--dur-fast)}
   .chip:active{transform:scale(.96)}
@@ -186,6 +187,8 @@
   .tmr.paused .tdot{background:var(--amber);animation:none}
   @keyframes tpulse{50%{opacity:.25}}
   @media (prefers-reduced-motion:reduce){.tdot{animation:none}}
+  .linkrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);margin-bottom:8px}
+  .linkrow:active{filter:brightness(.97)}
   .goalbar{position:relative;height:8px;border-radius:99px;background:var(--surface-2);margin-top:6px;overflow:visible}
   .goalbar i{display:block;height:100%;border-radius:99px;transition:width .4s}
   .goalbar b{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink-muted);border-radius:1px;opacity:.6}
@@ -274,6 +277,11 @@
   .navb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:var(--tap);font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
   .navp{display:grid;place-items:center;width:56px;height:30px;border-radius:var(--radius-pill);transition:transform var(--dur-fast)}
   .navb svg{width:22px;height:22px}
+  .navb{min-width:0}.navt{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+  /* Indian scripts: letter spacing and capitals break joined letters, so turn them off */
+  html:not([lang=en]) body *{letter-spacing:normal!important}
+  html:not([lang=en]) .lbl,html:not([lang=en]) .pill{text-transform:none}
+  html:is([lang=ta],[lang=te],[lang=kn],[lang=bn],[lang=gu]) .navb{font-size:10.5px}
   .navb:active .navp{transform:scale(.88)}
   .navb.on{color:var(--accent-ink);font-weight:600}
   [data-theme=light] .navb.on{color:var(--accent-ink)}
@@ -460,11 +468,11 @@
         </button>
       </form>
       <nav id="nav" aria-label="Sections">
-        <button class="navb" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span>Board</button>
-        <button class="navb" data-act="nav" data-v="quick"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>Quick</button>
-        <button class="navb" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Ledger</button>
-        <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span>Invoices</button>
-        <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span>Clients</button>
+        <button class="navb" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span><span class="navt">Board</span></button>
+        <button class="navb" data-act="nav" data-v="quick"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span><span class="navt">Quick</span></button>
+        <button class="navb" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="navt">Ledger</span></button>
+        <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span><span class="navt">Invoices</span></button>
+        <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span><span class="navt">Clients</span></button>
         <button class="navb rail-only" data-act="nav" data-v="files"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></span>Files</button>
         <button class="navb rail-only" data-act="nav" data-v="reports"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg></span>Reports</button>
         <button class="navb rail-only" data-act="nav" data-v="settings"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>Settings</button>
@@ -500,7 +508,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.24.0';
+const APP_VERSION = '2.25.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -659,41 +667,92 @@ const FLAT_RX = /\b(?:flat(?:\s+fee)?|deal|retainer|fixed|package|lump\s*sum|adv
 const EXP_RX = /\b(?:reimburse(?:ment|ments|d)?|expenses?|cab|uber|ola|rapido|taxi|auto|food|lunch|dinner|breakfast|snacks?|chai|plugins?|travel|fuel|petrol|parking|toll|strings|cables?|hdd|ssd|hard\s*drive|drive|rental|hire|courier|hotel|flight|train)\b/i;
 const escRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Hindi / Marathi (Devanagari or Roman) → the English words the parser knows. Client names are left alone.
-function normalizeIndic(t) {
-  if (!/[\u0900-\u097F]|\b(?:aaj|kal|kaal|udya|subah|sakali|shaam|sham|dopahar|dupari|raat|ratri|ghante|ghanta|taas|baje|tak|paise|mile|milale|bhugtan|naqad|nakad|rokh)\b/i.test(t)) return t;
-  const B = (w) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${w.replace(/ /g, '\\s+')})(?![\\p{L}\\p{M}])`, 'giu');
+// Turns the many ways people write a session into the words the parser already knows.
+// English (numbers in words, "an hour", "2:30 hrs", "till", "noon", "2 days ago", typos), Hinglish,
+// and Hindi, Marathi, Gujarati, Bengali, Punjabi, Tamil, Telugu, Kannada, Malayalam (digits, hour words, fractions).
+// Client names are never changed.
+function normalizeAll(t, ctx = {}) {
+  let o = String(t || '');
+  if (!o.trim()) return o;
+  const names = (ctx.clients || []).flatMap((c) => [c.name, ...(c.aliases || [])]).filter(Boolean);
+  const nameWords = new Set(names.flatMap((n) => n.toLowerCase().split(/\s+/)));
+  // protect client names (they may contain words we would otherwise change)
+  const prot = []; names.slice().sort((a, b) => b.length - a.length).forEach((n) => { if (n.length < 2) return; o = o.replace(new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), (m) => { prot.push(m); return `\u0002${prot.length - 1}\u0003`; }); });
+  const W = (w) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${w.replace(/ /g, '\\s+')})(?![\\p{L}\\p{M}])`, 'giu');
+  const sub = (w, to) => { o = o.replace(W(w), typeof to === 'function' ? to : ` ${to} `); };
+  // 1. digits of every Indian script → 0-9
+  o = o.replace(/[\u0966-\u096F\u09E6-\u09EF\u0A66-\u0A6F\u0AE6-\u0AEF\u0B66-\u0B6F\u0BE6-\u0BEF\u0C66-\u0C6F\u0CE6-\u0CEF\u0D66-\u0D6F]/g, (d) => String((d.charCodeAt(0) % 16) - 6));
+  // 2. hour / minute words
+  sub('घंटे|घंटा|घण्टे|घण्टा|घंटों|तास|તાસ|કલાક|ঘণ্টা|ঘন্টা|ঘণ্টার|ਘੰਟੇ|ਘੰਟਾ|மணி நேரம்|மணிநேரம்|மணி|గంటలు|గంట|ಗಂಟೆಗಳು|ಗಂಟೆ|മണിക്കൂർ|മണിക്കൂറ്|ghante|ghanta|ghanta|ganta|gante|gantalu|taas|tas', 'hrs');
+  sub('मिनट|मिनिटे|मिनिट|मिनिटं|મિનિટ|মিনিট|ਮਿੰਟ|நிமிடம்|நிமிடங்கள்|నిమిషాలు|నిమిషం|ನಿಮಿಷ|ಮಿನಿಟ್|മിനിറ്റ്|minat|mint', 'min');
+  // 3. fractions said in words
+  const half = 'साढ़े|साढे|साडे|સાડા|সাড়ে|ਸਾਢੇ|saadhe|sadhe|sade|sadhe', quarter = 'सवा|સવા|সোয়া|ਸਵਾ|sawa|sava|savva|सव्वा', less = 'पौने|पावणे|પોણા|পৌনে|ਪੌਣੇ|paune|pavne';
+  // English: "an hour and a half", "2 and a half hours", "half an hour", "2:30 hours", "half / full day"
+  o = o.replace(/\b(?:an?|1)\s+(?:hrs|hours?|hr)\s+and\s+a\s+half\b/gi, '1.5 hrs').replace(/\b(\d+)\s+and\s+(?:a\s+)?half\s+(hrs|hours?|hr|days?)\b/gi, (m, n, u) => `${+n + 0.5} ${u}`)
+       .replace(/(?<!\band\s+(?:a\s+)?)\bhalf\s+(?:an?\s+)?(?:hrs|hours?|hr)\b/gi, '0.5 hrs').replace(/\b(?:a\s+)?quarter\s+(?:of\s+an?\s+)?(?:hrs|hours?|hr)\b/gi, '0.25 hrs')
+       .replace(/\b(\d{1,2}):(\d{2})\s*(hrs|hours?|hr|h)\b/gi, (m, a, b) => `${+a + Math.round((+b / 60) * 100) / 100} hrs`)
+       .replace(/\b(?:half[\s-]?day|आधा दिन|अर्धा दिवस)\b/giu, `${(ctx.dayHours || 8) / 2} hrs`).replace(/\b(?:full[\s-]?day|whole day|all day|पूरा दिन|पूर्ण दिवस)\b/giu, `${ctx.dayHours || 8} hrs`);
+  // 4. number words → digits (only before an hour/min/song word, so names and notes are safe)
+  const NUM = { 1: 'one|a|an|ek|एक|એક|এক|ਇੱਕ|ஒரு|ஒன்று|ఒక|ఒకటి|ಒಂದು|ഒരു', 2: 'two|do|don|दो|दोन|બે|দুই|দু|ਦੋ|இரண்டு|ரெண்டு|రెండు|ಎರಡು|രണ്ട്', 3: 'three|teen|tin|तीन|ત્રણ|তিন|ਤਿੰਨ|மூன்று|மூணு|మూడు|ಮೂರು|മൂന്ന്', 4: 'four|char|chaar|चार|ચાર|চার|ਚਾਰ|நான்கு|నాలుగు|ನಾಲ್ಕು|നാല്', 5: 'five|paanch|panch|paach|पांच|पाँच|पाच|પાંચ|পাঁচ|ਪੰਜ|ஐந்து|ఐదు|ಐದು|അഞ്ച്', 6: 'six|chhe|che|saha|छह|छः|सहा|છ|ছয়|ਛੇ|ஆறு|ఆరు|ಆರು|ആറ്', 7: 'seven|saat|सात|સાત|সাত|ਸੱਤ|ஏழு|ఏడు|ಏಳು|ഏഴ്', 8: 'eight|aath|aat|आठ|આઠ|আট|ਅੱਠ|எட்டு|ఎనిమిది|ಎಂಟು|എട്ട്', 9: 'nine|nau|nou|नौ|नऊ|નવ|নয়|ਨੌਂ|ஒன்பது|తొమ్మిది|ಒಂಬತ್ತು', 10: 'ten|das|daha|दस|दहा|દસ|দশ|ਦਸ|பத்து|పది|ಹತ್ತು|പത്ത്', 11: 'eleven|gyarah|akra|ग्यारह|अकरा', 12: 'twelve|barah|bara|बारह|बारा' };
+  const UNIT = String.raw`(?=\s*(?:and\s+(?:a\s+)?half\s+|\.\d+\s*)?(?:hrs|hours?|hr|h\b|min|minutes?|mins?|songs?|tracks?|episodes?|eps?|days?|reels?)\b)`;
+  Object.entries(NUM).forEach(([n, w]) => { o = o.replace(new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${w})(?![\\p{L}\\p{M}])\\s*${UNIT}`, 'giu'), `${n} `); });
+  o = o.replace(new RegExp(`(?<![\\p{L}\\p{M}])(?:${half})\\s+(\\d+)`, 'giu'), (m, n) => `${+n + 0.5} `)
+       .replace(new RegExp(`(?<![\\p{L}\\p{M}])(?:${quarter})\\s+(\\d+)`, 'giu'), (m, n) => `${+n + 0.25} `)
+       .replace(new RegExp(`(?<![\\p{L}\\p{M}])(?:${less})\\s+(\\d+)`, 'giu'), (m, n) => `${+n - 0.25} `);
+  o = o.replace(/\b(\d+)\s+and\s+(?:a\s+)?half\s+(hrs|hours?|hr|days?)\b/gi, (m, n, u) => `${+n + 0.5} ${u}`);
+  sub('डेढ़|डेढ|दीड|દોઢ|দেড়|ਡੇਢ|ஒன்றரை|dedh|dhedh|deed|did', '1.5'); sub('ढाई|अडीच|અઢી|আড়াই|ਢਾਈ|இரண்டரை|dhai|adich|adhai', '2.5');
+  sub('आधा|आधे|अर्धा|अर्धे|અડધો|অর্ধেক|আধা|ਅੱਧਾ|அரை|అర|ಅರ್ಧ|aadha|adha|ardha', '0.5');
+  // reversed order: "ghante 3", "hrs 3"
+  o = o.replace(/\bhrs\s+(\d+(?:\.\d+)?)\b(?!\s*(?:am|pm|:|h\b|hrs))/gi, '$1 hrs');
+  // 5. Hindi / Marathi / Hinglish everyday words (from 2.24)
   const R = [
-    ['नहीं मिले|नहीं मिला|मिळाले नाहीत|मिळाले नाही|paise nahi mile', 'not paid'],
-    ['पैसे मिले|पैसे मिला|पैसे मिळाले|paise mile|paise milale|भुगतान मिला|भुगतान हुआ|मिल गए|मिळाले|मिले|जमा हुए|जमा|bhugtan', 'received'],
-    ['पैसे|paise', ''], ['नकद|नक़द|कैश|रोख|रोकड|naqad|nakad|rokh', 'cash'], ['यूपीआई|यूपीआय', 'upi'], ['बैंक|बँक', 'bank'], ['चेक', 'cheque'],
-    ['आज|aaj', 'today'], ['कल|काल|kal|kaal', 'yesterday'], ['उद्या|udya', 'tomorrow'],
-    ['सुबह|सकाळी|sakali|subah', 'morning'], ['दोपहर|दुपारी|dopahar|dupari', 'afternoon'], ['शाम|संध्याकाळी|shaam|sham', 'evening'], ['रात|रात्री|raat|ratri', 'night'],
-    ['घंटे|घंटा|घण्टे|घण्टा|तास|ghante|ghanta|taas', 'h'], ['मिनट|मिनिटे|मिनिट|मिनिटं', 'min'], ['ब्रेक|विश्राम', 'break'],
-    ['बजे|वाजता|baje', ''], ['तक|पर्यंत|tak', ''], ['रुपये|रुपए|रु\\.|रू\\.|रु|रू', 'Rs'], ['प्रोजेक्ट', 'project'],
-    ['मिक्सिंग', 'mixing'], ['रिकॉर्डिंग|रेकॉर्डिंग', 'recording'], ['एडिटिंग', 'editing'], ['मास्टरिंग', 'mastering'], ['डबिंग', 'dubbing'],
-    ['के लिए|साठी', ' ']
+    ['नहीं मिले|नहीं मिला|मिळाले नाहीत|मिळाले नाही|paise nahi mile|nahi mile|nahi mila|not received', 'not paid'],
+    ['पैसे मिले|पैसे मिला|पैसे मिळाले|paise mile|paise milale|भुगतान मिला|भुगतान हुआ|मिल गए|मिळाले|मिले|जमा हुए|जमा|bhugtan|mil gaye|mila', 'received'],
+    ['पैसे|paise|paisa', ''], ['नकद|नक़द|कैश|रोख|रोकड|naqad|nakad|rokh|rokda', 'cash'], ['यूपीआई|यूपीआय', 'upi'], ['बैंक|बँक', 'bank'], ['चेक', 'cheque'],
+    ['आज|aaj|aj', 'today'], ['कल|काल|kal|kaal', 'yesterday'], ['उद्या|udya|udyaa', 'tomorrow'], ['परसों|parso|parson|परवा|parva', '2 days ago'],
+    ['सुबह|सकाळी|sakali|subah|subha|savare', 'morning'], ['दोपहर|दुपारी|dopahar|dupari', 'afternoon'], ['शाम|संध्याकाळी|shaam|sham|sandhyakali', 'evening'], ['रात|रात्री|raat|ratri|rat', 'night'],
+    ['ब्रेक|विश्राम', 'break'], ['बजे|वाजता|baje|vajta|vajata', ''], ['तक|पर्यंत|tak|paryant', ''], ['रुपये|रुपए|रु\\.|रू\\.|रु|रू|rupaye|rupees|rupay|rs\\.?', 'Rs'], ['प्रोजेक्ट', 'project'],
+    ['मिक्सिंग|મિક્સિંગ|মিক্সিং|ਮਿਕਸਿੰਗ|மிக்ஸிங்|మిక్సింగ్|ಮಿಕ್ಸಿಂಗ್|മിക്സിംഗ്', 'mixing'], ['रिकॉर्डिंग|रेकॉर्डिंग|રેકોર્ડિંગ|রেকর্ডিং|ਰਿਕਾਰਡਿੰਗ|ரெக்கார்டிங்|రికార్డింగ్|ರೆಕಾರ್ಡಿಂಗ್|റെക്കോർഡിംഗ്', 'recording'], ['एडिटिंग|એડિટિંગ|এডিটিং|ਐਡੀਟਿੰਗ|எடிட்டிங்|ఎడిటింగ్|ಎಡಿಟಿಂಗ್|എഡിറ്റിംഗ്', 'editing'], ['मास्टरिंग|માસ્ટરિંગ|মাস্টারিং|ਮਾਸਟਰਿੰਗ|மாஸ்டரிங்|మాస్టరింగ్|ಮಾಸ್ಟರಿಂಗ್', 'mastering'], ['डबिंग|ડબિંગ|ডাবিং|ਡਬਿੰਗ|டப்பிங்|డబ్బింగ్|ಡಬ್ಬಿಂಗ್|ഡബ്ബിംഗ്', 'dubbing'], ['के लिए|साठी|ke liye|sathi', ' ']
   ];
-  let o = t.replace(/[०-९]/g, (d) => '०१२३४५६७८९'.indexOf(d));
-  R.forEach(([w, to]) => { o = o.replace(B(w), ` ${to} `); });
-  // "10 से 6", "11 ते 5", "10 se 6" → "10 to 6" (only between two times, so "Asha से 5000 मिले" still means from)
-  o = o.replace(/(\d(?::\d{2})?\s*(?:am|pm)?)\s+(?:से|ते|se|te)\s+(?=(?:(?:morning|afternoon|evening|night)\s+)?\d)/giu, '$1 to ');
-  o = o.replace(/\b(morning|afternoon|evening|night)\s+(\d{1,2}(?::\d{2})?)(?!\s*(?:am|pm|h\b))/gi, (m, p, n) => `${n}${/morning/i.test(p) ? 'am' : 'pm'}`)
+  R.forEach(([w, to]) => sub(w, to));
+  // 6. times: "10 से 6", "11 ते 5", "10 se 6", "10 till 6", "from 11 to 3", noon / midnight
+  o = o.replace(/(\d(?::\d{2}|\.\d{2})?\s*(?:am|pm)?)\s+(?:से|ते|se|te|till|until|untill|til|upto|up to|through|thru)\s+(?=(?:(?:morning|afternoon|evening|night)\s+)?\d|noon|midnight)/giu, '$1 to ');
+  o = o.replace(/\bnoon\b/gi, '12pm').replace(/\bmidnight\b/gi, '12am');
+  o = o.replace(/\b(morning|afternoon|evening|night)\s+(\d{1,2}(?::\d{2})?)(?!\s*(?:am|pm|hrs|h\b))/gi, (m, p, n) => `${n}${/morning/i.test(p) ? 'am' : 'pm'}`)
        .replace(/(\d{1,2}(?::\d{2})?)\s+(morning|afternoon|evening|night)\b/gi, (m, n, p) => `${n}${/morning/i.test(p) ? 'am' : 'pm'}`)
        .replace(/\b(?:morning|afternoon|evening|night)\b/gi, ' ')
-       .replace(/(?<![\p{L}\p{M}])(?:से|se)(?![\p{L}\p{M}])/giu, ' from ');
+       .replace(/(?<![\p{L}\p{M}])(?:से|se)(?![\p{L}\p{M}])/giu, ' from ')
+       .replace(/\bfrom\s+(?=\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s+to\s+\d)/gi, '');
   o = o.replace(/\s+/g, ' ');
   // "10 to 6" with no am/pm → a working day: 7–11 start in the morning, the end is the next time after the start
-  o = o.replace(/(?<![\d:])(\d{1,2})(?::(\d{2}))? to (\d{1,2})(?::(\d{2}))?(?![\d:]|\s*(?:am|pm|h\b))/gi, (m, a, am, b, bm) => {
+  o = o.replace(/(?<![\d:.\w])(\d{1,2})(?:[:.](\d{2}))? to (\d{1,2})(?:[:.](\d{2}))?(?![\d:.]|\s*(?:am|pm|hrs|h\b|min|songs?|tracks?|days?))/gi, (m, a, am, b, bm) => {
     a = +a; b = +b; if (a > 12 || b > 12 || a < 1 || b < 1) return m;
     const s24 = a >= 7 && a <= 11 ? a : (a % 12) + 12; const e24 = [b % 12, (b % 12) + 12].find((x) => x > s24) ?? (b % 12) + 12;
-    const f = (h, mm) => `${((h + 11) % 12) + 1}${mm ? ':' + mm : ''}${h >= 12 ? 'pm' : 'am'}`;
+    const f = (h, mm) => `${((h + 11) % 12) + 1}${mm ? ':' + mm : ''}${h >= 12 && h < 24 ? 'pm' : 'am'}`;
     return `${f(s24, am)} to ${f(e24, bm)}`;
   });
+  // 7. dates: "day before yesterday", "3 days ago", "on 24th"
+  const today = ctx.today instanceof Date ? ctx.today : new Date(); const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const dstr = (d) => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+  o = o.replace(/\b(?:the\s+)?day\s+before\s+yesterday\b/gi, () => { const d = new Date(today); d.setDate(d.getDate() - 2); return dstr(d); })
+       .replace(/\b(\d{1,2})\s+days?\s+ago\b/gi, (m, n) => { const d = new Date(today); d.setDate(d.getDate() - +n); return dstr(d); })
+       .replace(/\b(?:a\s+)?week\s+ago\b/gi, () => { const d = new Date(today); d.setDate(d.getDate() - 7); return dstr(d); })
+       .replace(/\bon\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/gi, (m, n) => { const d = new Date(today.getFullYear(), today.getMonth(), +n); if (d > today) d.setMonth(d.getMonth() - 1); return dstr(d); });
+  // 8. money said without ₹: "for 5000", "total 5000", "cab 450", payment verbs
+  o = o.replace(/\b(for|total|totally|flat|fixed|charged|charge|amount|bill|=)\s+(?!(?:19|20)\d{2}\b)(\d{3,}(?:,\d{2,3})*|\d+(?:\.\d+)?\s*k)\b(?!\s*(?:hrs|h\b|min|songs?|tracks?))/gi, (m, w, n) => `${/^for$/i.test(w) ? 'total' : w} Rs ${n}`);
+  o = o.replace(/\b(cab|taxi|uber|ola|rapido|auto|food|meal|snacks|petrol|fuel|diesel|parking|toll|travel|train|flight|bus|metro|hotel|stay|courier|strings|cables?|batteries|rental|hire|tea|coffee|lunch|dinner)\s+(\d{2,})\b(?!\s*(?:hrs|h\b|min|am|pm))/gi, '$1 Rs $2');
+  if (!/\d\s*(?:hrs|h\b|hours?|min|am|pm)|\bto\s+\d/i.test(o)) o = o.replace(/\b(sent|transferred|deposited|credited|gave|got|paid me)\b(?=.*\d)/gi, 'received');
+  o = o.replace(/\b(paid|received)\s+in\s+full\b/gi, '$1');
+  // 9. small typos in common work words
+  const VOC = ['mixing', 'mastering', 'recording', 'editing', 'dubbing', 'rehearsal', 'podcast', 'programming', 'arrangement', 'production'];
+  const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+  o = o.replace(/[A-Za-z]{5,}/g, (w) => { const l = w.toLowerCase(); if (VOC.includes(l) || nameWords.has(l)) return w; let best = null, bd = 9; VOC.forEach((v) => { const dd = lev(l, v); if (dd < bd) { bd = dd; best = v; } }); return bd <= (l.length >= 7 ? 2 : 1) && Math.abs(best.length - l.length) <= 2 ? best : w; });
+  o = o.replace(/\u0002(\d+)\u0003/g, (m, i) => prot[+i]);
   return o.replace(/\s+/g, ' ').trim();
 }
+
 function parseQuick(text, ctx) {
-  text = normalizeIndic(String(text || ''));
+  text = normalizeAll(String(text || ''), ctx);
   const SVC_RX = []; const BUILTIN = new Set(TASK_RX.map(([n]) => n));
   (ctx.services || []).forEach(({ label, words }) => {
     const ws = String(words || '').split(/[,;\n]/).map((w) => w.trim()).filter((w) => w.length >= 2);
@@ -972,7 +1031,9 @@ function commit(ops) {
   const now = Date.now(); const team = S.mode === 'cloud' && (isShared() || sharesOf(S.profile).length);
   ops.forEach((op) => { if (op.obj) { op.obj.updatedAt = now; op.obj.createdAt = op.obj.createdAt || now; if (team) op.obj.by = S.email || ''; } });
   portalTouch(ops);
+  const credited = new Set(ops.filter((o) => o.col === 'invoices').map((o) => o.obj || S.invoices.find((x) => x.id === o.id)).filter((x) => x && x.docType === 'credit' && x.refId).map((x) => x.refId));
   applyOps(ops);                          // optimistic: UI updates instantly
+  credited.forEach((rid) => { const r = S.invoices.find((x) => x.id === rid); if (r) { const more = entryLinkOps(normalizeDoc(r)); if (more.length) queueMicrotask(() => commit(more)); } });
   if (S.mode === 'local') saveLocal();
   else if (S.mode === 'cloud') cloudWrite(ops);
   scheduleRender();
@@ -2069,16 +2130,22 @@ function renderSelBar() {
     }
     if (a === 'more') {
       const w = openSheet(`${sheetHead(`${n} selected`)}
-        <div class="lbl mb-2">Set status</div>
-        <div class="grid grid-cols-2 gap-2">${STATUSES.map((st) => `<button class="btn" data-st="${st}">${stL(st)}</button>`).join('')}</div>
-        <button class="btn btn-emerald w-full mt-3" data-st="__paid">Mark as paid…</button>
-        <div class="text-[13px] mute mt-2">Mark as paid records the payment (on the invoice, if they’re invoiced). Unbilled removes any invoice link.</div>
+        ${(() => { const sel = S.entries.filter((x) => S.sel.has(x.id)); const one = new Set(sel.map((x) => x.clientId)).size === 1 && sel[0]?.clientId; const anyPaid = sel.some((x) => x.status === 'Settled'); const inv = sel.filter((x) => !x.invoiceId && ['Unbilled', 'Settled'].includes(x.status));
+          return `<button class="btn btn-emerald w-full" data-st="__paid">Mark as paid…</button>
+        ${anyPaid ? '<button class="btn w-full mt-2" data-st="__unpaid">Mark unpaid</button>' : ''}
+        ${one && inv.length ? `<button class="btn btn-amber w-full mt-2" data-st="__inv">Make invoice from ${inv.length === sel.length ? 'these' : `the ${inv.length} not invoiced`}${inv.some((x) => x.status === 'Settled') ? ' (paid ones show as paid)' : ''}</button>` : ''}
+        <div class="lbl mt-4 mb-2">Set status</div>
+        <div class="grid grid-cols-3 gap-2">${['Unbilled', 'Booked', 'Later'].map((st) => `<button class="btn btn-sm" data-st="${st}">${stL(st)}</button>`).join('')}</div>
+        <div class="text-[12.5px] mute mt-2">Paid and Invoiced follow payments and invoices, so they’re set with the buttons above. Unbilled takes entries off their invoice.</div>`; })()}
         <button class="btn w-full mt-4" data-st="__quote">Make a quotation from these</button>
         <button class="btn btn-danger w-full mt-3" data-st="__del">Delete ${n} entr${n === 1 ? 'y' : 'ies'}</button>`);
       w.addEventListener('click', async (ev) => {
         const st = ev.target.closest('[data-st]')?.dataset.st; if (!st) return;
         const before = S.entries.filter((x) => S.sel?.has(x.id)).map((x) => ({ ...x }));
         if (st === '__paid' || st === 'Settled') { closeSheet(w); markPaidSheet(before, end); return; }
+        if (st === '__unpaid') { closeSheet(w); end(); markUnpaid(before); return; }
+        if (st === '__inv') { const inv = before.filter((x) => !x.invoiceId && ['Unbilled', 'Settled'].includes(x.status)); closeSheet(w); end(); setTimeout(() => (inv.some((x) => x.status === 'Settled') ? invoicePaidWork(inv) : openDocEditor({ type: 'invoice', clientId: inv[0].clientId, entryIds: inv.map((x) => x.id) })), 80); return; }
+        if (st === 'Unbilled' && before.some((x) => x.status === 'Settled' && !x.invoiceId)) { closeSheet(w); end(); markUnpaid(before.filter((x) => x.status === 'Settled' && !x.invoiceId)); return; }
         if (st === '__quote') {
           const cids = [...new Set(before.map((x) => x.clientId))];
           if (cids.length !== 1 || !cids[0]) { toast('Pick entries for one client to quote.', { kind: 'warn' }); return; }
@@ -2149,7 +2216,7 @@ function setLang(l) {
   localStorage.setItem('studiolog.lang', l);
   if ((UI_LANG !== 'en') && l === 'en') { location.reload(); return; } // put the English text back cleanly
   UI_LANG = l; TR = makeTranslator(l); startTranslate(); render(true);
-  toast(l === 'hi' ? 'भाषा: हिंदी' : l === 'mr' ? 'भाषा: मराठी' : 'Language: English', { timeout: 1800 });
+  toast(l === 'en' ? 'Language: English' : `${TR?.('Language') || 'Language'}: ${LANGS[l]}`, { timeout: 1800 });
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('#langSeg [data-lang]'); if (b) setLang(b.dataset.lang); });
 /* ------- phrase patterns: starters for new users, then the shapes this person actually uses ------- */
@@ -2166,7 +2233,9 @@ const PATTERNS = [
   { k: 'expense', label: 'Reimbursement', tpl: '₹900 cab reimbursement for {c}', why: 'Adds an expense to their bill.' },
   { k: 'booking', label: 'Booking', tpl: 'Tomorrow {c} 11am to 3pm', why: 'Future dates save as Booked.' },
   { k: 'quote', label: 'Quotation', tpl: 'quote {c} album mix 25000', why: 'Drafts a quotation.' },
-  { k: 'later', label: 'Note for later', tpl: 'later: soundcheck 9am to 1pm', why: 'No client yet — finish it from the Board.' }
+  { k: 'later', label: 'Note for later', tpl: 'later: soundcheck 9am to 1pm', why: 'No client yet — finish it from the Board.' },
+  { k: 'loose', label: 'Your own words', tpl: '{c} two and a half hours mixng day before yesterday', why: 'Number words, small typos, “10 till 6”, “half day”, “3 days ago” all work.' },
+  { k: 'indic', label: 'Your language', tpl: '{c} 3 घंटे मिक्सिंग, कल', why: 'Hindi, Marathi, Gujarati, Bengali, Punjabi, Tamil, Telugu, Kannada and Malayalam numbers and hour words.' }
 ];
 const shapesKey = () => `studiolog.shapes.${S.profile || 'local'}`;
 const loadShapes = () => {
@@ -3321,7 +3390,7 @@ function entrySwipe(e, row) {
   const b = (act, label, ic, bg) => swBtn(e.id, act, label, ic, bg);
   const acts = [
     canPayE(e) ? b('ePaidQ', 'Paid', 'paid', 'var(--success)') : '',
-    e.status === 'Invoiced' && e.invoiceId ? b('eInvQ', 'Invoice', 'inv', 'var(--info)') : e.status === 'Unbilled' && e.clientId && +e.amount > 0 ? b('eInvQ', 'Invoice', 'inv', 'var(--info)') : '',
+    e.invoiceId ? b('eInvQ', 'Invoice', 'inv', 'var(--info)') : ['Unbilled', 'Settled'].includes(e.status) && e.clientId && +e.amount > 0 ? b('eInvQ', 'Invoice', 'inv', 'var(--info)') : '',
     b('editEntry', 'Edit', 'edit', 'var(--ink-muted)'),
     b('eDelQ', 'Delete', 'del', 'var(--rose)')
   ];
@@ -3714,7 +3783,7 @@ function applyPayment(P, ref = '') {
       S.entries.filter((x) => x.invoiceId === u.d.id).forEach(keepE);
       const nd = clean(raw); nd.payments = [...(nd.payments || []), { id: newId(), date, amount: u.pay, mode, ref, note: 'Quick log' + (P.proj ? ' · ' + P.proj : '') }];
       saveDocRaw(nd);
-      if (!u.full && u.whole) u.es.forEach((x) => ops.push({ col: 'entries', obj: { ...(S.entries.find((y) => y.id === x.id) || x), status: 'Settled', settledAt: date, paidMode: mode } }));
+      if (!u.full && u.whole) u.es.forEach((x) => ops.push({ col: 'entries', obj: { ...(S.entries.find((y) => y.id === x.id) || x), status: 'Settled', settledAt: date, paidMode: mode, paidPart: true } }));
     } else u.es.forEach((x) => { keepE(x);
       if (u.whole) ops.push({ col: 'entries', obj: { ...x, status: 'Settled', settledAt: date, paidMode: mode } });
       else { const sp = splitPaidOps(x, u.pay, date, mode); ops.push(...sp); made.push(sp[1].obj.id); } });
@@ -3897,7 +3966,7 @@ function openEntryModal(entry, opts = {}) {
       <div class="seg">${Object.entries(TYPE_LABEL).map(([v, l]) => `<button type="button" data-etype="${v}">${l}</button>`).join('')}</div>
       <div class="grid grid-cols-2 gap-2">
         <div><label class="fl">Date</label><input class="inp" type="date" name="date" value="${esc(e.date)}" required></div>
-        <div><label class="fl">Status</label><select class="inp" name="status">${STATUSES.map((s) => `<option value="${s}" ${e.status === s ? 'selected' : ''}>${stL(s)}</option>`).join('')}</select></div>
+        <div><label class="fl">Status</label><select class="inp" name="status">${STATUSES.filter((s) => s !== 'Invoiced' || e.status === 'Invoiced').map((s) => `<option value="${s}" ${e.status === s ? 'selected' : ''}>${stL(s)}</option>`).join('')}</select></div>
       </div>
       <div><label class="fl">Client</label>
         <select class="inp" name="clientId"><option value="">Select client…</option>${clients.map((c) => `<option value="${c.id}" ${e.clientId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new" ${!e.clientId && e._newClientName ? 'selected' : ''}>＋ New client…</option></select>
@@ -3928,7 +3997,13 @@ function openEntryModal(entry, opts = {}) {
       <div class="well flex items-center justify-between px-4 py-3"><span class="lbl">Total</span><span class="num text-xl font-semibold" id="eTotal">₹0</span></div>
       ${packages().length ? `<div><label class="fl">Package</label><select class="inp" name="pkg"><option value="">None</option>${packages().map((p) => `<option value="${p.id}" ${e.pkg === p.id ? 'selected' : ''}>${esc(p.name)}${p.separate ? ' (kept apart)' : ''}</option>`).join('')}</select></div>` : ''}
       <label class="flex items-center justify-between gap-3 py-1"><span><span class="block text-[15px] font-medium">Hide from Board totals</span><span class="block text-[13px] mute">Stays in the Ledger, marked Hidden</span></span><span class="switch"><input type="checkbox" name="hidden" ${e.hidden ? 'checked' : ''}><span></span></span></label>
-      ${existing ? `<div class="grid grid-cols-${['Unbilled', 'Invoiced'].includes(existing.status) && existing.clientId ? 3 : 2} gap-2">${['Unbilled', 'Invoiced'].includes(existing.status) && existing.clientId ? '<button type="button" class="btn btn-sm" id="ePaid" style="color:var(--success)">Mark paid…</button>' : ''}<button type="button" class="btn btn-sm" id="eCal">Add to calendar</button><button type="button" class="btn btn-sm" id="eQuote">Make quotation</button></div>` : ''}
+      ${existing && inv ? (() => { const iv = normalizeDoc(inv); const st = docStatus(iv); return `<button type="button" class="linkrow" id="eInvLink"><span class="flex-1 min-w-0"><span class="block text-[12px] mute">On invoice</span><span class="block font-semibold num">${esc(iv.number)} · ${STATUS_LABEL[st] || st}${iv.totals.outstanding > 0.5 && !['draft', 'cancelled'].includes(st) ? ` · ${inr(iv.totals.outstanding)} due` : ''}</span></span><span aria-hidden="true">›</span></button>`; })() : ''}
+      ${existing && existing.status === 'Settled' && !inv ? `<div class="linkrow" style="cursor:default"><span class="flex-1 min-w-0"><span class="block text-[12px] mute">Paid without an invoice</span><span class="block font-semibold">${esc(fmtDate(existing.settledAt || existing.date, true))}${existing.paidMode ? ' · ' + esc(existing.paidMode) : ''}</span></span></div>` : ''}
+      ${existing ? `<div class="grid grid-cols-2 gap-2">
+        ${['Unbilled', 'Invoiced'].includes(existing.status) && existing.clientId ? '<button type="button" class="btn btn-sm" id="ePaid" style="color:var(--success)">Mark paid…</button>' : ''}
+        ${existing.status === 'Settled' && !inv && existing.clientId ? '<button type="button" class="btn btn-sm" id="ePaidInv">Invoice it (already paid)</button>' : ''}
+        ${existing.status === 'Settled' ? '<button type="button" class="btn btn-sm" id="eUnpaid">Mark unpaid</button>' : ''}
+        <button type="button" class="btn btn-sm" id="eCal">Add to calendar</button><button type="button" class="btn btn-sm" id="eQuote">Make quotation</button></div>` : ''}
       <div class="flex gap-2 pt-1">
         ${existing ? `<button type="button" class="btn btn-danger" id="eDel">Delete</button>` : ''}
         <button type="button" class="btn flex-1" data-close>Cancel</button>
@@ -3949,6 +4024,9 @@ function openEntryModal(entry, opts = {}) {
   w.addEventListener('click', async (ev) => { const a = ev.target.closest('[data-rc]')?.dataset.rc; if (a === 'rm') { rc.pending = null; rc.removed = true; rcDraw(); } if (a === 'view') viewReceipt(rc.pending || existing); });
   if (existing) {
     $('#eCal', w).onclick = () => addToCalendar(bookingEvent(S.entries.find((x) => x.id === existing.id) || existing));
+    if ($('#eInvLink', w)) $('#eInvLink', w).onclick = () => openDocView(existing.invoiceId);
+    if ($('#ePaidInv', w)) $('#ePaidInv', w).onclick = () => { closeSheet(w); setTimeout(() => invoicePaidWork(paidWorkGroup(S.entries.find((x) => x.id === existing.id) || existing)), 60); };
+    if ($('#eUnpaid', w)) $('#eUnpaid', w).onclick = () => { closeSheet(w); setTimeout(() => markUnpaid([S.entries.find((x) => x.id === existing.id) || existing]), 60); };
     if ($('#ePaid', w)) $('#ePaid', w).onclick = () => { closeSheet(w); setTimeout(() => markPaidSheet([S.entries.find((x) => x.id === existing.id) || existing]), 60); };
     $('#eQuote', w).onclick = () => { const x = S.entries.find((y) => y.id === existing.id) || existing; if (!x.clientId) return toast('Pick a client first.', { kind: 'warn' }); closeSheet(w); setTimeout(() => openDocEditor({ type: 'quote', clientId: x.clientId, entryIds: [x.id] }), 60); };
   }
@@ -4931,6 +5009,7 @@ function openDocEditor(o = {}) {
       </div>
       <div class="ed-grid">
       <div>
+      ${d.paidWork ? `<div class="card p-3 mb-3" style="border-color:color-mix(in srgb,var(--success) 45%,var(--border));background:color-mix(in srgb,var(--success) 7%,var(--surface))"><b style="color:var(--success)">Already paid</b><div class="text-[12.5px] mute mt-0.5">This invoice is issued with the payment${(d.payments || []).length === 1 ? '' : 's'} already on it (${(d.payments || []).map((p) => `${fmtDate(p.date)}${p.mode ? ' · ' + esc(p.mode) : ''}`).join(', ')}), so the PDF says PAID. The money isn’t counted twice.</div></div>` : ''}
       ${isNew ? `<div class="seg mb-3">${Object.entries(DOC_LABEL).map(([k, v]) => `<button type="button" class="${d.docType === k ? 'on' : ''}" data-dtype="${k}">${v}</button>`).join('')}</div>` : ''}
       <div class="grid grid-cols-2 gap-2">
         <div class="col-span-2"><label class="fl">${DOC_LABEL[d.docType]} number</label><input class="inp num" data-f="number" value="${esc(d.number)}"></div>
@@ -5125,8 +5204,8 @@ function openDocEditor(o = {}) {
     // entry links (invoices only)
     if (d.docType === 'invoice') {
       const now = new Set(d.status === 'draft' || d.status === 'cancelled' ? [] : d.lines.flatMap((l) => l.entryIds || []));
-      const fullyPaid = docStatus({ ...d, totals: computeTotals(d) }) === 'paid'; const lp = lastPayment(d);
-      now.forEach((id) => { const e = S.entries.find((x) => x.id === id); if (e) ops.push({ col: 'entries', obj: { ...e, status: fullyPaid ? 'Settled' : 'Invoiced', invoiceId: d.id, settledAt: fullyPaid ? (lp?.date || todayISO()) : null } }); });
+      if (d.paidWork) { const net = computeTotals({ ...d, payments: [] }).net; const autos = (d.payments || []).filter((p) => p.auto); const shareSum = sum(autos, (p) => p.share || 0) || 1; let left = net * Math.min(1, shareSum); autos.forEach((p, i) => { p.amount = i === autos.length - 1 ? round2(left) : round2(net * (p.share || 0)); left -= p.amount; }); }
+      ops.push(...entryLinkOps(d));
       prevLinked.forEach((id) => { if (!now.has(id)) { const e = S.entries.find((x) => x.id === id); if (e && e.invoiceId === d.id) ops.push({ col: 'entries', obj: { ...e, status: 'Unbilled', invoiceId: null, settledAt: null } }); } });
     }
     if (d.fromQuote && d.status !== 'draft') { const q = S.invoices.find((x) => x.id === d.fromQuote); if (q) { const qd = clean(normalizeDoc(q)); delete qd.totals; ops.push({ col: 'invoices', obj: { ...qd, _v: 2, status: 'converted', convertedTo: d.id } }); } }
@@ -5187,6 +5266,7 @@ function openDocView(id) {
         <button class="btn btn-sm" data-x="download">Download PDF</button>
         <button class="btn btn-sm" data-x="open">Open / Print</button>
         <button class="btn btn-sm" data-x="more">Duplicate, credit note…</button>
+        ${type === 'invoice' && (doc.payments || []).length ? '<button class="btn btn-sm" data-x="unpay">Mark unpaid</button>' : ''}
         <button class="btn btn-sm btn-danger" data-x="delete">Delete</button>
       </div></details>`; })()}
     ${type === 'quote' && !['converted', 'cancelled'].includes(st) ? `<div class="seg mt-3">${['draft', 'sent', 'accepted', 'declined'].map((s) => `<button class="${st === s ? 'on' : ''}" data-qs="${s}">${STATUS_LABEL[s]}</button>`).join('')}</div>` : ''}
@@ -5214,6 +5294,7 @@ function openDocView(id) {
     if (x === 'open') sharePDF(cur, 'open');
     if (x === 'edit') { closeSheet(w); openDocEditor({ id }); }
     if (x === 'pay') openPayment(cur, w);
+    if (x === 'unpay') { if (!(await confirmSheet('Mark unpaid?', `All ${cur.payments.length} payment${cur.payments.length === 1 ? '' : 's'} on <b class="num">${esc(cur.number)}</b> are removed and its entries go back to Invoiced.`, 'Mark unpaid', true))) return; const keep = JSON.parse(JSON.stringify(rawDoc(cur.id))); const keepE = S.entries.filter((e) => e.invoiceId === cur.id).map((e) => ({ ...e })); const nd = clean(cur); nd.payments = []; saveDocRaw(nd); closeSheet(w); toast(`${esc(cur.number)} marked unpaid.`, { actions: [{ label: 'Undo', fn: () => commit([{ col: 'invoices', obj: keep }, ...keepE.map((e) => ({ col: 'entries', obj: e }))]) }] }); }
     if (x === 'remind') { const txt = reminderText(cur); const rw = openSheet(`${sheetHead('Payment reminder', esc(cur.number))}<textarea class="inp" rows="9" id="rtxt">${esc(txt)}</textarea><div class="grid grid-cols-2 gap-2 mt-3"><button class="btn btn-emerald" data-r="wa">WhatsApp</button><button class="btn" data-r="mail">Email</button><button class="btn" data-r="copy">Copy</button><button class="btn" data-r="pdf">Share with PDF</button></div>`);
       rw.addEventListener('click', async (e2) => { const r = e2.target.closest('[data-r]')?.dataset.r; if (!r) return; const tx = $('#rtxt', rw).value; if (r === 'wa') window.open(waLink(cur, tx), '_blank'); if (r === 'mail') location.href = `mailto:${encodeURIComponent(cur.client.email || '')}?subject=${encodeURIComponent(`Payment reminder — ${cur.number}`)}&body=${encodeURIComponent(tx)}`; if (r === 'copy') toast((await copyText(tx)) ? 'Copied.' : 'Couldn’t copy.', { timeout: 1500 }); if (r === 'pdf') { const bytes = await docPDF(cur); const f = new File([bytes], `${docFileBase(cur)}.pdf`, { type: 'application/pdf' }); if (navigator.canShare?.({ files: [f] })) navigator.share({ files: [f], text: tx }).catch(() => {}); else toast('Sharing files isn’t supported here — download the PDF and attach it.', { kind: 'warn' }); } }); }
     if (x === 'wa') toast((await copyText(waDocText(cur))) ? 'WhatsApp text copied.' : 'Couldn’t copy.', { timeout: 1800 });
@@ -5258,14 +5339,62 @@ function restoreInvOps(invBefore, ops) {
   return ops.map((o) => { const id = o.id || o.obj?.id; const was = invBefore.find((d) => d.id === id); if (!was) return null; const obj = { ...was, _v: 2 }; delete obj.totals; obj.totalsCache = computeTotals(was); return { col: 'invoices', obj }; }).filter(Boolean);
 }
 const BILLED_ST = (st) => st === 'Invoiced' || st === 'Settled';
+/* The one rule for entries on an invoice (used by every save, payment, credit note and edit):
+   invoice paid (by payments and/or credit notes) → every entry on it is Paid;
+   part-paid → entries you marked paid one by one stay Paid (paidPart), the rest are Invoiced;
+   nothing paid → all Invoiced. */
+function entryLinkOps(doc) {
+  const out = []; if ((doc.docType || 'invoice') !== 'invoice' || ['draft', 'cancelled'].includes(doc.status)) return out;
+  const t = computeTotals(doc); const st = docStatus({ ...doc, totals: t }); const lp = lastPayment(doc);
+  doc.lines.flatMap((l) => l.entryIds || []).forEach((eid) => {
+    const e = S.entries.find((x) => x.id === eid); if (!e) return; const mine = e.invoiceId === doc.id;
+    let o;
+    if (st === 'paid') o = { ...e, status: 'Settled', invoiceId: doc.id, settledAt: mine && e.status === 'Settled' && e.settledAt ? e.settledAt : (lp?.date || todayISO()), paidMode: mine && e.status === 'Settled' && e.paidMode ? e.paidMode : (t.paid > 0.5 ? (lp?.mode || '') : 'Credit note') };
+    else if (e.status === 'Settled' && (mine ? e.paidPart : !e.invoiceId) && t.paid > 0.5) { if (mine) return; o = { ...e, invoiceId: doc.id, paidPart: true }; }
+    else { o = { ...e, status: 'Invoiced', invoiceId: doc.id, settledAt: null }; delete o.paidMode; delete o.paidPart; }
+    if (o.status !== e.status || o.invoiceId !== e.invoiceId || o.settledAt !== e.settledAt || o.paidMode !== e.paidMode) out.push({ col: 'entries', obj: o });
+  });
+  return out;
+}
 function saveDocRaw(doc, extraOps = []) {
   const obj = { ...clean(doc), _v: 2 }; delete obj.totals; obj.totalsCache = computeTotals(doc);
   const ops = [{ col: 'invoices', obj }, ...extraOps];
-  if ((doc.docType || 'invoice') === 'invoice' && !['draft', 'cancelled'].includes(doc.status)) {
-    const paid = docStatus({ ...doc, totals: computeTotals(doc) }) === 'paid'; const lp = lastPayment(doc);
-    doc.lines.flatMap((l) => l.entryIds || []).forEach((eid) => { const e = S.entries.find((x) => x.id === eid); if (e) ops.push({ col: 'entries', obj: { ...e, status: paid ? 'Settled' : 'Invoiced', invoiceId: doc.id, settledAt: paid ? (lp?.date || todayISO()) : null } }); });
-  }
+  ops.push(...entryLinkOps(doc));
   commit(ops);
+}
+/* ---------- an invoice for work that's already paid (the client wants a bill, or you need it for GST/TDS) ----------
+   The invoice is issued with the payments already on it (on the dates they were paid), so it shows PAID
+   and the money is counted once — on the invoice instead of on the entries. */
+// paid entries to put on one invoice: same client and project (or the same month when there's no project)
+function paidWorkGroup(e) {
+  const same = S.entries.filter((x) => x.clientId === e.clientId && x.status === 'Settled' && !x.invoiceId && x.id !== e.id && (e.project ? x.project === e.project : (x.date || '').slice(0, 7) === (e.date || '').slice(0, 7)));
+  return [e, ...same].sort((a, b) => a.date.localeCompare(b.date));
+}
+// undo "paid": entries paid directly go back to Unbilled (an advance used on them goes back to the client);
+// entries paid through an invoice → its payments are removed from the invoice instead
+async function markUnpaid(list) {
+  const es = list.filter((e) => e && e.status === 'Settled'); if (!es.length) return;
+  const viaInv = [...new Set(es.filter((e) => e.invoiceId).map((e) => e.invoiceId))];
+  if (viaInv.length) { const d = allDocs('invoice').find((x) => x.id === viaInv[0]); if (d) { toast(`Paid through <b class="num">${esc(d.number)}</b> — remove its payment there to mark it unpaid.`, { kind: 'info', timeout: 6000 }); openDocView(d.id); } return; }
+  const adv = es.filter((e) => e.paidMode === 'Advance');
+  if (!(await confirmSheet(`Mark ${es.length === 1 ? 'this entry' : es.length + ' entries'} unpaid?`, `${es.length === 1 ? 'It goes' : 'They go'} back to <b>Unbilled</b> and the money is taken off Received.${adv.length ? ` ${inr(sum(adv, (e) => e.amount))} goes back to the client’s advance.` : ''}`, 'Mark unpaid'))) return;
+  const keep = es.map((e) => ({ ...e })); const ops = es.map((e) => { const o = { ...e, status: 'Unbilled', settledAt: null }; delete o.paidMode; delete o.paidRef; delete o.paidPart; return { col: 'entries', obj: o }; });
+  const cKeep = []; adv.forEach((e) => { const c = client(e.clientId); if (c && !cKeep.some((x) => x.id === c.id)) cKeep.push({ ...c }); creditOp(ops, e.clientId, +e.amount || 0, 'Back from an entry marked unpaid'); });
+  commit(ops);
+  toast(`Marked unpaid · ${es.length} entr${es.length === 1 ? 'y' : 'ies'}`, { actions: [{ label: 'Undo', fn: () => commit([...keep.map((e) => ({ col: 'entries', obj: e })), ...cKeep.map((c) => ({ col: 'clients', obj: c }))]) }] });
+}
+function invoicePaidWork(list) {
+  const es = list.filter((e) => e && e.clientId && ['Settled', 'Unbilled'].includes(e.status) && !e.invoiceId);
+  if (!es.length) return toast('Nothing to invoice there.', { kind: 'info' });
+  const cid = es[0].clientId; if (es.some((e) => e.clientId !== cid)) return toast('Pick entries of one client.', { kind: 'warn' });
+  const d = newDocDraft({ type: 'invoice', clientId: cid, entryIds: es.map((e) => e.id) });
+  const paid = es.filter((e) => e.status === 'Settled'); const all = sum(es, (e) => e.amount) || 1;
+  const byDay = new Map(); paid.forEach((e) => { const k = e.settledAt || e.date; const g = byDay.get(k) || { amt: 0, modes: new Set() }; g.amt += +e.amount || 0; if (e.paidMode) g.modes.add(e.paidMode); byDay.set(k, g); });
+  d.payments = [...byDay.entries()].sort().map(([date, g]) => ({ id: newId(), date, amount: 0, mode: g.modes.size === 1 ? [...g.modes][0] : 'Mixed', ref: '', note: 'Paid before this invoice', auto: true, share: g.amt / all }));
+  const net = computeTotals(d).net; let left = net * (sum(paid, (e) => e.amount) / all);
+  d.payments.forEach((p, i, a) => { p.amount = i === a.length - 1 ? round2(left) : round2(net * p.share); left -= p.amount; });
+  d.paidWork = true;
+  openDocEditor({ draft: d });
 }
 /* ---------- mark entries as paid, later, the right way ----------
    entries on an invoice → a payment on that invoice (its share, GST included), so invoice and entries agree;
@@ -5302,7 +5431,7 @@ function markPaidSheet(list, after) {
       const amt = round2(toNum($(`[data-gi="${i}"]`, w).value)); if (!(amt > 0)) return;
       const nd = clean(rawDoc(g.d.id) || g.d); nd.payments = [...(nd.payments || []), { id: newId(), date, amount: amt, mode, ref, note: g.all ? '' : `For ${g.es.length} entr${g.es.length === 1 ? 'y' : 'ies'}` }];
       saveDocRaw(nd);
-      if (!g.all) commit(g.es.map((x) => ({ col: 'entries', obj: { ...(S.entries.find((y) => y.id === x.id) || x), status: 'Settled', settledAt: date, paidMode: mode } })));
+      if (!g.all) commit(g.es.map((x) => ({ col: 'entries', obj: { ...(S.entries.find((y) => y.id === x.id) || x), status: 'Settled', settledAt: date, paidMode: mode, paidPart: true } })));
     });
     const made = []; let keepC = null;
     if (direct.length) {
@@ -5326,17 +5455,23 @@ function openPayment(doc, parent) {
       <div><label class="fl">Mode</label><div class="seg" id="pMode">${PAY_MODES.concat(['Cheque']).map((m) => `<button type="button" class="${m === mode ? 'on' : ''}" data-m="${m}">${m}</button>`).join('')}</div></div>
       <div class="grid grid-cols-2 gap-2"><div><label class="fl">Received on</label><input class="inp" type="date" id="pDate" value="${todayISO()}"></div><div><label class="fl">Amount ₹</label><input class="inp num" type="number" inputmode="decimal" id="pAmt" value="${t.outstanding}"></div></div>
       <div class="hscroll">${[['Full', t.outstanding], ['Half', round2(t.outstanding / 2)]].map(([l, v]) => `<button type="button" class="chip" data-amt="${v}">${l} · ${inr(v)}</button>`).join('')}</div>
+      <div id="pExtra" class="text-[12.5px]" style="color:var(--success)"></div>
       <div><label class="fl">Reference (UTR / cheque no.)</label><input class="inp" id="pRef"></div>
       <button class="btn btn-emerald w-full" id="pGo">Save payment</button>
     </div>`);
   $('#pMode', w).onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $$('[data-m]', w).forEach((x) => x.classList.toggle('on', x === b)); };
-  w.addEventListener('click', (e) => { const b = e.target.closest('[data-amt]'); if (b) $('#pAmt', w).value = b.dataset.amt; });
+  const extraNote = () => { const a = toNum($('#pAmt', w).value); const x = round2(a - t.outstanding); $('#pExtra', w).innerHTML = x > 0.5 && doc.clientId ? `${inr(x)} more than what’s due — kept as ${esc(clientName(doc.clientId))}’s advance and used on their next work.` : ''; };
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-amt]'); if (b) { $('#pAmt', w).value = b.dataset.amt; extraNote(); } });
+  w.addEventListener('input', extraNote);
   $('#pGo', w).onclick = () => {
     const amt = toNum($('#pAmt', w).value); if (!(amt > 0)) { toast('Enter the amount received.', { kind: 'warn' }); return; }
-    const nd = clean(doc); nd.payments = [...(nd.payments || []), { id: newId(), date: $('#pDate', w).value || todayISO(), amount: round2(amt), mode, ref: $('#pRef', w).value.trim() }];
-    saveDocRaw(nd); closeSheet(w); if (parent) closeSheet(parent);
+    const date = $('#pDate', w).value || todayISO(); const extra = doc.clientId ? round2(amt - t.outstanding) : 0;
+    const nd = clean(doc); nd.payments = [...(nd.payments || []), { id: newId(), date, amount: round2(extra > 0.5 ? t.outstanding : amt), mode, ref: $('#pRef', w).value.trim() }];
+    const more = []; if (extra > 0.5) creditOp(more, doc.clientId, extra, `Advance · extra on ${doc.number}`);
+    saveDocRaw(nd, more); closeSheet(w); if (parent) closeSheet(parent);
+    if (extra > 0.5) toast(`${esc(doc.number)} paid · <b class="num">${inr(extra)}</b> kept as advance for ${esc(clientName(doc.clientId))}.`, { timeout: 6000 });
     const s = docStatus({ ...nd, totals: computeTotals(nd) });
-    toast(s === 'paid' ? `${esc(doc.number)} fully paid — entries settled.` : `Payment saved · balance ${inr(computeTotals(nd).outstanding)}`); openDocView(doc.id);
+    if (!(extra > 0.5)) toast(s === 'paid' ? `${esc(doc.number)} fully paid — its entries are marked Paid.` : `Payment saved · balance ${inr(computeTotals(nd).outstanding)}`); openDocView(doc.id);
   };
 }
 /* delete a document for good: its entries go back to Unbilled, and if it held the latest number that number is free again */
@@ -5495,7 +5630,11 @@ VIEWS.reports = function () {
   const [y1] = fy.split('-').map((x) => 2000 + +x); const from = `${y1}-04-01`, to = `${y1 + 1}-03-31`;
   const inv = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && d.date >= from && d.date <= to);
   const cns = allDocs('credit').filter((d) => d.status !== 'cancelled' && d.date >= from && d.date <= to);
-  const pays = allDocs('invoice').flatMap((d) => (d.payments || []).map((p) => ({ ...p, doc: d }))).filter((p) => p.date >= from && p.date <= to);
+  const pays = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status)).flatMap((d) => (d.payments || []).map((p) => ({ ...p, doc: d }))).filter((p) => p.date >= from && p.date <= to);
+  // work paid without an invoice is money received too (same rule as the Board)
+  const direct = S.entries.filter((e) => e.status === 'Settled' && !e.invoiceId && counts(e) && (e.settledAt || e.date) >= from && (e.settledAt || e.date) <= to).map((e) => ({ date: e.settledAt || e.date, amount: +e.amount || 0, direct: true }));
+  const directAmt = sum(direct, (p) => p.amount);
+  pays.push(...direct);
   const billed = sum(inv, (d) => d.totals.total) - sum(cns, (d) => d.totals.total);
   const received = sum(pays, (p) => p.amount); const outstanding = sum(allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status)), (d) => d.totals.outstanding);
   const tds = sum(inv, (d) => d.totals.tds); const gst = sum(inv, (d) => d.totals.gst);
@@ -5523,7 +5662,7 @@ VIEWS.reports = function () {
     <div class="flex items-center gap-2"><select class="inp flex-1" data-filter="reportFY">${fys.map((f) => `<option value="${f}" ${f === fy ? 'selected' : ''}>FY 20${f}</option>`).join('')}</select><button class="btn" data-act="caPack">CA pack .xlsx</button></div>
     <section class="grid grid-cols-2 gap-2.5 mt-3">
       ${kpi('Billed (net of credits)', inr(billed), `${inv.length} invoices`, 'var(--amber)')}
-      ${kpi('Received', inr(received), `${pays.length} payments`, 'var(--emerald)')}
+      ${kpi('Received', inr(received), directAmt ? `incl. ${inr(directAmt)} paid without an invoice` : `${pays.length} payment${pays.length === 1 ? '' : 's'}`, 'var(--emerald)')}
       ${kpi('Outstanding (all years)', inr(outstanding), 'unpaid balance', 'var(--sky)')}
       ${kpi('TDS · GST', `<span class="text-[17px]">${inr(tds)} · ${inr(gst)}</span>`, 'deducted · collected', 'var(--violet)')}
     </section>
@@ -5828,8 +5967,8 @@ VIEWS.settings = function () {
       ${themeSeg()}
       <div class="text-[13px] mute mt-2">System follows your phone’s light or dark mode.</div>
       <div class="lbl mt-4 mb-2">Language</div>
-      <div class="seg" id="langSeg" data-notr>${Object.entries(LANGS).map(([k, v]) => `<button type="button" data-lang="${k}" class="${UI_LANG === k ? 'on' : ''}">${v}</button>`).join('')}</div>
-      <div class="text-[12.5px] mute mt-2">Changes the app’s screens on this device. Invoices, quotations and messages to clients stay in English.</div>
+      <div class="seg langseg" id="langSeg" data-notr>${Object.entries(LANGS).map(([k, v]) => `<button type="button" data-lang="${k}" class="${UI_LANG === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+      <div class="text-[12.5px] mute mt-2">Changes the app’s screens on this device. Hindi and Marathi cover every screen; Gujarati, Bengali, Tamil, Telugu and Kannada cover the main screens and buttons. Invoices, quotations and messages to clients stay in English. The quick bar understands all of these, plus Punjabi and Malayalam numbers and hour words.</div>
     </section>
     <section class="card p-4">
       <div class="lbl mb-3">Account</div>
@@ -6030,7 +6169,8 @@ const ACTIONS = {
   cPayQ: (d) => { swClose(); const c = client(d.id); if (c) fillQuick(`${(c.aliases?.[0] || c.name).trim()} received `); },
   ePaidQ: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (e) markPaidSheet([e]); },
   eInvQ: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (!e) return;
-    if (e.status === 'Invoiced' && e.invoiceId) return openDocView(e.invoiceId);
+    if (e.invoiceId) return openDocView(e.invoiceId);
+    if (e.status === 'Settled') return invoicePaidWork(paidWorkGroup(e));
     const more = S.entries.filter((x) => x.clientId === e.clientId && x.status === 'Unbilled' && x.id !== e.id && (!e.project || x.project === e.project));
     openDocEditor({ type: 'invoice', clientId: e.clientId, entryIds: [e.id, ...more.map((x) => x.id)] });
     if (more.length) toast(`Added ${more.length} more unbilled entr${more.length === 1 ? 'y' : 'ies'} for ${esc(clientName(e.clientId))}${e.project ? ' · ' + esc(e.project) : ''} — remove any you don’t want.`, { kind: 'info', timeout: 5000 }); },
@@ -6412,7 +6552,7 @@ async function boot() {
   fb.A.onAuthStateChanged(fb.auth, (user) => { if (user) startCloud(user); else showAuth(); });
 }
 // test hook, local development only
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
 startTranslate();
 boot();
 </script>
