@@ -11,7 +11,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 
 **Install it:** open the link in Safari (iPhone/iPad) → Share → *Add to Home Screen*. On Android or a Mac/PC in Chrome, use *Install app*. The test version shares the same account and data as the live app, so test with care.
 
-**Desktop and Android apps:** Mac and Windows downloads are on the [Releases page](https://github.com/sampatwardhan100-lab/StudioLog/releases) (free, unsigned builds — Mac: right-click → Open the first time; Windows: More info → Run anyway). They open the live app in their own window with the same account and data. Android: the StudioLog APK (package `io.github.sampatwardhan100lab.studiolog`).
+**Desktop and Android apps:** everything is on the **[download page](https://sampatwardhan100-lab.github.io/StudioLog/download/)**. Mac and Windows files are also on the [Releases page](https://github.com/sampatwardhan100-lab/StudioLog/releases) (free, unsigned builds — Mac: right-click → Open the first time; Windows: More info → Run anyway). They open the live app in their own window with the same account and data. Android: the StudioLog APK (package `io.github.sampatwardhan100lab.studiolog`).
 
 ## What's inside
 - **Quick bar** — type it like a message: `4 hours spent for Asha on Dhun EP` · `client: Asha, project: Dhun EP, 3 hours` · `Asha 8 hours at Rs 800 on 25th Nov`. A preview shows Hours, Client, Project, Rate and Total engineering fees before you save · `Soundcheck 9am to 1pm` · `Add ₹900 cab reimbursement to Asha` · `discount Rs 500` · `note:` for entries to finish later.
