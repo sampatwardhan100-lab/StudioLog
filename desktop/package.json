@@ -19,23 +19,56 @@
   "build": {
     "appId": "io.github.sampatwardhan100lab.studiolog",
     "productName": "StudioLog",
-    "copyright": "© 2026 Sameer Patwardhan (mixbysameer)",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js"],
+    "copyright": "\u00a9 2026 Sameer Patwardhan (mixbysameer)",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js"
+    ],
     "afterPack": "build/afterPack.js",
     "mac": {
       "category": "public.app-category.business",
       "icon": "build/icon.png",
       "identity": null,
       "hardenedRuntime": false,
-      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }]
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "StudioLog-${version}-mac-${arch}.${ext}"
     },
-    "dmg": { "title": "StudioLog ${version}", "artifactName": "StudioLog-${version}-mac-${arch}.dmg" },
     "win": {
       "icon": "build/icon.png",
-      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "StudioLog-${version}-windows-setup.exe", "shortcutName": "StudioLog" },
-    "portable": { "artifactName": "StudioLog-${version}-windows-portable.exe" }
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "StudioLog-${version}-windows-setup.exe",
+      "shortcutName": "StudioLog"
+    },
+    "portable": {
+      "artifactName": "StudioLog-${version}-windows-portable.exe"
+    }
   }
 }

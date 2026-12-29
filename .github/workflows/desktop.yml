@@ -17,7 +17,7 @@ jobs:
         include:
           - os: macos-latest
             script: dist:mac
-            files: desktop/dist/*.dmg
+            files: desktop/dist/StudioLog-*-mac-*.zip
           - os: windows-latest
             script: dist:win
             files: desktop/dist/*.exe
@@ -53,7 +53,7 @@ jobs:
           body: |
             StudioLog for Mac and Windows. It opens the live StudioLog in its own window, with the same account and data; after the first open it also works offline.
 
-            **Mac:** download `mac-arm64` for Apple Silicon (M1–M4) or `mac-x64` for older Intel Macs. Open the .dmg and drag StudioLog to Applications.
+            **Mac:** download `mac-arm64` for Apple Silicon (M1–M4) or `mac-x64` for older Intel Macs. Double-click the .zip to unpack it and drag StudioLog to Applications.
             First open: right-click StudioLog → **Open** → **Open**. If it says the app is "damaged", run `xattr -cr /Applications/StudioLog.app` in Terminal and open it again.
 
             **Windows:** `windows-setup.exe` installs StudioLog with a Start-menu shortcut; `windows-portable.exe` runs without installing.
