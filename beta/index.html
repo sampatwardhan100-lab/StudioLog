@@ -519,7 +519,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.26.1';
+const APP_VERSION = '2.27.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1049,6 +1049,7 @@ function commit(ops) {
   if (S.mode === 'local') saveLocal();
   else if (S.mode === 'cloud') cloudWrite(ops);
   if (ding) chime();
+  if (ops.some((o) => o.col)) gsAutoKick();
   scheduleRender();
 }
 function cloudWrite(ops) {
@@ -4053,6 +4054,7 @@ function quickLog(text) {
   toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>${e.status === 'Settled' ? ` · <b style="color:var(--success)">paid</b>${e.paidMode ? ' (' + esc(e.paidMode) + ')' : ''}` : ''}${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
     timeout: 7000,
     actions: [
+      ...(+e.amount > 0 && !e.inDeal && ['Unbilled', 'Settled'].includes(e.status) ? [{ label: 'Invoice', fn: () => ACTIONS.eInvQ({ id: e.id }) }] : []),
       { label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === e.id) || e) },
       { label: 'Undo', fn: () => { const o = [{ col: 'entries', id: e.id, del: true }, ...(cu?.undo || [])]; if (created) o.push({ col: 'clients', id: c.id, del: true }); commit(o); toast('Removed.', { kind: 'info', timeout: 2500 }); } }
     ]
@@ -4117,6 +4119,7 @@ function openEntryModal(entry, opts = {}) {
       ${existing && existing.status === 'Settled' && !inv ? `<div class="linkrow" style="cursor:default"><span class="flex-1 min-w-0"><span class="block text-[12px] mute">Paid without an invoice</span><span class="block font-semibold">${esc(fmtDate(existing.settledAt || existing.date, true))}${existing.paidMode ? ' · ' + esc(existing.paidMode) : ''}</span></span></div>` : ''}
       ${existing ? `<div class="grid grid-cols-2 gap-2">
         ${['Unbilled', 'Invoiced'].includes(existing.status) && existing.clientId ? '<button type="button" class="btn btn-sm" id="ePaid" style="color:var(--success)">Mark paid…</button>' : ''}
+        ${existing.status === 'Unbilled' && existing.clientId && +existing.amount > 0 ? '<button type="button" class="btn btn-sm" id="eMakeInv" style="color:var(--info)">Make invoice</button>' : ''}
         ${existing.status === 'Settled' && !inv && existing.clientId ? '<button type="button" class="btn btn-sm" id="ePaidInv">Invoice it (already paid)</button>' : ''}
         ${existing.status === 'Settled' ? '<button type="button" class="btn btn-sm" id="eUnpaid">Mark unpaid</button>' : ''}
         <button type="button" class="btn btn-sm" id="eCal">Add to calendar</button><button type="button" class="btn btn-sm" id="eQuote">Make quotation</button></div>` : ''}
@@ -4125,6 +4128,7 @@ function openEntryModal(entry, opts = {}) {
         <button type="button" class="btn flex-1" data-close>Cancel</button>
         <button type="submit" class="btn btn-amber flex-1">${existing ? 'Save' : 'Add entry'}</button>
       </div>
+      ${!existing || existing.status === 'Unbilled' ? `<button type="submit" class="btn btn-ghost w-full" data-andinv="1" id="eSaveInv">${existing ? 'Save & make invoice' : 'Add & make invoice'}</button>` : ''}
     </form>`);
   const f = $('#entryForm', w);
   // receipt photo (reimbursements): picked now, saved to Files when the entry is saved
@@ -4141,7 +4145,8 @@ function openEntryModal(entry, opts = {}) {
   if (existing) {
     $('#eCal', w).onclick = () => addToCalendar(bookingEvent(S.entries.find((x) => x.id === existing.id) || existing));
     if ($('#eInvLink', w)) $('#eInvLink', w).onclick = () => openDocView(existing.invoiceId);
-    if ($('#ePaidInv', w)) $('#ePaidInv', w).onclick = () => { closeSheet(w); setTimeout(() => invoicePaidWork(paidWorkGroup(S.entries.find((x) => x.id === existing.id) || existing)), 60); };
+    if ($('#eMakeInv', w)) $('#eMakeInv', w).onclick = () => { closeSheet(w); setTimeout(() => ACTIONS.eInvQ({ id: existing.id }), 60); };
+  if ($('#ePaidInv', w)) $('#ePaidInv', w).onclick = () => { closeSheet(w); setTimeout(() => invoicePaidWork(paidWorkGroup(S.entries.find((x) => x.id === existing.id) || existing)), 60); };
     if ($('#eUnpaid', w)) $('#eUnpaid', w).onclick = () => { closeSheet(w); setTimeout(() => markUnpaid([S.entries.find((x) => x.id === existing.id) || existing]), 60); };
     if ($('#ePaid', w)) $('#ePaid', w).onclick = () => { closeSheet(w); setTimeout(() => markPaidSheet([S.entries.find((x) => x.id === existing.id) || existing]), 60); };
     $('#eQuote', w).onclick = () => { const x = S.entries.find((y) => y.id === existing.id) || existing; if (!x.clientId) return toast('Pick a client first.', { kind: 'warn' }); closeSheet(w); setTimeout(() => openDocEditor({ type: 'quote', clientId: x.clientId, entryIds: [x.id] }), 60); };
@@ -4282,7 +4287,12 @@ function openEntryModal(entry, opts = {}) {
     const cu = !existing ? applyCredit(ops, obj) : null; if (cu) rateNote += (rateNote ? '<br>' : '') + cu.note;
     commit(ops); closeSheet(w);
     if (payLater) { setTimeout(() => markPaidSheet([S.entries.find((x) => x.id === obj.id) || obj]), 80); return; }
-    toast((promoted ? `Moved to Unbilled · <b class="num">${inr(obj.amount)}</b>` : existing ? 'Saved.' : `Added · <b class="num">${inr(obj.amount)}</b>`) + (syncNote ? `<br><span class="mute">Invoice: ${esc(syncNote)}</span>` : '') + (rateNote ? `<br><span class="mute">${rateNote}</span>` : ''), { timeout: syncNote || rateNote ? 6000 : 2500 });
+    const andInv = ev?.submitter?.dataset?.andinv;
+    if (andInv) {
+      if (obj.clientId && +obj.amount > 0 && ['Unbilled', 'Settled'].includes(obj.status) && !obj.inDeal) { setTimeout(() => ACTIONS.eInvQ({ id: obj.id }), 80); return; }
+      toast(obj.clientId ? (+obj.amount > 0 ? 'Saved. This entry isn’t ready to invoice yet (it’s booked, on an invoice or part of a deal).' : 'Saved. Add a price first, then make the invoice.') : 'Saved. Pick a client first, then make the invoice.', { kind: 'info', timeout: 5000 }); return;
+    }
+    toast((promoted ? `Moved to Unbilled · <b class="num">${inr(obj.amount)}</b>` : existing ? 'Saved.' : `Added · <b class="num">${inr(obj.amount)}</b>`) + (syncNote ? `<br><span class="mute">Invoice: ${esc(syncNote)}</span>` : '') + (rateNote ? `<br><span class="mute">${rateNote}</span>` : ''), { timeout: syncNote || rateNote ? 6000 : (obj.status === 'Unbilled' && obj.clientId && +obj.amount > 0 && !obj.inDeal ? 5000 : 2500), actions: obj.status === 'Unbilled' && obj.clientId && +obj.amount > 0 && !obj.inDeal ? [{ label: 'Make invoice', fn: () => ACTIONS.eInvQ({ id: obj.id }) }] : [] });
     if (opts.onSave) opts.onSave(obj);
   };
 }
@@ -6132,6 +6142,7 @@ VIEWS.settings = function () {
       <div class="text-[12px] mute mt-3 num">${S.clients.length} clients · ${S.entries.length} entries · ${S.invoices.length} documents</div>
       <button class="btn btn-danger btn-sm w-full mt-3" data-act="wipe">Delete all my data…</button>
     </section>
+    <section class="card p-4 mt-3" id="gsheetSec"><div class="lbl mb-3">Google Sheets</div>${gsheetBox(sw)}</section>
     <section class="card p-4 mt-3"><div class="lbl mb-2">Install</div>
       ${installEvt ? `<button class="btn btn-amber w-full" data-act="install">Install StudioLog</button>` : `<div class="text-[13px] mute leading-relaxed">${isIOS ? 'Safari → Share → <b style="color:var(--text)">Add to Home Screen</b>.' : 'Browser menu → <b style="color:var(--text)">Install app</b>.'}</div>`}
       <div class="text-[12px] mute mt-3 num">StudioLog v${APP_VERSION}</div></section>`;
@@ -6141,6 +6152,112 @@ async function wipeAll() {
   const typed = prompt('Type DELETE to confirm'); if (typed !== 'DELETE') { toast('Cancelled.', { kind: 'info' }); return; }
   commit([...S.entries.map((e) => ({ col: 'entries', id: e.id, del: true })), ...S.invoices.map((i) => ({ col: 'invoices', id: i.id, del: true })), ...S.clients.map((c) => ({ col: 'clients', id: c.id, del: true }))]);
   toast('All data deleted.', { kind: 'info' });
+}
+
+/* ---------- Google Sheets: a live copy of your money in a spreadsheet you own ---------- */
+// Uses your Google account with the narrow "files this app creates" permission: StudioLog can only see the one sheet it makes.
+const GS = { token: null, exp: 0, busy: false, timer: null };
+const GS_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+function gsInfo() { return S.settings.gsheet || null; }
+async function gsToken(interactive = true) {
+  if (GS.token && Date.now() < GS.exp) return GS.token;
+  if (!interactive) return null;
+  const user = fb?.auth?.currentUser;
+  if (!user) throw new Error('Sign in to StudioLog first (Settings → Account). Google Sheets works with your cloud account.');
+  const A = fb.A; const p = new A.GoogleAuthProvider(); p.addScope(GS_SCOPE);
+  const hasGoogle = (user.providerData || []).some((x) => x.providerId === 'google.com');
+  if (hasGoogle) { const g = user.providerData.find((x) => x.providerId === 'google.com'); if (g?.email) p.setCustomParameters({ login_hint: g.email }); }
+  let res;
+  try { res = hasGoogle ? await A.reauthenticateWithPopup(user, p) : await A.linkWithPopup(user, p); }
+  catch (e) {
+    const m = { 'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for StudioLog and try again.', 'auth/popup-closed-by-user': 'Google window closed — nothing was changed.', 'auth/cancelled-popup-request': 'Google window closed — nothing was changed.',
+      'auth/credential-already-in-use': 'That Google account is already used for a different StudioLog login. Pick another Google account, or sign in to StudioLog with Google.', 'auth/user-mismatch': 'Pick the same Google account you sign in to StudioLog with.' };
+    throw new Error(m[e.code] || e.message || 'Google sign-in failed.');
+  }
+  const cred = A.GoogleAuthProvider.credentialFromResult(res);
+  if (!cred?.accessToken) throw new Error('Google didn’t give permission to make the sheet. Try again and tick the Google Drive box.');
+  GS.token = cred.accessToken; GS.exp = Date.now() + 50 * 60 * 1000; return GS.token;
+}
+async function gsApi(path, { method = 'GET', body } = {}) {
+  const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets${path}`, { method, headers: { Authorization: `Bearer ${GS.token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { GS.token = null; throw Object.assign(new Error('Google sign-in expired — tap Update again.'), { code: 401 }); }
+  if (!r.ok) { let msg = ''; try { msg = (await r.json())?.error?.message || ''; } catch {} throw Object.assign(new Error(/has not been used|is disabled/i.test(msg) ? 'The Google Sheets API isn’t switched on for this app yet (Google Cloud console → APIs → enable “Google Sheets API”).' : msg || `Google Sheets error ${r.status}`), { code: r.status }); }
+  return r.status === 204 ? {} : r.json();
+}
+// all the tables that go into the sheet, as plain values
+function financeTables() {
+  const val = (c) => (c && typeof c === 'object' && 'v' in c ? c.v : c);
+  const safe = (v) => (typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v ?? '');
+  const invNo = (id) => S.invoices.find((i) => i.id === id)?.number || '';
+  const live = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status));
+  const ledger = [['Date', 'Type', 'Client', 'Project', 'Task', 'Description', 'Hours', 'Rate', 'Amount', 'Status', 'Invoice', 'Paid on', 'Paid by', 'Counted'],
+    ...[...S.entries].sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((e) => [e.date, TYPE_LABEL[e.type] || e.type, clientName(e.clientId), e.project || '', e.task || '', e.description || '', e.type === 'session' ? round2(e.hours) : '', e.type === 'session' ? round2(e.rate) : '', round2(e.amount), ST_LABEL[e.status] || e.status, invNo(e.invoiceId), e.settledAt || '', e.paidMode || '', counts(e) ? 'Yes' : 'No'])];
+  const invoices = [['Invoice', 'Date', 'Due', 'Client', 'Hours', 'Fees', 'GST', 'Reimbursements', 'Total', 'TDS', 'Paid', 'Still due', 'Status'],
+    ...allDocs('invoice').sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.seq || 0) - (b.seq || 0)).map((d) => [d.number, d.date, d.due || '', d.client?.name || clientName(d.clientId), round2(d.totals.hours), round2(d.totals.taxable), round2(d.totals.gst), round2(d.totals.reimb), round2(d.totals.total), round2(d.totals.tds || 0), round2(d.totals.paid || 0), round2(d.totals.outstanding), STATUS_LABEL[docStatus(d)] || docStatus(d)])];
+  const pays = [
+    ...live.flatMap((d) => (d.payments || []).map((p) => [p.date || d.date, d.client?.name || clientName(d.clientId), d.number, round2(p.amount), p.mode || '', p.note || ''])),
+    ...S.entries.filter((e) => counts(e) && e.status === 'Settled' && !e.invoiceId && +e.amount > 0 && e.paidMode !== 'Advance').map((e) => [e.settledAt || e.date, clientName(e.clientId), 'Paid without an invoice', round2(e.amount), e.paidMode || '', entryTitle(e)]),
+    ...S.clients.flatMap((c) => (c.creditLog || []).filter((x) => x.amount > 0).map((x) => [x.date, c.name, 'Advance', round2(x.amount), x.mode || '', x.note || '']))
+  ].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  const payments = [['Date', 'Client', 'For', 'Amount', 'Mode', 'Note'], ...pays];
+  const months = {};
+  const m = (k) => (months[k] = months[k] || { work: 0, hours: 0, invoiced: 0, received: 0 });
+  S.entries.filter((e) => counts(e) && e.date && !['Booked', 'Later'].includes(e.status)).forEach((e) => { const x = m(e.date.slice(0, 7)); x.work += +e.amount || 0; if (e.type === 'session') x.hours += +e.hours || 0; });
+  live.forEach((d) => { if (d.date) m(d.date.slice(0, 7)).invoiced += +d.totals.total || 0; });
+  pays.forEach((p) => { if (p[2] !== 'Advance' && p[0]) m(String(p[0]).slice(0, 7)).received += +p[3] || 0; });
+  const monthly = [['Month', 'Work logged (₹)', 'Hours', 'Invoiced (₹)', 'Received (₹)'],
+    ...Object.keys(months).sort().map((k) => [k, round2(months[k].work), round2(months[k].hours), round2(months[k].invoiced), round2(months[k].received)])];
+  const clients = [['Client', 'Short codes', 'Rate / hr', 'Phone', 'Not invoiced yet', 'Invoices unpaid', 'Advance held', 'Received (all time)'],
+    ...[...S.clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => { const es = S.entries.filter((e) => e.clientId === c.id && counts(e));
+      return [c.name, (c.aliases || []).join(', '), round2(c.rate || 0), c.phone || '', round2(sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount)), round2(sum(live.filter((d) => d.clientId === c.id), (d) => d.totals.outstanding)), round2(creditOf(c)), round2(sum(pays.filter((p) => p[1] === c.name), (p) => p[3]))]; })];
+  const k = kpis();
+  const summary = [['StudioLog — money at a glance', ''], ['Business', S.settings.business?.name || S.settings.business?.brand || ''], ['Updated', new Date().toLocaleString('en-IN')], ['', ''],
+    ['Not invoiced yet (₹)', round2(k.unAmt)], ['Invoices unpaid (₹)', round2(k.pending)], ['Unpaid invoices', k.pendingCount], ['Overdue invoices', k.overdue], ['Received this month (₹)', round2(k.settledMonth)], ['', ''],
+    ['Tabs', 'Ledger = every entry · Invoices · Payments = all money in · Monthly · Clients'], ['Note', 'This sheet is rewritten by StudioLog each time it updates. Add your own formulas or charts on a new tab so they stay.']];
+  const T = { Summary: summary, Ledger: ledger, Invoices: invoices, Payments: payments, Monthly: monthly, Clients: clients };
+  Object.values(T).forEach((rows) => rows.forEach((r, i) => r.forEach((c, j) => { r[j] = safe(val(c)); })));
+  return T;
+}
+async function gsSync({ interactive = true, quiet = false } = {}) {
+  if (GS.busy) return; GS.busy = true;
+  try {
+    if (!(await gsToken(interactive))) return;
+    const T = financeTables(); const names = Object.keys(T);
+    let info = gsInfo(); let id = info?.id; let meta = null;
+    if (id) { try { meta = await gsApi(`/${id}?fields=sheets.properties`); } catch (e) { if (e.code === 404 || e.code === 403) { id = null; } else throw e; } }
+    if (!id) {
+      const title = `StudioLog · ${S.settings.business?.name || 'my studio'} · money`;
+      const made = await gsApi('', { method: 'POST', body: { properties: { title, locale: 'en_IN', timeZone: 'Asia/Kolkata' }, sheets: names.map((n, i) => ({ properties: { title: n, index: i, gridProperties: { frozenRowCount: n === 'Summary' ? 0 : 1 } } })) } });
+      id = made.spreadsheetId; meta = made;
+      const reqs = (made.sheets || []).filter((x) => x.properties.title !== 'Summary').map((x) => ({ repeatCell: { range: { sheetId: x.properties.sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.99, green: 0.94, blue: 0.86 } } }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } }));
+      const sum1 = (made.sheets || []).find((x) => x.properties.title === 'Summary'); if (sum1) reqs.push({ repeatCell: { range: { sheetId: sum1.properties.sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 13 } } }, fields: 'userEnteredFormat.textFormat' } });
+      if (reqs.length) await gsApi(`/${id}:batchUpdate`, { method: 'POST', body: { requests: reqs } });
+    } else {
+      const have = new Set((meta.sheets || []).map((x) => x.properties.title)); const add = names.filter((n) => !have.has(n));
+      if (add.length) await gsApi(`/${id}:batchUpdate`, { method: 'POST', body: { requests: add.map((n) => ({ addSheet: { properties: { title: n, gridProperties: { frozenRowCount: 1 } } } })) } });
+    }
+    await gsApi(`/${id}/values:batchClear`, { method: 'POST', body: { ranges: names.map((n) => `'${n}'!A1:Z`) } });
+    await gsApi(`/${id}/values:batchUpdate`, { method: 'POST', body: { valueInputOption: 'USER_ENTERED', data: names.map((n) => ({ range: `'${n}'!A1`, values: T[n] })) } });
+    const url = `https://docs.google.com/spreadsheets/d/${id}/edit`;
+    putSettings((st) => { st.gsheet = { ...(st.gsheet || {}), id, url, at: new Date().toISOString() }; });
+    if (!quiet) toast(`Google Sheet updated · ${T.Ledger.length - 1} entries, ${T.Invoices.length - 1} invoices, ${T.Payments.length - 1} payments`, { timeout: 6000, actions: [{ label: 'Open sheet', fn: () => window.open(url, '_blank', 'noopener') }] });
+  } catch (e) { if (!quiet) toast(esc(e.message || String(e)), { kind: 'err', timeout: 8000 }); }
+  finally { GS.busy = false; if (S.view === 'settings') render(true); }
+}
+// keep it updated: after changes, while this session still has Google's permission (about an hour after you last tapped Update)
+function gsAutoKick() {
+  if (!gsInfo()?.auto || !gsInfo()?.id || !GS.token || Date.now() > GS.exp) return;
+  clearTimeout(GS.timer); GS.timer = setTimeout(() => gsSync({ interactive: false, quiet: true }), 20000);
+}
+function gsheetBox(sw) {
+  const g = gsInfo(); const signedIn = S.mode === 'cloud';
+  return `<div class="text-[13px] mute leading-relaxed mb-3">Send your entries, invoices, payments, monthly totals and client balances to a Google Sheet in your own Google Drive, for accounts or your CA. StudioLog can only open the one sheet it makes.</div>
+    ${!signedIn ? '<div class="well px-3 py-2 text-[13px]">Sign in with your StudioLog account first — Google Sheets works with cloud sync.</div>' : `
+    <button class="btn btn-amber w-full" data-act="gsSync">${g?.id ? 'Update Google Sheet now' : 'Create my Google Sheet'}</button>
+    ${g?.id ? `<a class="btn w-full mt-2" href="${esc(g.url)}" target="_blank" rel="noopener">Open the sheet</a>
+      <div class="text-[12px] mute mt-2">Last updated ${esc(g.at ? new Date(g.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—')}</div>
+      <div class="mt-2">${sw('gsheet.auto', 'Keep it updated while I work', !!g.auto, 'After you tap Update, changes you make in the next hour are sent to the sheet on their own. Google asks again after that.')}</div>
+      <button class="btn btn-ghost btn-sm w-full mt-2" data-act="gsForget">Stop using this sheet</button>` : ''}`}`;
 }
 
 /* ------------------------------ backup ------------------------------ */
@@ -6343,6 +6460,8 @@ const ACTIONS = {
   loadDemo, removeDemo,
   importOld: () => $('#importOld').click(),
   exportXlsx: () => workbookExport('all'),
+  gsSync: () => gsSync({ interactive: true }),
+  gsForget: async () => { if (!(await confirmSheet('Stop using this Google Sheet?', 'StudioLog stops updating it. The sheet stays in your Google Drive — delete it there if you don’t need it. Next time you tap Create, a new sheet is made.', 'Stop using it'))) return; putSettings((st) => { delete st.gsheet; }); toast('Done. The sheet is still in your Drive.', { kind: 'info' }); },
   exportRegister: () => workbookExport('invoices'),
   newInvoice: () => openDocEditor({ type: 'invoice' }),
   undoImport: async (d) => { if (await confirmSheet('Undo this import?', 'Deletes the entries, invoices and new clients it added.', 'Undo import', true)) undoImport(d.id); },
@@ -6679,7 +6798,7 @@ async function boot() {
   fb.A.onAuthStateChanged(fb.auth, (user) => { if (user) startCloud(user); else showAuth(); });
 }
 // test hook, local development only
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
 startTranslate();
 boot();
 </script>
