@@ -277,6 +277,44 @@
   .navb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:var(--tap);font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted)}
   .navp{display:grid;place-items:center;width:56px;height:30px;border-radius:var(--radius-pill);transition:transform var(--dur-fast)}
   .navb svg{width:22px;height:22px}
+  .lstrip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .lchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-align:left;min-width:0}
+  .lchip .lbl{font-size:10.5px}.lchip .num{font-size:15px;font-weight:700;white-space:nowrap}
+  .lsearch{margin:10px 0 2px}.lsearch .inp{border-radius:999px;padding:9px 16px;font-size:14px}
+  .lfeed{display:flex;flex-direction:column;gap:6px;padding-top:4px}
+  .ldate{position:sticky;top:calc(var(--safe-t) + 52px);z-index:2;display:flex;justify-content:center;margin:12px 0 2px;pointer-events:none}
+  .ldate span{background:var(--surface-2);color:var(--ink-muted);font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .ldate.up span{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent-ink)}
+  .lb{display:block;width:100%;text-align:left;padding:10px 13px;border-radius:16px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+  .lb-w{border-bottom-left-radius:6px;max-width:92%}
+  .lb-m{align-self:flex-end;max-width:80%;width:auto;min-width:56%;border-bottom-right-radius:6px;background:color-mix(in srgb,var(--success) 13%,var(--surface));border-color:color-mix(in srgb,var(--success) 30%,var(--line))}
+  .lb-c{align-self:center;width:auto;max-width:96%;text-align:center;font-size:12.5px;padding:6px 12px;border-radius:12px;background:transparent;border-style:dashed;color:var(--ink-muted)}
+  .lb-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .lb-who{font-weight:600;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-amt{font-weight:700;font-size:14.5px;white-space:nowrap}
+  .lb-sub{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:3px;font-size:12.5px;color:var(--ink-muted)}
+  .lb-sub .pill{flex:none}
+  .lfeed .sw{max-width:92%}
+  .lflash{animation:lflash 1.6s ease-out 1}@keyframes lflash{0%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+  .lfut{display:flex;flex-direction:column;gap:3px}.lfut .mini{align-self:flex-start}
+  .hrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--ink)}
+  .card .hrow:last-child,.card .sw:last-child .hrow{border-bottom:0}
+  .hd{flex:none;width:40px;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+  .hd b{font-size:18px;font-weight:700}.hd span{font-size:11px;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.02em}
+  .hmid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .hwho{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hwhat{font-size:12.5px;color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hamt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+  .hamt b{font-size:14.5px;font-weight:700}
+  .hst{font-size:11px;font-weight:600;color:var(--ink-muted)}
+  .hst-Unbilled{color:var(--accent-ink)}.hst-Invoiced{color:var(--info)}.hst-Settled{color:var(--success)}.hst-Booked,.hst-Later{color:var(--ink-muted)}
+  .hgrp{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:18px 4px 6px;font-size:13px;font-weight:700}
+  .hgrp span:last-child{font-weight:500;font-size:12px;color:var(--ink-muted)}.hgrp b{color:var(--ink);font-weight:700}
+  .hsort{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;margin:4px 0 2px;padding:2px 1px}.hsort::-webkit-scrollbar{display:none}
+  .msum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .mcell{display:flex;flex-direction:column;gap:2px;padding:11px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);min-width:0}
+  .mcell .num{font-size:17px;font-weight:700;white-space:nowrap}
+  .mcell button{text-align:left}
   .thread{display:flex;flex-direction:column;gap:6px;padding:2px 0 6px}
   .tb{max-width:84%;text-align:left;padding:9px 12px;border-radius:16px;font-size:14px;line-height:1.35;background:var(--surface-2);color:var(--ink)}
   .tb.tl{align-self:flex-start;border-bottom-left-radius:5px}
@@ -479,11 +517,11 @@
         </button>
       </form>
       <nav id="nav" aria-label="Sections">
-        <button class="navb" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span><span class="navt">Board</span></button>
-        <button class="navb" data-act="nav" data-v="quick"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span><span class="navt">Quick</span></button>
-        <button class="navb" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="navt">Ledger</span></button>
-        <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span><span class="navt">Invoices</span></button>
+        <button class="navb" data-act="nav" data-v="log"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3h11A2.5 2.5 0 0120 5.5v8a2.5 2.5 0 01-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 014 14.5z"/><path d="M8 8h8M8 11.5h5"/></svg></span><span class="navt">Log</span></button>
+                <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span><span class="navt">Money</span></button>
         <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span><span class="navt">Clients</span></button>
+        <button class="navb rail-only" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span><span class="navt">Overview</span></button>
+        <button class="navb rail-only" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="navt">History</span></button>
         <button class="navb rail-only" data-act="nav" data-v="files"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></span>Files</button>
         <button class="navb rail-only" data-act="nav" data-v="reports"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg></span>Reports</button>
         <button class="navb rail-only" data-act="nav" data-v="settings"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>Settings</button>
@@ -519,7 +557,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.27.0';
+const APP_VERSION = '2.28.1';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -686,6 +724,14 @@ function normalizeAll(t, ctx = {}) {
   let o = String(t || '');
   if (!o.trim()) return o;
   const names = (ctx.clients || []).flatMap((c) => [c.name, ...(c.aliases || [])]).filter(Boolean);
+  // form-style lines ("Artist: Asha", "Project: …", "Time: 10-2") and separators (commas, " - ", new lines) → plain words
+  o = o.replace(/(^|[\n;|,•·])\s*(?:date|day|artist|client|band|name|project|track|song|album|details?|task|work|service|time|timings?|hours?|duration|session|rate|amount|fee|payment|notes?|remarks?)\s*[:=]\s*/gim, '$1 ')
+       .replace(/\s+[-–—|]\s+/g, ' ').replace(/,(?!\d{2,3}\b)/g, ' ').replace(/[;\n•]+/g, ' ');
+  // "10-2", "10am-2pm", "10:30–14:00" → a time range (a bare "10-2" only when nothing else in the line gives the time)
+  o = o.replace(/(?<![\d/.:-])(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s*[-–]\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)(?![\d/.:-]|\s*(?:hrs|hours?|h\b|min))/gi, (m, a, b) => {
+    const timed = /[ap]m|:/i.test(m); const other = /\d\s*(?:hrs|hours?|h\b|min)|\bto\s+\d|\d\s*(?:am|pm)\b/i.test(o.replace(m, ''));
+    const na = parseInt(a, 10), nb = parseInt(b, 10);
+    return timed || (!other && na <= 24 && nb <= 24 && na !== nb) ? `${a} to ${b}` : m; });
   const nameWords = new Set(names.flatMap((n) => n.toLowerCase().split(/\s+/)));
   // protect client names (they may contain words we would otherwise change)
   const prot = []; names.slice().sort((a, b) => b.length - a.length).forEach((n) => { if (n.length < 2) return; o = o.replace(new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), (m) => { prot.push(m); return `\u0002${prot.length - 1}\u0003`; }); });
@@ -762,7 +808,29 @@ function normalizeAll(t, ctx = {}) {
   return o.replace(/\s+/g, ' ').trim();
 }
 
+// Labelled lines win: "Artist: …", "Client: …", "Project: …" say exactly which part is which
 function parseQuick(text, ctx) {
+  const raw = String(text || ''); const lab = (re) => { const m = raw.match(re); return m ? m[1].trim().replace(/\s+/g, ' ') : ''; };
+  const who = lab(/(?:^|\n)\s*(?:artist|client|band|name)\s*[:=]\s*([^\n]+)/i), proj = lab(/(?:^|\n)\s*(?:project|track|song|album)\s*[:=]\s*([^\n]+)/i);
+  const r = parseQuickCore(raw, ctx);
+  // "Neel Studio, Dhun EP, 4h" — comma-separated parts: first = who, second = project
+  if (r && !who && !proj && r.newClientName && !r.clientId && /,(?!\d{2,3}\b)/.test(raw) && r.type !== 'payment') {
+    const parts = raw.split(/,(?!\d{2,3}\b)/).map((x) => x.trim()).filter(Boolean);
+    const isTime = (x) => /\d\s*(?:h|hrs?|hours?|min|am|pm)\b|\d\s*(?:to|-)\s*\d|^\d+$/i.test(x) || /^(?:today|yesterday|tomorrow)$/i.test(x);
+    const words = parts.filter((x) => !isTime(x));
+    if (words[0] && !/\d/.test(words[0])) { r.newClientName = words[0]; if (words[1] && !r.project?.includes(words[1])) r.project = words[1]; else if (words[1]) r.project = words[1]; }
+  }
+  if (!r || (!who && !proj)) return r;
+  if (who) {
+    const c = (ctx.clients || []).find((x) => [x.name, ...(x.aliases || [])].some((n) => n && n.toLowerCase() === who.toLowerCase()));
+    if (c) { r.clientId = c.id; delete r.newClientName; } else if (!r.clientId) r.newClientName = who;
+  }
+  if (proj && r.type !== 'payment') r.project = proj;
+  if (r.project && who && r.project.toLowerCase().startsWith(who.toLowerCase())) r.project = r.project.slice(who.length).trim();
+  if (r.later && (r.clientId || r.newClientName) && (r.hours || r.amount)) delete r.later;
+  return r;
+}
+function parseQuickCore(text, ctx) {
   text = normalizeAll(String(text || ''), ctx);
   const SVC_RX = []; const BUILTIN = new Set(TASK_RX.map(([n]) => n));
   (ctx.services || []).forEach(({ label, words }) => {
@@ -1020,7 +1088,7 @@ const S = {
   synced: { clients: false, entries: false, invoices: false, settings: false },
   pending: false, unsubs: [],
   board: { range: localStorage.getItem('studiolog.boardRange') || 'month', by: 'client', all: false, from: '', to: '' }, sel: null,
-  view: ['dash', 'quick', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
+  view: ['log', 'dash', 'quick', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'log', dirty: false, scroll: {}, q: {}, anim: 'tab',
   filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' },
   invFilter: 'all'
 };
@@ -1363,8 +1431,8 @@ function rememberRateOps(ops, e, prev) {
 
 
 /* ============================ Mobile Core helpers ============================ */
-const VIEW_TITLES = { dash: 'Board', quick: 'Quick', ledger: 'Ledger', invoices: 'Invoices', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
-const MORE_VIEWS = ['files', 'reports', 'settings'];
+const VIEW_TITLES = { log: 'Log', dash: 'Overview', quick: 'Shortcuts', ledger: 'History', invoices: 'Money', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
+const MORE_VIEWS = ['dash', 'quick', 'ledger', 'files', 'reports', 'settings'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const LS_THEME = 'studiolog.theme', LS_SWIPED = 'studiolog.swipeHint';
 /* theme: system / light / dark */
@@ -1383,7 +1451,7 @@ applyTheme();
 /* hash routes: #dash #ledger #invoices #clients #reports #settings — Back works */
 let pendingGo = null;
 function go(v) {
-  if (!VIEW_TITLES[v]) v = 'dash';
+  if (!VIEW_TITLES[v]) v = 'log';
   if (popSkip || backCount) { pendingGo = v; return; } // a sheet is still closing — navigate once its history entry is gone
   if (location.hash.slice(1) !== v) { location.hash = v; return; }
   showView(v);
@@ -1391,7 +1459,7 @@ function go(v) {
 function showView(v) {
   if (v === S.view && $('#view').children.length) return;
   S.scroll[S.view] = scrollY; S.view = v; S.anim = 'tab'; if (S.sel) { S.sel = null; } render(true); renderSelBar();
-  scrollTo(0, S.scroll[v] || 0); onScroll();
+  if (v === 'log') { S.logStick = true; logToBottom(); } else scrollTo(0, S.scroll[v] || 0); onScroll();
 }
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEW_TITLES[v]) { while ($('#sheets').lastElementChild) { const t = $('#sheets').lastElementChild; t._popped = true; closeSheet(t); } showView(v); } });
 
@@ -1400,6 +1468,9 @@ function openMore() {
   const item = (act, v, icon, label, sub) => `<button class="row" data-act="${act}" ${v ? `data-v="${v}"` : ''}><span class="tag" style="--tc:var(--accent)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span><span class="flex-1 min-w-0"><span class="block font-semibold">${label}</span><span class="block text-[14px] mute">${sub}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mute" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
   const w = openSheet(`${sheetHead('More')}
     <div class="card overflow-hidden">
+      ${item('go', 'dash', '<path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/>', 'Overview', 'Board: this month, backlog by client, bookings, to finish')}
+      ${item('go', 'ledger', '<path d="M4 6h16M4 12h16M4 18h10"/>', 'History', 'Every entry like a bank statement — sort by date, client, project, amount; filter, select many')}
+      ${item('go', 'quick', '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>', 'Shortcuts', 'Tiles, your clients, timer, what you can type')}
       ${item('go', 'files', '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', 'Files', 'Old PDFs, receipts and contracts — all in one place')}
       ${item('go', 'reports', '<path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>', 'Reports', 'Billed vs received, GST, TDS, CA pack')}
       ${item('go', 'settings', '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', 'Settings', 'Business details, invoice design, backup')}
@@ -1412,7 +1483,9 @@ function openMore() {
 }
 
 /* collapsing large title */
-function onScroll() { document.body.classList.toggle('collapsed', scrollY > 36); }
+// keep the chat log pinned to the newest line (after layout, sheets closing and fonts settle)
+function logToBottom() { const go2 = () => { if (S.view === 'log' && S.logStick !== false) scrollTo(0, document.documentElement.scrollHeight); }; requestAnimationFrame(go2); setTimeout(go2, 120); setTimeout(go2, 450); }
+function onScroll() { document.body.classList.toggle('collapsed', scrollY > 36); if (S.view === 'log') S.logStick = innerHeight + scrollY >= document.documentElement.scrollHeight - 240; }
 addEventListener('scroll', onScroll, { passive: true });
 
 /* arrival motion: tab fade, card rise + list stagger, count-up */
@@ -2632,7 +2705,7 @@ function startDemo() {
     b.innerHTML = '<span><b>DEMO</b> · nothing is saved</span><button data-act="exitDemo">Create free account</button>';
     $('#appHeader').prepend(b);
   }
-  show('app'); go('dash'); render(true);
+  show('app'); go('log'); render(true);
   toast('Welcome! Try the bar below, e.g. <b>Today Asha 3h mix</b> — or tap around. Nothing here is saved.', { kind: 'info', timeout: 9000 });
 }
 function exitDemo() {
@@ -3421,7 +3494,7 @@ function quickQuote(rest) {
 /* ---------- links into the app: ?log= ?new=quote|invoice ?search= ---------- */
 const START_VIEW = location.hash.slice(1);
 function handleDeepLink() {
-  if (START_VIEW && START_VIEW !== 'dash' && VIEW_TITLES[START_VIEW] && S.view !== START_VIEW) setTimeout(() => go(START_VIEW), 50);
+  if (START_VIEW && START_VIEW !== 'log' && VIEW_TITLES[START_VIEW] && S.view !== START_VIEW) setTimeout(() => go(START_VIEW), 50);
   const u = new URL(location.href); const q = u.searchParams; if (![...q.keys()].length) return;
   const log = q.get('log'), nw = q.get('new'), sr = q.get('search') ?? q.get('q'), fill = q.get('fill');
   ['log', 'new', 'search', 'q', 'fill'].forEach((k) => q.delete(k)); history.replaceState(history.state, '', u.pathname + (q.toString() ? '?' + q : '') + u.hash);
@@ -3443,8 +3516,8 @@ function render(force) {
   if (!force && a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { S.dirty = true; return; }
   S.dirty = false;
   const v = $('#view'); v.classList.remove('mc-fade'); v.dataset.view = S.view;
-  const title = VIEW_TITLES[S.view] || 'Board';
-  v.innerHTML = `<h1 class="ltitle">${title}</h1>` + (isLoading() ? skeleton() : (VIEWS[S.view] || VIEWS.dash)());
+  const title = VIEW_TITLES[S.view] || 'Log';
+  v.innerHTML = `<h1 class="ltitle">${title}</h1>` + (isLoading() ? skeleton() : (VIEWS[S.view] || VIEWS.log)());
   $$('#nav .navb').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view || (b.dataset.v === 'more' && MORE_VIEWS.includes(S.view))));
   $$('#nav .navb').forEach((b) => b.classList.contains('on') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('#viewTitle').textContent = title;
@@ -3452,6 +3525,7 @@ function render(force) {
   if (isShared()) { const sh = sharedList().find((x) => x.id === S.profile); v.querySelector('h1')?.insertAdjacentHTML('afterend', `<div class="shbanner ${S.role === 'view' ? 'ro' : ''}"><b>${S.role === 'view' ? 'View only' : 'Shared with you'}</b> · ${esc(sh?.name || 'Shared profile')} from ${esc(sh?.owner || 'its owner')}${S.role === 'edit' ? ' · you can add and edit' : ''}</div>`); }
   if (S.view === 'dash' && pendingInvites().length) v.querySelector('h1')?.insertAdjacentHTML('afterend', pendingInvites().map((x) => `<div class="card p-4 mb-3" style="border-color:color-mix(in srgb,var(--accent) 50%,var(--border))"><div class="font-semibold">${esc(x.ownerName || x.ownerEmail)} shared “${esc(x.profileName || 'a profile')}” with you</div><div class="text-[12.5px] mute mt-1">You can ${x.role === 'edit' ? 'add and edit everything in it' : 'look at everything in it, but not change it'}. It opens as a separate profile — your own books stay apart.</div><div class="flex gap-2 mt-3"><button class="btn btn-amber btn-sm flex-1" data-act="shAccept" data-id="${esc(x._id)}">Accept</button><button class="btn btn-sm" data-act="shDecline" data-id="${esc(x._id)}">Decline</button></div></div>`).join(''));
   applySearch();
+  if (S.view === 'log') { if (!S.logInit && !isLoading()) { S.logInit = true; S.logStick = true; } if (S.logStick !== false && !S.logKeep) logToBottom(); S.logKeep = false; }
   if (S.anim) { const k = S.anim; S.anim = null; animateIn(k); }
   runRetainers(); maybeGuestImport();
   { const ap = activeProfile(); $('#bizName').innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${ap.color};display:inline-block"></span>${esc(ap.name)}<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`; $('#appHeader').style.borderTopColor = profilesList().length > 1 ? ap.color : 'transparent'; }
@@ -3543,6 +3617,24 @@ function entryRow(e, showClient = true, showDate = false) {
   return selOn ? row : entrySwipe(e, row);
 }
 
+// History row — reads like a bank statement: date · who · what · time/hours · amount
+function histRow(e, dateMode) {
+  const why = hiddenWhy(e); const selOn = S.sel && S.view === 'ledger'; const picked = selOn && S.sel.has(e.id);
+  const d = fromISO(e.date || todayISO());
+  const dateCell = dateMode === 'day' ? `<span class="hd"><b class="num">${d.getDate()}</b><span>${WD[d.getDay()]}</span></span>`
+    : `<span class="hd"><b class="num">${d.getDate()}</b><span>${d.toLocaleString('en-IN', { month: 'short' })}${d.getFullYear() !== new Date().getFullYear() ? ' ' + String(d.getFullYear()).slice(2) : ''}</span></span>`;
+  const time = e.start && e.end ? `${e.start}–${e.end}` : '';
+  const what = [e.project, e.task, time, e.type === 'session' && e.hours ? hrs(e.hours) : e.type === 'expense' ? 'Reimbursement' : e.type === 'deal' ? 'Flat deal' : ''].filter(Boolean);
+  const row = `<button class="hrow${why ? ' row-out' : ''}" data-act="${selOn ? 'selToggle' : 'editEntry'}" data-id="${e.id}" ${selOn ? `aria-pressed="${picked}"` : ''} data-s="${esc([clientName(e.clientId), e.project, e.task, e.description, e.status, inr(e.amount), e.date].join(' ').toLowerCase())}">
+    ${selOn ? `<span class="selbox${picked ? ' on' : ''}" aria-hidden="true">${picked ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</span>` : ''}
+    ${dateCell}
+    <span class="hmid"><span class="hwho">${e.clientId ? esc(clientName(e.clientId)) : '<span class="mute">No client yet</span>'}</span>
+      <span class="hwhat">${esc(what.join(' · ') || entryTitle(e))}${e.description ? ' · ' + esc(e.description) : ''}</span></span>
+    <span class="hamt"><b class="num">${+e.amount ? inr(e.amount) : '—'}</b><span class="hst hst-${e.status}">${esc(ST_LABEL[e.status] || e.status)}</span></span>
+  </button>`;
+  return selOn ? row : entrySwipe(e, row);
+}
+
 const VIEWS = {
   dash() {
     const k = kpis(); const groups = backlog();
@@ -3584,9 +3676,17 @@ const VIEWS = {
     let list = S.entries.filter((e) => (!f.client || e.clientId === f.client) && (!f.status || e.status === f.status) && (!f.type || e.type === f.type)
       && (!f.project || projKey(e.clientId, e.project) === f.project) && viewOk(e)
       && (!f.from || e.date >= f.from) && (!f.to || e.date <= f.to)).sort(byDateDesc);
+    const sort = f.sort || 'new';
+    const cmp = { new: byDateDesc, old: (a, b) => -byDateDesc(a, b), client: (a, b) => clientName(a.clientId).localeCompare(clientName(b.clientId)) || byDateDesc(a, b),
+      project: (a, b) => clientName(a.clientId).localeCompare(clientName(b.clientId)) || (a.project || '~').localeCompare(b.project || '~') || byDateDesc(a, b),
+      amount: (a, b) => (+b.amount || 0) - (+a.amount || 0) || byDateDesc(a, b), hours: (a, b) => (+b.hours || 0) - (+a.hours || 0) || byDateDesc(a, b), status: (a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || byDateDesc(a, b) }[sort] || byDateDesc;
+    list = list.sort(cmp);
     S.ledgerIds = list.map((e) => e.id);
     const real = f.status ? list : list.filter((e) => e.status !== 'Booked'); const tot = sum(real, (e) => e.amount); const h = sum(real.filter((e) => e.type === 'session'), (e) => e.hours);
-    const groups = []; list.forEach((e) => { const g = groups[groups.length - 1]; if (g && g.date === e.date) g.items.push(e); else groups.push({ date: e.date, items: [e] }); });
+    const keyOf = { new: (e) => (e.date || '').slice(0, 7), old: (e) => (e.date || '').slice(0, 7), client: (e) => e.clientId || '', project: (e) => (e.clientId || '') + '|' + (e.project || ''), status: (e) => e.status }[sort];
+    const titleOf = (e) => sort === 'client' ? (e.clientId ? clientName(e.clientId) : 'No client yet') : sort === 'project' ? `${e.clientId ? clientName(e.clientId) : 'No client'} · ${e.project || 'No project'}` : sort === 'status' ? (ST_LABEL[e.status] || e.status) : fromISO((e.date || todayISO()).slice(0, 7) + '-01').toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+    const groups = []; list.forEach((e) => { const k = keyOf ? keyOf(e) : 'all'; const g = groups[groups.length - 1]; if (g && g.k === k) g.items.push(e); else groups.push({ k, title: keyOf ? titleOf(e) : '', items: [e] }); });
+    const dateMode = sort === 'new' || sort === 'old' ? 'day' : 'full';
     const clients = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
     const rng = [['all', 'All time'], ['month', 'This month'], ['last', 'Last month'], ['6m', '6 months'], ['fy', 'This FY'], ['custom', 'Custom']];
     const nOut = S.entries.filter((e) => !counts(e)).length;
@@ -3609,9 +3709,10 @@ const VIEWS = {
         <div class="min-w-0"><div class="num text-[17px] font-semibold">${inr(tot)}</div><div class="text-[12px] mute">${list.length} entr${list.length === 1 ? 'y' : 'ies'} · <span class="num">${hrs(h)}</span>${f.range && f.range !== 'all' ? ' · ' + esc(rangeLabel(f.range, [f.from, f.to])) : ''}</div></div>
         ${list.length ? `<button class="btn btn-sm" data-act="selStart">${S.sel ? 'Done' : 'Select'}</button>` : ''}
       </div>
-      ${groups.length ? groups.map((g) => `
-        <div class="grp"><div class="lbl mt-4 mb-1.5 px-1">${WD[fromISO(g.date).getDay()]} · ${fmtDate(g.date)}</div>
-        <div class="card overflow-hidden">${g.items.map((e) => entryRow(e, !f.client)).join('')}</div></div>`).join('') + noMatch() + (S.sel ? '<div style="height:72px"></div>' : '')
+      <div class="hsort"><span class="mute text-[12.5px]">Sort</span>${[['new', 'Newest'], ['old', 'Oldest'], ['client', 'Client'], ['project', 'Project'], ['amount', 'Amount'], ['hours', 'Hours'], ['status', 'Status']].map(([v, l]) => `<button class="chip ${sort === v ? 'on' : ''}" data-act="ledSort" data-v="${v}">${l}</button>`).join('')}</div>
+      ${groups.length ? groups.map((g) => { const real2 = g.items.filter((e) => e.status !== 'Booked');
+        return `<div class="grp">${g.title ? `<div class="hgrp"><span>${esc(g.title)}</span><span class="num">${g.items.length} · ${hrs(sum(real2.filter((e) => e.type === 'session'), (e) => e.hours))} · <b>${inr(sum(real2, (e) => e.amount))}</b></span></div>` : ''}
+        <div class="card overflow-hidden">${g.items.map((e) => histRow(e, dateMode)).join('')}</div></div>`; }).join('') + noMatch() + (S.sel ? '<div style="height:72px"></div>' : '')
       : emptyState('M4 6h16M4 12h16M4 18h10', S.entries.length ? 'No entries match these filters.' : 'No sessions yet — log your first one from the bar below.', S.entries.length ? '' : '<button class="btn btn-amber mt-4" data-act="newEntry">Log a session</button>')}</div></div>`;
   },
 
@@ -3988,6 +4089,7 @@ $('#qInput').addEventListener('input', (e) => {
   if (html) $('#toasts').replaceChildren();
 });
 $('#quick').addEventListener('submit', (e) => {
+  S.logStick = true; // sending a line jumps the log to the newest, like a chat
   e.preventDefault();
   const inp = $('#qInput'); const text = inp.value.trim(); if (!text) return;
   { const sm = text.match(/^\s*(?:start|begin)(?:\s+(?:a\s+)?(?:timer|session|clock))?(?:\s+(?:for|with))?\s*(.*)$/i);
@@ -4051,7 +4153,9 @@ function quickLog(text) {
     toast(`<b>${esc(e.project)}</b> is a flat deal · <b class="num">${inr(e.amount)}</b><br><span class="mute">Hours you log for it are tracked, not billed again.</span>`, { timeout: 8000, actions: [{ label: 'Open project', fn: () => openProject(e.dealFor) }] }); return true; }
   if (future) { bookedToast(e, created ? c : null); return true; }
   const what = e.type === 'session' ? (e.qty ? `<span class="num">${e.qty}×</span> ${esc(e.task)}${e.hours ? ` · ${hrs(e.hours)}` : ''}` : `<span class="num">${hrs(e.hours)}</span> ${esc(e.task)}`) : esc(e.description);
-  toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>${e.status === 'Settled' ? ` · <b style="color:var(--success)">paid</b>${e.paidMode ? ' (' + esc(e.paidMode) + ')' : ''}` : ''}${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
+  S.logFlash = e.id;
+  if (S.view === 'log') toast(`Logged · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>`, { timeout: 4000, actions: [...(+e.amount > 0 && !e.inDeal && ['Unbilled', 'Settled'].includes(e.status) ? [{ label: 'Invoice', fn: () => ACTIONS.eInvQ({ id: e.id }) }] : []), { label: 'Undo', fn: () => { const o = [{ col: 'entries', id: e.id, del: true }, ...(cu?.undo || [])]; if (created) o.push({ col: 'clients', id: c.id, del: true }); commit(o); toast('Removed.', { kind: 'info', timeout: 2500 }); } }] });
+  else toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>${e.status === 'Settled' ? ` · <b style="color:var(--success)">paid</b>${e.paidMode ? ' (' + esc(e.paidMode) + ')' : ''}` : ''}${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
     timeout: 7000,
     actions: [
       ...(+e.amount > 0 && !e.inDeal && ['Unbilled', 'Settled'].includes(e.status) ? [{ label: 'Invoice', fn: () => ACTIONS.eInvQ({ id: e.id }) }] : []),
@@ -5684,9 +5788,16 @@ VIEWS.invoices = function () {
   const open = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5);
   const filters = type === 'invoice' ? [['all', 'All'], ['open', 'Unpaid'], ['overdue', 'Overdue'], ['partial', 'Part-paid'], ['paid', 'Paid'], ['draft', 'Drafts'], ['cancelled', 'Cancelled']]
     : type === 'quote' ? [['all', 'All'], ['draft', 'Draft'], ['sent', 'Sent'], ['accepted', 'Accepted'], ['declined', 'Declined'], ['converted', 'Converted']] : [['all', 'All'], ['issued', 'Issued'], ['cancelled', 'Cancelled']];
-  return `
+  const groups = backlog(); const k = kpis();
+  const toInv = type === 'invoice' ? `<div class="msum">
+      <div class="mcell"><span class="lbl">To invoice</span><span class="num">${inr(k.unAmt)}</span><span class="mute text-[12px]">${k.unCount} entr${k.unCount === 1 ? 'y' : 'ies'} · ${k.unClients} client${k.unClients === 1 ? '' : 's'}</span></div>
+      <div class="mcell"><span class="lbl">Unpaid</span><span class="num" style="color:var(--info)">${inr(k.pending)}</span><span class="mute text-[12px]">${k.pendingCount} invoice${k.pendingCount === 1 ? '' : 's'}${k.overdue ? ` · <span style="color:var(--danger)">${k.overdue} overdue</span>` : ''}</span></div>
+      <div class="mcell"><span class="lbl">Got this month</span><span class="num" style="color:var(--success)">${inr(k.settledMonth)}</span><button class="mute text-[12px] underline" data-act="nav" data-v="reports">Reports &amp; GST →</button></div>
+    </div>
+    ${groups.length ? `<div class="lbl mt-5 mb-2">Ready to invoice</div>${groups.slice(0, S.moneyAll ? 99 : 3).map(clientCard).join('')}${groups.length > 3 && !S.moneyAll ? `<button class="btn btn-ghost btn-sm w-full" data-act="moneyAll">All ${groups.length} clients →</button>` : ''}<div class="lbl mt-6 mb-2">Invoices &amp; quotations</div>` : '<div class="mt-4"></div>'}` : '';
+  return `${toInv}
     <div class="seg">${Object.entries({ invoice: 'Invoices', quote: 'Quotations', credit: 'Credit notes' }).map(([k, v]) => `<button class="${type === k ? 'on' : ''}" data-act="docType" data-v="${k}">${v}</button>`).join('')}</div>
-    ${type === 'invoice' ? `<div class="mt-3">${kpi('Waiting to be paid', inr(sum(open, (d) => d.totals.outstanding)), `${open.length} unpaid invoice${open.length === 1 ? '' : 's'}${open.filter((d) => docStatus(d) === 'overdue').length ? ` · <span style="color:var(--rose)">${open.filter((d) => docStatus(d) === 'overdue').length} overdue</span>` : ''} · next number <span class="num">${esc(nextNumber('invoice').number)}</span>`, 'var(--sky)', 'data-act="invFilter" data-v="open"')}</div>` : ''}
+    ${type === 'invoice' && false ? `<div class="mt-3">${kpi('Waiting to be paid', inr(sum(open, (d) => d.totals.outstanding)), `${open.length} unpaid invoice${open.length === 1 ? '' : 's'}${open.filter((d) => docStatus(d) === 'overdue').length ? ` · <span style="color:var(--rose)">${open.filter((d) => docStatus(d) === 'overdue').length} overdue</span>` : ''} · next number <span class="num">${esc(nextNumber('invoice').number)}</span>`, 'var(--sky)', 'data-act="invFilter" data-v="open"')}</div>` : ''}
     <div class="flex gap-2 mt-3"><button class="btn btn-amber flex-1" data-act="newDoc" data-v="${type}">+ New ${DOC_LABEL[type].toLowerCase()}</button><button class="btn" data-act="exportRegister">Export .xlsx</button></div>
     <div class="hscroll mt-3">${filters.map(([v, l]) => `<button class="chip ${flt === v ? 'on' : ''}" data-act="invFilter" data-v="${v}">${l}</button>`).join('')}</div>
     ${type === 'invoice' && list.some(canSwipePay) && !localStorage.getItem(LS_SWIPED) ? '<div class="text-[13px] mute mt-3 px-1">Tip: swipe an invoice left for Payment · Share · Remind · Delete, or right to record a payment.</div>' : ''}
@@ -5701,6 +5812,72 @@ VIEWS.invoices = function () {
 
 /* ---------- Reports tab ---------- */
 VIEWS.files = filesView;
+/* ---------- Log: one chat-style feed of everything, by date (work left, money right, invoices in the middle) ---------- */
+function dayLabel(iso) {
+  const t = todayISO(); if (iso === t) return 'Today';
+  const y = isoDate(addDays(fromISO(t), -1)); if (iso === y) return 'Yesterday';
+  const tm = isoDate(addDays(fromISO(t), 1)); if (iso === tm) return 'Tomorrow';
+  const d = fromISO(iso); return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+}
+function logItems() {
+  const out = [];
+  S.entries.forEach((e) => {
+    out.push({ k: 'work', d: e.date || todayISO(), t: e.createdAt || 0, e });
+    if (e.status === 'Settled' && !e.invoiceId && +e.amount > 0 && e.paidMode !== 'Advance' && (e.settledAt || '') !== '') out.push({ k: 'paidDirect', d: e.settledAt, t: (e.updatedAt || e.createdAt || 0) + 1, e });
+  });
+  allDocs().filter((d) => docStatus(d) !== 'draft').forEach((d) => {
+    out.push({ k: d.docType === 'quote' ? 'quote' : d.docType === 'credit' ? 'credit' : 'inv', d: d.date || '', t: d.createdAt || 0, doc: d });
+    if ((d.docType || 'invoice') === 'invoice') (d.payments || []).forEach((p, i) => out.push({ k: 'pay', d: p.date || d.date, t: (d.createdAt || 0) + 10 + i, doc: d, p }));
+  });
+  S.clients.forEach((c) => (c.creditLog || []).forEach((x) => { if (x.amount > 0) out.push({ k: 'advIn', d: x.date, t: 0, x, c }); }));
+  return out.filter((x) => x.d).sort((a, b) => a.d.localeCompare(b.d) || a.t - b.t);
+}
+function logBubble(it) {
+  const S2 = (...a) => esc(a.filter(Boolean).join(' ').toLowerCase());
+  if (it.k === 'work') {
+    const e = it.e; const cn = e.clientId ? clientName(e.clientId) : '';
+    const time = e.start && e.end ? `${e.start}–${e.end}` : '';
+    const hrsTxt = e.type === 'session' && e.hours ? hrs(e.hours) : e.type === 'expense' ? 'Reimbursement' : e.type === 'deal' ? 'Flat deal' : '';
+    const meta = [e.task || '', time, hrsTxt].filter(Boolean).join(' · ');
+    const row = `<button class="lb lb-w${hiddenWhy(e) ? ' row-out' : ''}${S.logFlash === e.id ? ' lflash' : ''}" data-act="editEntry" data-id="${e.id}" data-s="${S2(cn, e.project, e.task, e.description, ST_LABEL[e.status], inr(e.amount))}">
+      <span class="lb-top"><span class="lb-who">${cn ? esc(cn) : '<span class="mute">No client yet</span>'}${e.project ? ` <span class="mute">·</span> ${esc(e.project)}` : ''}</span><span class="num lb-amt">${+e.amount ? inr(e.amount) : ''}</span></span>
+      <span class="lb-sub"><span class="truncate">${esc(meta || entryTitle(e))}${e.description && e.type !== 'expense' ? ' · ' + esc(e.description) : e.type === 'expense' && e.description ? ' · ' + esc(e.description) : ''}</span>${pill(e.status)}</span>
+    </button>`;
+    return entrySwipe(e, row);
+  }
+  if (it.k === 'paidDirect') return `<button class="lb lb-m" data-act="editEntry" data-id="${it.e.id}" data-s="${S2(clientName(it.e.clientId), 'paid')}"><span class="lb-top"><span class="lb-who">${esc(clientName(it.e.clientId))} paid</span><span class="num lb-amt">+ ${inr(it.e.amount)}</span></span><span class="lb-sub">${esc(it.e.paidMode || 'Paid')} · no invoice · ${esc(entryTitle(it.e))}</span></button>`;
+  if (it.k === 'pay') return `<button class="lb lb-m" data-act="viewDocId" data-id="${it.doc.id}" data-s="${S2(it.doc.client?.name || clientName(it.doc.clientId), it.doc.number, 'paid')}"><span class="lb-top"><span class="lb-who">${esc(it.doc.client?.name || clientName(it.doc.clientId))} paid</span><span class="num lb-amt">+ ${inr(it.p.amount)}</span></span><span class="lb-sub">${esc(it.p.mode || 'Payment')} · ${esc(it.doc.number || 'invoice')}${it.p.note ? ' · ' + esc(it.p.note) : ''}</span></button>`;
+  if (it.k === 'advIn') return `<button class="lb lb-m" data-act="cThread" data-id="${it.c.id}" data-s="${S2(it.c.name, 'advance')}"><span class="lb-top"><span class="lb-who">${esc(it.c.name)} · advance</span><span class="num lb-amt">+ ${inr(it.x.amount)}</span></span><span class="lb-sub">${esc(it.x.note || 'Kept for their next work')}</span></button>`;
+  const d = it.doc; const kind = it.k === 'quote' ? 'Quotation' : it.k === 'credit' ? 'Credit note' : 'Invoice';
+  const due = it.k === 'inv' && canSwipePay(d) ? ` · <span class="num">${inr(d.totals.outstanding)}</span> due` : '';
+  return `<button class="lb lb-c" data-act="viewDocId" data-id="${d.id}" data-s="${S2(d.client?.name || clientName(d.clientId), d.number, kind)}">${kind} <b>${esc(d.number || '')}</b> · ${esc(d.client?.name || clientName(d.clientId))} · <span class="num">${inr(d.totals?.total || 0)}</span> ${docPill(d)}${due}</button>`;
+}
+VIEWS.log = function () {
+  const all = logItems(); const t = todayISO();
+  const past = all.filter((x) => x.d <= t), future = all.filter((x) => x.d > t && x.k === 'work');
+  const show = 120 + (S.logMore || 0); const cut = Math.max(0, past.length - show);
+  const k = kpis();
+  const strip = `<div class="lstrip">
+    <button class="lchip" data-act="nav" data-v="invoices"><span class="lbl">To invoice</span><span class="num">${inr(k.unAmt)}</span></button>
+    <button class="lchip" data-act="nav" data-v="invoices"><span class="lbl">Unpaid</span><span class="num">${inr(k.pending)}</span></button>
+    <button class="lchip" data-act="nav" data-v="reports"><span class="lbl">Got this month</span><span class="num" style="color:var(--success)">${inr(k.settledMonth)}</span></button>
+  </div>`;
+  if (!all.length) return strip + `<div class="card p-5 mt-3">
+      <div class="font-semibold text-[16px] mb-1">Just type what you did.</div>
+      <div class="mute text-[14px] leading-relaxed mb-3">One line per session, like a chat. Date, client, project and time — in any order, in any language. It appears here, sorted by date.</div>
+      <div class="space-y-1.5 num text-[13px]">${['Asha Monsoon EP mixing 3h', 'Yesterday Neel Studio vocals 10 to 2', 'Kabir 4h recording ₹5000 paid by UPI', 'Got 10000 from Asha', '24 Dec live sound Blue Room 6pm to 11pm'].map((x) => `<button class="block w-full text-left well px-3 py-2" data-act="fillQuick" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      ${S.entries.length + S.clients.length === 0 ? '<button class="btn btn-sm mt-4" data-act="nav" data-v="settings">Or load demo data in Settings →</button>' : ''}
+    </div>`;
+  let lastD = ''; let html = '';
+  past.slice(cut).forEach((it) => { if (it.d !== lastD) { html += `<div class="ldate"><span>${esc(dayLabel(it.d))}</span></div>`; lastD = it.d; } html += logBubble(it); });
+  if (!past.some((x) => x.d === t)) html += `<div class="ldate"><span>Today</span></div><div class="mute text-[13px] text-center py-1">Nothing logged today yet — type below.</div>`;
+  const fut = future.length ? `<div class="ldate up"><span>Coming up</span></div>${future.slice(0, 12).map((it) => `<div class="lfut"><span class="mini">${esc(dayLabel(it.d))}</span>${logBubble(it)}</div>`).join('')}${future.length > 12 ? `<button class="btn btn-ghost btn-sm w-full" data-act="fStatusGo" data-v="Booked">All ${future.length} bookings →</button>` : ''}` : '';
+  return `${strip}
+    <div class="lsearch"><input class="inp" data-search="log" placeholder="Search the log — client, project, invoice no." value="${esc(S.q.log || '')}"></div>
+    <div class="lfeed">${cut ? `<button class="btn btn-ghost btn-sm w-full" data-act="logMore">Show earlier (${cut})</button>` : ''}${html}${fut}<div data-nomatch class="hidden mute text-center py-6">Nothing matches.</div></div>
+    <div class="text-[12px] mute text-center mt-3">Tap anything to open it · swipe work left for Paid · Invoice · Delete</div>`;
+};
+
 const TI = {
   money: '<path d="M6 4h12M6 9h12M14.5 20 8 13h2.5a4 4 0 000-8"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', check: '<path d="M4 12.5l5 5L20 6.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
@@ -6332,7 +6509,7 @@ async function loadDemo() {
   if (hasData && !(await confirmSheet('You already have data', `There are ${S.entries.length} entries here${S.mode === 'cloud' ? ' in Firestore' : ''}. Demo data would be mixed in (tagged, removable via “Remove demo data”). Add anyway?`, 'Add demo data'))) return;
   const demo = buildDemo();
   commit([...demo.clients.map((obj) => ({ col: 'clients', obj })), ...demo.entries.map((obj) => ({ col: 'entries', obj })), ...demo.invoices.map((obj) => ({ col: 'invoices', obj }))]);
-  toast('Demo data loaded.'); go('dash');
+  toast('Demo data loaded.'); go('log');
 }
 async function removeDemo() {
   if (!(await confirmSheet('Remove demo data?', 'Deletes every demo-tagged entry and invoice, and demo clients that have no real entries.', 'Remove', true))) return;
@@ -6401,6 +6578,9 @@ const ACTIONS = {
   resendVerify: () => resendVerify(),
   deleteAccount: () => deleteAccount(),
   more: () => openMore(),
+  ledSort: (d) => { S.filters.sort = d.v; render(true); },
+  logMore: () => { S.logMore = (S.logMore || 0) + 150; S.logKeep = true; render(true); },
+  moneyAll: () => { S.moneyAll = true; render(true); },
   newEntry: () => openEntryModal(),
   editEntry: (d) => { swClose(); const e = S.entries.find((x) => x.id === d.id); if (e) openEntryModal(e); },
   docPayQ: (d) => { swClose(); const x = allDocs('invoice').find((y) => y.id === d.id); if (x) { localStorage.setItem(LS_SWIPED, '1'); openPayment(x); } },
@@ -6576,7 +6756,7 @@ function saveProfiles(list) {
 }
 function switchProfile(pid, quiet) {
   if (pid === S.profile) return;
-  S.profile = pid; localStorage.setItem(LS_ACTIVE, pid); onboardShown = true; S.view = 'dash'; S.anim = 'tab'; if (location.hash && location.hash !== '#dash') history.replaceState(history.state, '', '#dash');
+  S.profile = pid; localStorage.setItem(LS_ACTIVE, pid); onboardShown = true; S.view = 'log'; S.anim = 'tab'; if (location.hash && location.hash !== '#dash') history.replaceState(history.state, '', '#dash');
   S.filters = { client: '', status: '', type: '', from: '', to: '', range: 'all' }; S.docType = 'invoice'; S.invFilter = 'all';
   $('#sheets').innerHTML = ''; document.body.classList.remove('noscroll');
   if (S.mode === 'cloud') startCloud(S.user); else startLocal();
