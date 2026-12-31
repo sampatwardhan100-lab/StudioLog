@@ -63,6 +63,9 @@ service cloud.firestore {
       // anyone opening the link may only stamp when it was seen (nothing else can change)
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenAt', 'seenCount'])
         && request.resource.data.seenAt is int && request.resource.data.seenCount is int;
+      // ...or accept a quotation: only the signoffs field, one small map entry per quotation
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['signoffs'])
+        && request.resource.data.signoffs is map && request.resource.data.signoffs.size() <= 40;
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
   }

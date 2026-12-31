@@ -559,7 +559,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.30.0';
+const APP_VERSION = '2.31.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -2042,6 +2042,10 @@ function portalData(cid) {
     invoices: invs.map((d) => ({ no: d.number, date: d.date, dueDate: d.dueDate || '', total: d.totals.total, out: d.totals.outstanding, late: d.dueDate && d.dueDate < today ? Math.round((fromISO(today) - fromISO(d.dueDate)) / 864e5) : 0 })),
     work: un.slice(0, 60).map((e) => ({ date: e.date, what: entryTitle(e), hrs: e.type === 'session' ? +e.hours || 0 : 0, amt: +e.amount || 0 })), more: Math.max(0, un.length - 60),
     paid: paid.map((d) => ({ no: d.number, date: d.date, total: d.totals.total })),
+    quotes: allDocs('quote').filter((d) => d.clientId === cid && ['sent', 'accepted', 'converted'].includes(docStatus(d))).sort((a, x) => (x.date || '').localeCompare(a.date || '')).slice(0, 8).map((d) => { const r = rawDoc(d.id) || {};
+      return { id: qKey(d.id), no: d.number, date: d.date, valid: d.dueDate || '', st: docStatus(d), total: d.totals.total, project: d.projectName || '', notes: String(d.notes || '').slice(0, 600),
+        lines: (d.lines || []).slice(0, 40).map((l) => ({ d: l.desc || l.title || l.name || '', q: +l.qty || 0, u: l.unit || '', r: +l.rate || 0, a: (l.kind === 'discount' ? -1 : 1) * Math.abs(l.amount != null ? +l.amount : round2((+l.qty || 0) * (+l.rate || 0))) })),
+        accepted: r.accepted ? { name: r.accepted.name, at: r.accepted.at } : null, resetAt: +r.resetAt || 0 }; }),
     songs: allProjectKeys().filter((g) => g.key.split('::')[0] === cid && songsOf(g.key).length).map((g) => { const open = projectPaidUp(g.key);
       return { project: projectStats(g.key).name, paid: open, songs: songsOf(g.key).map((x) => ({ name: x.name, stage: x.stage, rev: x.rev || 0, incl: revIncl(g.key), link: x.stage === 'Delivered' && x.link && open ? x.link : '', locked: x.stage === 'Delivered' && !!x.link && !open })) }; }) };
 }
@@ -2781,13 +2785,23 @@ function remindPlan(d) {
   return { log, step, last, next, due: todayISO() >= next };
 }
 const SEEN = { at: {}, t: 0, busy: false };
+const qKey = (id) => 'q' + String(id).replace(/[^A-Za-z0-9]/g, '');
+/* a client accepted a quotation on their link → mark it Accepted here, once per signature */
+function applySignoffs(cid, signs) {
+  if (!signs || viewOnly()) return; const ops = []; const done = [];
+  allDocs('quote').filter((d) => d.clientId === cid).forEach((d) => { const g = signs[qKey(d.id)]; const r = rawDoc(d.id); if (!g || !r || !(+g.at > (+r.signAt || 0))) return;
+    const st = docStatus(d); ops.push({ col: 'invoices', obj: { ...r, signAt: +g.at, accepted: { name: String(g.name || '').slice(0, 80), at: +g.at, sig: String(g.sig || '').slice(0, 9000), via: 'link', total: +g.total || d.totals.total }, status: ['converted', 'cancelled'].includes(st) ? r.status : 'accepted' } }); done.push(d); });
+  if (!ops.length) return; commit(ops);
+  done.forEach((d) => toast(`<b>${esc(d.client.name)}</b> accepted quotation <b class="num">${esc(d.number)}</b> (${inr(d.totals.total)}).`, { timeout: 9000, actions: [{ label: 'Open', fn: () => openDocView(d.id) }] }));
+}
 async function loadSeen() {
   if (S.mode !== 'cloud' || SEEN.busy || Date.now() - SEEN.t < 10 * 60 * 1000) return; SEEN.busy = true;
   try {
-    const cs = S.clients.filter((c) => c.portal); await Promise.all(cs.map(async (c) => { try { const r = await fb.F.getDoc(fb.F.doc(fb.db, 'portal', c.portal)); const x = r.exists() ? r.data() : null; SEEN.at[c.id] = x?.seenAt ? { at: +x.seenAt, n: +x.seenCount || 1 } : null; } catch {} }));
+    const cs = S.clients.filter((c) => c.portal); await Promise.all(cs.map(async (c) => { try { const r = await fb.F.getDoc(fb.F.doc(fb.db, 'portal', c.portal)); const x = r.exists() ? r.data() : null; SEEN.at[c.id] = x?.seenAt ? { at: +x.seenAt, n: +x.seenCount || 1 } : null; if (x?.signoffs) applySignoffs(c.id, x.signoffs); } catch {} }));
     SEEN.t = Date.now(); scheduleRender();
   } finally { SEEN.busy = false; }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSeen(); }); setTimeout(() => loadSeen(), 6000); setTimeout(() => loadSeen(), 30000);
 function seenTxt(cid) { const x = SEEN.at[cid]; if (!x) return ''; const m = Math.round((Date.now() - x.at) / 60000); return `seen ${m < 60 ? `${Math.max(1, m)} min` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`} ago`; }
 function remindersDue() { return allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5 && remindPlan(d).due).length; }
 function followUps() {
@@ -5753,6 +5767,9 @@ function openDocView(id) {
         ${type === 'invoice' && (doc.payments || []).length ? '<button class="btn btn-sm" data-x="unpay">Mark unpaid</button>' : ''}
         <button class="btn btn-sm btn-danger" data-x="delete">Delete</button>
       </div></details>`; })()}
+    ${type === 'quote' ? (() => { const r = rawDoc(doc.id) || {}; const a = r.accepted; const c = client(doc.clientId);
+      return a ? `<div class="well px-3 py-2 mt-3 text-[13.5px]" style="color:var(--success)">✓ Accepted by <b>${esc(a.name)}</b> on ${fmtDate(isoDate(new Date(a.at)), true)}${a.via === 'link' ? ' · on the client link' : ''}${a.total != null && Math.abs(+a.total - t.total) > 0.5 ? `<div style="color:var(--warning)">The total changed after they accepted (${inr(a.total)} → ${inr(t.total)}). Send it again for a fresh sign-off.</div><button class="btn btn-sm mt-2" data-x="resign">Ask to accept again</button>` : ''}${a.sig ? `<div style="color:var(--ink)"><svg viewBox="0 0 300 100" style="height:56px;max-width:100%"><path d="${esc(a.sig)}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` : ''}</div>`
+        : !['converted', 'cancelled', 'declined'].includes(st) && c ? `<button class="btn w-full mt-3" data-x="signoff">${c.portal ? 'Send for sign-off' : 'Get it signed online'}</button><div class="text-[12px] mute mt-1">The client opens their link, reads the quotation and taps Accept with their name and signature. It turns Accepted here by itself.</div>` : ''; })() : ''}
     ${type === 'quote' && !['converted', 'cancelled'].includes(st) ? `<div class="seg mt-3">${['draft', 'sent', 'accepted', 'declined'].map((s) => `<button class="${st === s ? 'on' : ''}" data-qs="${s}">${STATUS_LABEL[s]}</button>`).join('')}</div>` : ''}
     ${type === 'invoice' && (doc.payments.length || credits.length) ? `<div class="lbl mt-4 mb-2">Payments & credits</div><div class="card overflow-hidden">
       ${doc.payments.map((p) => `<div class="row"><span class="flex-1"><span class="block text-[13.5px] font-semibold">${inr(p.amount)} · ${esc(p.mode)}</span><span class="block text-[12px] mute">${fmtDate(p.date, true)}${p.ref ? ' · ' + esc(p.ref) : ''}</span></span><button class="btn btn-sm btn-danger" data-delpay="${p.id}">Remove</button></div>`).join('')}
@@ -5790,6 +5807,13 @@ function openDocView(id) {
     if (b.dataset.delpay) { if (!(await confirmSheet('Remove payment?', 'Its amount goes back to outstanding.', 'Remove', true))) return; const nd = clean(cur); nd.payments = nd.payments.filter((p) => p.id !== b.dataset.delpay); saveDocRaw(nd); closeSheet(w); openDocView(id); }
     if (b.dataset.opencn) { closeSheet(w); openDocView(b.dataset.opencn); }
     if (x === 'more') openDocMore(cur, w);
+    if (x === 'resign') { const r0 = rawDoc(cur.id); commit([{ col: 'invoices', obj: { ...r0, accepted: null, status: 'sent', resetAt: Date.now() } }]); closeSheet(w); openDocView(cur.id); toast('Back to Sent — use Send for sign-off to share it again.', { kind: 'info' }); return; }
+    if (x === 'signoff') { const c = client(cur.clientId); if (S.mode !== 'cloud') return toast('Sign in to send quotations for sign-off.', { kind: 'warn' });
+      const r0 = rawDoc(cur.id); const ops = []; let cc = c; if (!c.portal) { cc = { ...c, portal: newToken() }; ops.push({ col: 'clients', obj: cc }); }
+      if (docStatus(cur) === 'draft') ops.push({ col: 'invoices', obj: { ...r0, status: 'sent' } }); if (ops.length) commit(ops);
+      if (!(await publishPortal(cc.id))) return; SEEN.t = 0;
+      const b0 = S.settings.business || {}; const tx = `Hi ${cc.name.split(' ')[0]}, here's quotation ${cur.number} for ${inr(cur.totals.total)}${cur.projectName ? ` (${cur.projectName})` : ''}. You can read it and accept it here:\n${portalUrl(cc.portal)}\n\n— ${b0.owner || b0.name || ''}`.trim();
+      closeSheet(w); window.open(waLink({ client: cc, clientId: cc.id }, tx), '_blank'); toast('Sent. You’ll see it turn Accepted when they sign.', { timeout: 5000 }); return; }
     if (x === 'delete') await deleteDocFull(cur, [w]);
   });
 }
@@ -7244,7 +7268,7 @@ async function boot() {
   fb.A.onAuthStateChanged(fb.auth, (user) => { if (user) startCloud(user); else showAuth(); });
 }
 // test hook, local development only
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { packInfo, parseCost, costTotals, receivedIn, bookingData, openHourPack, openCosts, openBooking, exportJSON, remindPlan, reminderText, songsOf, projectPaidUp, allProjectKeys, financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { applySignoffs, qKey, newDocDraft, saveDocRaw, rawDoc, packInfo, parseCost, costTotals, receivedIn, bookingData, openHourPack, openCosts, openBooking, exportJSON, remindPlan, reminderText, songsOf, projectPaidUp, allProjectKeys, financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
 startTranslate();
 boot();
 </script>
