@@ -558,7 +558,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.28.3';
+const APP_VERSION = '2.29.0';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1660,6 +1660,68 @@ function openProjects() {
   draw();
 }
 
+/* ---------- songs in a project: stage, revisions, delivery (files unlock on the client link once paid) ---------- */
+const SONG_STAGES = ['Recording', 'Editing', 'Mixing', 'Revisions', 'Approved', 'Mastered', 'Delivered'];
+const songsOf = (key) => projCfg(key)?.songs || [];
+function putProject(key, fn) { putSettings((st) => { const p = { ...((st.projects || {})[key] || {}) }; fn(p); st.projects = { ...(st.projects || {}), [key]: p }; }); }
+const revIncl = (key) => { const v = projCfg(key)?.revIncl; return v == null || v === '' ? (S.settings.revIncl ?? 3) : +v; };
+const revFee = (key) => { const v = projCfg(key)?.revFee; return v == null || v === '' ? +(S.settings.revFee || 0) : +v; };
+function projectPaidUp(key) { return !projectEntries(key).some((e) => counts(e) && ['Unbilled', 'Invoiced'].includes(e.status) && +e.amount > 0); }
+function songsBox(key) {
+  const songs = songsOf(key); const incl = revIncl(key); const fee = revFee(key); const paid = projectPaidUp(key);
+  const extra = (s) => Math.max(0, (s.rev || 0) - incl - (s.revBilled || 0));
+  const unbilledExtra = sum(songs, extra);
+  return `<div class="lbl mt-5 mb-2 flex justify-between"><span>Songs · ${songs.length}</span><span class="mute font-normal" style="text-transform:none">${incl} revision${incl === 1 ? '' : 's'} included${fee ? ` · then ${inr(fee)} each` : ''}</span></div>
+    ${songs.length ? `<div class="card overflow-hidden">${songs.map((s) => `<div class="row" style="gap:8px;align-items:center;min-height:56px" data-song="${s.id}">
+      <span class="flex-1 min-w-0"><span class="block font-semibold truncate">${esc(s.name)}</span>
+        <span class="block text-[12px] mute">Rev <b class="num">${s.rev || 0}</b>/${incl}${extra(s) ? ` · <span style="color:var(--warning)">${extra(s)} extra</span>` : ''}${s.link ? ` · ${s.stage === 'Delivered' ? (paid ? 'files on client link' : '🔒 files unlock after payment') : 'files linked'}` : ''}</span></span>
+      <select class="inp" data-sg="stage" style="width:auto;height:36px;padding:0 28px 0 10px;font-size:13px">${SONG_STAGES.map((x) => `<option ${s.stage === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <button class="btn btn-sm" data-sg="rev" aria-label="Add a revision to ${esc(s.name)}">+ Rev</button>
+      <button class="btn btn-sm btn-ghost" data-sg="more" aria-label="More for ${esc(s.name)}">⋯</button></div>`).join('')}</div>` : '<div class="text-[13px] mute mb-1">Add the songs or episodes in this project to track their stage and revisions.</div>'}
+    <div class="flex gap-2 mt-2"><input class="inp" id="sgNew" placeholder="Song name, e.g. Monsoon (title track)" style="height:42px"><button class="btn" data-sg="add">Add</button></div>
+    ${unbilledExtra && fee ? `<button class="btn btn-amber w-full mt-2" data-sg="billrev">Bill ${unbilledExtra} extra revision${unbilledExtra === 1 ? '' : 's'} · ${inr(unbilledExtra * fee)}</button>` : ''}
+    <button class="btn btn-ghost btn-sm w-full mt-1" data-sg="revset">Revisions included &amp; price…</button>`;
+}
+async function songAction(key, act, sid, w, redraw) {
+  const songs = songsOf(key).map((x) => ({ ...x })); const s = songs.find((x) => x.id === sid); const st = projectStats(key);
+  const save = (msg) => { putProject(key, (p) => { p.songs = songs; if (!p.name) p.name = st.name; }); redraw(); if (msg) toast(msg, { timeout: 3500 }); };
+  if (act === 'add') { const n = $('#sgNew', w).value.trim(); if (!n) return toast('Type the song name first.', { kind: 'warn' }); songs.push({ id: newId(), name: n, stage: 'Recording', rev: 0, at: Date.now() }); return save(); }
+  if (act === 'rev' && s) {
+    s.rev = (s.rev || 0) + 1; if (s.stage !== 'Revisions' && SONG_STAGES.indexOf(s.stage) < 3) s.stage = 'Revisions';
+    const incl = revIncl(key); const over = s.rev - incl;
+    return save(over > 0 ? `${esc(s.name)}: revision ${s.rev} — ${over} beyond the ${incl} included${revFee(key) ? `. Bill it from this project.` : '.'}` : `${esc(s.name)}: revision ${s.rev} of ${incl}`);
+  }
+  if (act === 'stage' && s) {
+    const v = w.querySelector(`[data-song="${sid}"] [data-sg=stage]`).value;
+    if (v === 'Delivered' && !s.link) { const l = prompt(`Link to the final files for “${s.name}” (Google Drive, WeTransfer, Dropbox…). Leave empty if you sent them another way.`, ''); if (l === null) return redraw(); if (l.trim()) s.link = /^https?:\/\//i.test(l.trim()) ? l.trim() : 'https://' + l.trim(); }
+    s.stage = v; s.at = Date.now();
+    const paid = projectPaidUp(key);
+    return save(v === 'Delivered' ? (s.link ? (paid ? `Delivered — ${esc(s.name)} is on the client’s link.` : `Marked delivered. The download shows on the client link once ${esc(st.name)} is paid.`) : 'Marked delivered.') : '');
+  }
+  if (act === 'more' && s) {
+    const ch = await choiceSheet(s.name, [['rename', 'Rename'], ['link', s.link ? 'Change files link' : 'Add files link'], ['revdown', 'Remove a revision'], ...(s.link ? [['open', 'Open files link']] : []), ['del', 'Delete song']]);
+    if (ch === 'rename') { const n = prompt('Song name', s.name); if (n && n.trim()) { s.name = n.trim(); save(); } }
+    if (ch === 'link') { const l = prompt('Link to the files (Drive, WeTransfer, Dropbox…)', s.link || ''); if (l !== null) { s.link = l.trim() ? (/^https?:\/\//i.test(l.trim()) ? l.trim() : 'https://' + l.trim()) : ''; save(s.link ? 'Link saved. Clients see it after paying.' : 'Link removed.'); } }
+    if (ch === 'revdown') { s.rev = Math.max(0, (s.rev || 0) - 1); save(); }
+    if (ch === 'open') window.open(s.link, '_blank', 'noopener');
+    if (ch === 'del') { const i = songs.indexOf(s); songs.splice(i, 1); save(`Deleted ${esc(s.name)}.`); }
+    return;
+  }
+  if (act === 'billrev') {
+    const incl = revIncl(key), fee = revFee(key); const items = songs.map((x) => [x, Math.max(0, (x.rev || 0) - incl - (x.revBilled || 0))]).filter(([, n]) => n > 0);
+    const n = sum(items, ([, k]) => k); if (!n || !fee) return;
+    const e = { id: newId(), type: 'flat', date: todayISO(), clientId: st.clientId, status: 'Unbilled', invoiceId: null, settledAt: null, project: st.name, task: '', hours: 0, rate: 0, amount: round2(n * fee),
+      description: `Extra revisions — ${items.map(([x, k]) => `${x.name} ×${k}`).join(', ')}`, createdAt: Date.now() };
+    items.forEach(([x, k]) => { x.revBilled = (x.revBilled || 0) + k; });
+    commit([{ col: 'entries', obj: e }]); save(`Added <b class="num">${inr(e.amount)}</b> for ${n} extra revision${n === 1 ? '' : 's'} — ready to invoice.`);
+    return;
+  }
+  if (act === 'revset') {
+    const a = prompt('Revisions included per song (for this project)', String(revIncl(key))); if (a === null) return; const b = prompt('Price for each extra revision ₹ (0 = free)', String(revFee(key) || 0)); if (b === null) return;
+    putProject(key, (p) => { p.revIncl = Math.max(0, Math.round(toNum(a))); p.revFee = Math.max(0, toNum(b)); }); redraw();
+  }
+}
+
 /* ---------- one project ---------- */
 function openProject(key) {
   const w = openSheet(`<div id="pjBody"></div>`);
@@ -1684,6 +1746,7 @@ function openProject(key) {
         ${m === 'deal' ? stat('Deal', inr(st.deal), st.hours ? `≈ ${inr(eff)}/hr so far` : '') + stat('Left to bill', inr(left), st.dealBilled ? `${inr(st.dealBilled)} billed` : '') : stat('Unbilled', inr(st.unbilled)) + stat('Billed', inr(st.billed))}
       </div>
       ${m === 'deal' && st.hours && st.value ? `<div class="text-[12.5px] mt-2 ${st.value > st.deal ? '' : 'mute'}" style="${st.value > st.deal ? 'color:var(--amber)' : ''}">${st.value > st.deal ? `Hours at your rates are worth ${inr(st.value - st.deal)} more than the deal.` : `The deal is ${inr(st.deal - st.value)} more than the hours at your rates.`}</div>` : ''}
+      ${songsBox(key)}
       ${st.by.length ? `<div class="lbl mt-4 mb-2">By service</div><div class="card overflow-hidden">${st.by.map((g) => `<div class="row" style="min-height:44px"><span class="flex-1">${esc(g.label)}</span><span class="num text-[13px] mute">${g.unit === 'hr' ? hrs(g.h) : `${g.q} ${UNIT_SHORT[g.unit]}${g.q === 1 ? '' : 's'}`}</span><span class="num font-semibold w-24 text-right">${inr(g.v)}</span></div>`).join('')}</div>` : ''}
       <div class="lbl mt-4 mb-2">Rates for this project</div>
       ${prates.length ? `<div class="card overflow-hidden">${prates.map(([k, r]) => `<div class="row" style="min-height:48px;gap:8px"><span class="flex-1">${esc(r.service || 'All services')}</span><button class="btn btn-sm num" data-act="rateEdit" data-k="${esc(k)}">${inr(r.rate)}</button><button class="btn btn-sm px-0" style="width:40px" data-act="rateDel" data-k="${esc(k)}" aria-label="Remove">✕</button></div>`).join('')}</div>` : '<div class="text-[12.5px] mute">Uses the rate card. Set a special rate for this project below — it’s kept until you change it.</div>'}
@@ -1697,7 +1760,10 @@ function openProject(key) {
       </div>`;
   };
   const st0 = () => projectStats(key);
+  body.addEventListener('change', (e) => { const sg = e.target.closest('[data-sg=stage]'); if (sg) songAction(key, 'stage', sg.closest('[data-song]').dataset.song, w, draw); });
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'sgNew') { e.preventDefault(); songAction(key, 'add', null, w, draw); } });
   body.addEventListener('click', async (e) => {
+    const sgb = e.target.closest('button[data-sg]'); if (sgb) { songAction(key, sgb.dataset.sg, sgb.closest('[data-song]')?.dataset.song, w, draw); return; }
     const mb = e.target.closest('[data-m]');
     if (mb) {
       const m = mb.dataset.m; const st = st0(); const cfg = projCfg(key) || {}; if ((cfg.mode || 'hourly') === m) return;
@@ -1831,11 +1897,13 @@ function portalData(cid) {
     biz: { name: b.name || '', owner: b.owner || '', phone: b.phone || '', email: b.email || '', payment: b.payment || '', upi: upiOk(upiId()) ? upiId() : '' },
     invoices: invs.map((d) => ({ no: d.number, date: d.date, dueDate: d.dueDate || '', total: d.totals.total, out: d.totals.outstanding, late: d.dueDate && d.dueDate < today ? Math.round((fromISO(today) - fromISO(d.dueDate)) / 864e5) : 0 })),
     work: un.slice(0, 60).map((e) => ({ date: e.date, what: entryTitle(e), hrs: e.type === 'session' ? +e.hours || 0 : 0, amt: +e.amount || 0 })), more: Math.max(0, un.length - 60),
-    paid: paid.map((d) => ({ no: d.number, date: d.date, total: d.totals.total })) };
+    paid: paid.map((d) => ({ no: d.number, date: d.date, total: d.totals.total })),
+    songs: allProjectKeys().filter((g) => g.key.split('::')[0] === cid && songsOf(g.key).length).map((g) => { const open = projectPaidUp(g.key);
+      return { project: projectStats(g.key).name, paid: open, songs: songsOf(g.key).map((x) => ({ name: x.name, stage: x.stage, rev: x.rev || 0, incl: revIncl(g.key), link: x.stage === 'Delivered' && x.link && open ? x.link : '', locked: x.stage === 'Delivered' && !!x.link && !open })) }; }) };
 }
 async function publishPortal(cid, quiet) {
   const c = client(cid); if (!c?.portal || S.mode !== 'cloud' || viewOnly()) return false;
-  try { await fb.F.setDoc(fb.F.doc(fb.db, 'portal', c.portal), { ownerUid: S.uid, data: JSON.stringify(portalData(cid)), updatedAt: Date.now() }); return true; }
+  try { await fb.F.setDoc(fb.F.doc(fb.db, 'portal', c.portal), { ownerUid: S.uid, data: JSON.stringify(portalData(cid)), updatedAt: Date.now() }, { merge: true }); return true; }
   catch (e) { if (!quiet) toast(e.code === 'permission-denied' ? 'Client links aren’t switched on yet — publish the new Firestore rules (see the README).' : 'Couldn’t update the client link: ' + esc(e.code || e.message), { kind: 'err', timeout: 8000 }); return false; }
 }
 let portalQ = new Set(), portalT = 0;
@@ -1871,7 +1939,7 @@ function openStatement(cid) {
     const c = client(cid); const redraw = () => { $('#pBox', w).innerHTML = portalBox(client(cid)); };
     if (x === 'plink') { const tok = newToken(); commit([{ col: 'clients', obj: { ...c, portal: tok } }]); if (await publishPortal(cid)) { redraw(); toast('Client link ready — send it to them.', { timeout: 2500 }); } else { commit([{ col: 'clients', obj: { ...client(cid), portal: null } }]); redraw(); } }
     if (x === 'pcopy') toast((await copyText(portalUrl(c.portal))) ? 'Link copied.' : 'Couldn’t copy.', { timeout: 1500 });
-    if (x === 'popen') window.open(portalUrl(c.portal), '_blank');
+    if (x === 'popen') window.open(portalUrl(c.portal) + '-me', '_blank');
     if (x === 'pwa') window.open(waLink({ client: c, clientId: c.id }, `Hi ${c.name}, here’s your account with ${(S.settings.business || {}).name || 'me'} — what’s due and how to pay:\n${portalUrl(c.portal)}`), '_blank');
     if (x === 'poff' && (await confirmSheet('Turn off the client link?', 'The page stops working straight away. You can make a new link later (with a different address).', 'Turn off', true))) { fb.F.deleteDoc(fb.F.doc(fb.db, 'portal', c.portal)).catch(() => {}); commit([{ col: 'clients', obj: { ...c, portal: null } }]); redraw(); }
   });
@@ -2559,7 +2627,26 @@ async function deleteAccount() {
 const daysSince = (iso) => (iso ? Math.round((fromISO(todayISO()) - fromISO(iso)) / 864e5) : 0);
 const agoTxt = (n) => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`);
 /* unpaid invoices, oldest first — includes kept-apart packages, because money owed is money owed */
+/* ---------- follow-ups: a reminder ladder (on the due date, +7 days, +14 days) and “Seen” from the client link ---------- */
+const REMIND_AT = [0, 7, 14];
+function remindPlan(d) {
+  const raw = rawDoc(d.id) || {}; const log = raw.remindLog || (raw.remindedAt ? [raw.remindedAt] : []);
+  const step = Math.min(log.length + 1, 3); const base = d.dueDate || d.date || todayISO(); const last = log[log.length - 1] || '';
+  let next = isoDate(addDays(fromISO(base), REMIND_AT[step - 1])); if (last) { const gap = isoDate(addDays(fromISO(last), log.length >= 3 ? 7 : 3)); if (gap > next) next = gap; }
+  return { log, step, last, next, due: todayISO() >= next };
+}
+const SEEN = { at: {}, t: 0, busy: false };
+async function loadSeen() {
+  if (S.mode !== 'cloud' || SEEN.busy || Date.now() - SEEN.t < 10 * 60 * 1000) return; SEEN.busy = true;
+  try {
+    const cs = S.clients.filter((c) => c.portal); await Promise.all(cs.map(async (c) => { try { const r = await fb.F.getDoc(fb.F.doc(fb.db, 'portal', c.portal)); const x = r.exists() ? r.data() : null; SEEN.at[c.id] = x?.seenAt ? { at: +x.seenAt, n: +x.seenCount || 1 } : null; } catch {} }));
+    SEEN.t = Date.now(); scheduleRender();
+  } finally { SEEN.busy = false; }
+}
+function seenTxt(cid) { const x = SEEN.at[cid]; if (!x) return ''; const m = Math.round((Date.now() - x.at) / 60000); return `seen ${m < 60 ? `${Math.max(1, m)} min` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`} ago`; }
+function remindersDue() { return allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5 && remindPlan(d).due).length; }
 function followUps() {
+  loadSeen();
   const docs = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5)
     .sort((a, b) => (a.dueDate || a.date || '').localeCompare(b.dueDate || b.date || ''));
   const drafts = allDocs('invoice').filter((d) => d.status === 'draft' && rawDoc(d.id)?.retainer);
@@ -2569,9 +2656,9 @@ function followUps() {
     return `<div class="row" style="gap:10px">
       <button class="flex-1 min-w-0 text-left" data-act="openInvoice" data-id="${d.id}" style="min-height:44px">
         <span class="flex items-baseline justify-between gap-2"><span class="font-semibold truncate">${esc(d.client.name)}</span><span class="num font-semibold flex-none">${inr(d.totals.outstanding)}</span></span>
-        <span class="block text-[12px] mute truncate mt-0.5"><span class="num">${esc(d.number)}</span> · <span style="color:${late > 30 ? 'var(--danger)' : late > 0 ? 'var(--warning)' : 'inherit'}">${d.dueDate && late > 0 ? `${late} days overdue` : `sent ${agoTxt(daysSince(d.date))}`}</span>${r ? ` · reminded ${agoTxt(daysSince(r))}` : ''}</span>
+        <span class="block text-[12px] mute mt-0.5 leading-snug"><span class="num">${esc(d.number)}</span> · <span style="color:${late > 30 ? 'var(--danger)' : late > 0 ? 'var(--warning)' : 'inherit'}">${d.dueDate && late > 0 ? `${late} days overdue` : `sent ${agoTxt(daysSince(d.date))}`}</span>${(() => { const pl = remindPlan(d); return pl.due ? ` · <b style="color:var(--accent-ink)">${pl.step === 3 && pl.log.length >= 3 ? 'remind again' : ['1st', '2nd', 'final'][pl.step - 1] + ' reminder due'}</b>` : pl.last ? ` · reminded ${agoTxt(daysSince(pl.last))}, next ${fmtDate(pl.next)}` : ` · reminder on ${fmtDate(pl.next)}`; })()}${seenTxt(d.clientId) ? ` · <span style="color:var(--success)">👁 ${seenTxt(d.clientId)}</span>` : ''}</span>
       </button>
-      <button class="btn btn-sm" data-act="remindDoc" data-id="${d.id}" aria-label="Send ${esc(d.client.name)} a reminder on WhatsApp">Remind</button>
+      <button class="btn btn-sm${remindPlan(d).due ? ' btn-amber' : ''}" data-act="remindDoc" data-id="${d.id}" aria-label="Send ${esc(d.client.name)} a reminder on WhatsApp">Remind</button>
     </div>`;
   };
   return `
@@ -2581,8 +2668,9 @@ function followUps() {
 }
 function remindNow(id) {
   const d = allDocs('invoice').find((x) => x.id === id); if (!d) return;
-  window.open(waLink(d, reminderText(d)), '_blank');
-  const r = rawDoc(id); if (r) commit([{ col: 'invoices', obj: { ...r, remindedAt: todayISO() } }]);
+  const pl = remindPlan(d);
+  window.open(waLink(d, reminderText(d, pl.step)), '_blank');
+  const r = rawDoc(id); if (r) commit([{ col: 'invoices', obj: { ...r, remindedAt: todayISO(), remindLog: [...pl.log, todayISO()] } }]);
   toast(`Reminder opened in WhatsApp for <b>${esc(d.client.name)}</b>.`, { timeout: 4000 });
 }
 
@@ -3915,6 +4003,15 @@ function confirmSheet(title, body, okLabel, danger) {
     w.querySelector('[data-yes]').onclick = () => { res(true); closeSheet(w); };
     w.querySelector('[data-no]').onclick = () => { res(false); closeSheet(w); };
     w.addEventListener('sheetclose', () => res(false));
+  });
+}
+
+// a short list of choices; resolves with the picked key (or null)
+function choiceSheet(title, items) {
+  return new Promise((res) => {
+    let done = false; const w = openSheet(`${sheetHead(esc(title))}<div class="card overflow-hidden">${items.map(([k, l]) => `<button class="row" data-ch="${k}" style="${k === 'del' ? 'color:var(--danger)' : ''}">${esc(l)}</button>`).join('')}</div>`);
+    w.addEventListener('click', (e) => { const b = e.target.closest('[data-ch]'); if (!b) return; done = true; closeSheet(w); setTimeout(() => res(b.dataset.ch), 60); });
+    w.addEventListener('sheetclose', () => { if (!done) res(null); });
   });
 }
 
@@ -5468,12 +5565,16 @@ function waDocText(doc) {
   L.push('', `— ${b.owner || b.name || ''}`);
   return L.join('\n');
 }
-function reminderText(doc) {
+const REMIND_TPL = [null,
+  'Hi {client}, just following up on invoice {number} dated {date} for {amount}, which is {status}. Could you let me know when the payment will be made?\n\n{payment}{link}\n\nThanks,\n— {owner}',
+  'Hi {client}, this is a final reminder for invoice {number} dated {date} — {amount}, {status}. Please clear it this week or share a date I can expect it.\n\n{payment}{link}\n\nThank you,\n— {owner}'];
+function reminderText(doc, step = 1) {
   const t = doc.totals; const days = doc.dueDate ? Math.round((fromISO(todayISO()) - fromISO(doc.dueDate)) / 864e5) : 0;
-  const tpl = S.settings.reminderText || 'Hi {client}, a gentle reminder that invoice {number} dated {date} for {amount} is {status}. Kindly arrange the payment at the earliest.\n\n{payment}\n\nThank you!\n— {owner}';
+  const c = client(doc.clientId); const link = c?.portal && S.mode === 'cloud' ? `\n\nSee everything and pay: ${portalUrl(c.portal)}` : '';
+  const tpl = (step > 1 && REMIND_TPL[step - 1]) || S.settings.reminderText || 'Hi {client}, a gentle reminder that invoice {number} dated {date} for {amount} is {status}. Kindly arrange the payment at the earliest.\n\n{payment}{link}\n\nThank you!\n— {owner}';
   return tpl.replace(/\{client\}/g, doc.client.name).replace(/\{number\}/g, doc.number).replace(/\{date\}/g, fmtDate(doc.date, true)).replace(/\{amount\}/g, inr(t.outstanding || t.net))
     .replace(/\{status\}/g, days > 0 ? `${days} day${days === 1 ? '' : 's'} overdue (due ${fmtDate(doc.dueDate, true)})` : doc.dueDate ? `due on ${fmtDate(doc.dueDate, true)}` : 'pending')
-    .replace(/\{payment\}/g, [S.settings.business?.payment || '', upiOk(upiId()) ? `UPI: ${upiId()}` : ''].filter(Boolean).join('\n')).replace(/\{owner\}/g, S.settings.business?.owner || S.settings.business?.name || '');
+    .replace(/\{payment\}/g, [S.settings.business?.payment || '', upiOk(upiId()) ? `UPI: ${upiId()}` : ''].filter(Boolean).join('\n')).replace(/\{owner\}/g, S.settings.business?.owner || S.settings.business?.name || '').replace(/\{link\}/g, link).replace(/\n{3,}/g, '\n\n');
 }
 const waLink = (doc, text) => { const ph = String(doc.client.phone || client(doc.clientId)?.phone || '').replace(/\D/g, ''); const to = ph ? (ph.length === 10 ? '91' + ph : ph) : ''; return `https://wa.me/${to}?text=${encodeURIComponent(text)}`; };
 
@@ -5794,9 +5895,10 @@ VIEWS.invoices = function () {
   const groups = backlog(); const k = kpis();
   const toInv = type === 'invoice' ? `<div class="msum">
       <div class="mcell"><span class="lbl">To invoice</span><span class="num">${inr(k.unAmt)}</span><span class="mute text-[12px]">${k.unCount} entr${k.unCount === 1 ? 'y' : 'ies'} · ${k.unClients} client${k.unClients === 1 ? '' : 's'}</span></div>
-      <div class="mcell"><span class="lbl">Unpaid</span><span class="num" style="color:var(--info)">${inr(k.pending)}</span><span class="mute text-[12px]">${k.pendingCount} invoice${k.pendingCount === 1 ? '' : 's'}${k.overdue ? ` · <span style="color:var(--danger)">${k.overdue} overdue</span>` : ''}</span></div>
+      <div class="mcell"><span class="lbl">Unpaid</span><span class="num" style="color:var(--info)">${inr(k.pending)}</span><span class="mute text-[12px]">${k.pendingCount} invoice${k.pendingCount === 1 ? '' : 's'}${k.overdue ? ` · <span style="color:var(--danger)">${k.overdue} overdue</span>` : ''}${remindersDue() ? ` · <b style="color:var(--accent-ink)">${remindersDue()} to remind</b>` : ''}</span></div>
       <div class="mcell"><span class="lbl">Got this month</span><span class="num" style="color:var(--success)">${inr(k.settledMonth)}</span><button class="mute text-[12px] underline" data-act="nav" data-v="reports">Reports &amp; GST →</button></div>
     </div>
+    ${followUps()}
     ${groups.length ? `<div class="lbl mt-5 mb-2">Ready to invoice</div>${groups.slice(0, S.moneyAll ? 99 : 3).map(clientCard).join('')}${groups.length > 3 && !S.moneyAll ? `<button class="btn btn-ghost btn-sm w-full" data-act="moneyAll">All ${groups.length} clients →</button>` : ''}<div class="lbl mt-6 mb-2">Invoices &amp; quotations</div>` : '<div class="mt-4"></div>'}` : '';
   return `${toInv}
     <div class="seg">${Object.entries({ invoice: 'Invoices', quote: 'Quotations', credit: 'Credit notes' }).map(([k, v]) => `<button class="${type === k ? 'on' : ''}" data-act="docType" data-v="${k}">${v}</button>`).join('')}</div>
@@ -6981,7 +7083,7 @@ async function boot() {
   fb.A.onAuthStateChanged(fb.auth, (user) => { if (user) startCloud(user); else showAuth(); });
 }
 // test hook, local development only
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { remindPlan, reminderText, songsOf, projectPaidUp, allProjectKeys, financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
 startTranslate();
 boot();
 </script>

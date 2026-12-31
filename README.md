@@ -5,7 +5,7 @@
 | | Version | Link |
 |---|---|---|
 | **Live app** | 2.28.2 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.28.3 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Test version** | 2.29.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -35,6 +35,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
+- **2.29.0** *(test version)* — **Songs in every project**: add songs, set their stage (Recording → Editing → Mixing → Revisions → Approved → Mastered → Delivered), tap *+ Rev* for each revision; set how many revisions are included and the price of extras, then *Bill extra revisions* adds them to the next invoice. Mark a song Delivered with its files link (Drive, WeTransfer…) — the client link shows the song’s stage, and the **Download** button appears only once the project is paid. **Payment follow-ups**: a reminder ladder on the due date, +7 days and +14 days, each a firmer WhatsApp message that includes the client link; *To follow up* is now on Money with “2nd reminder due”, “reminded 3 days ago, next 7 Jan”, and **👁 seen 2h ago** when the client opened their link. Needs the updated `firestore.rules` (one new rule so a client link can record when it was opened).
 - **2.28.3** *(test version)* — History is tidier: date ranges (this month, last month, 6 months, FY, custom dates) moved into **Filters**, so the list starts higher; the chosen range shows as one chip you can tap ✕ to clear.
 - **2.28.2** — **Board is back** as the first tab and the home screen. Tabs: **Board · Log · Money · Clients · More**. On **Log**, the totals and search stay frozen at the top while the feed scrolls, and opening Log always jumps to the newest line.
 - **2.28.1** — **History** (was Ledger) reads like a bank statement: each line shows the day, client, project · task · time · hours, amount and status. Sort by newest, oldest, client, project, amount, hours or status, with totals (entries · hours · ₹) for every month, client or project group. Filters, search and Select stay as before.

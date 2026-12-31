@@ -17,6 +17,7 @@
   h1{font-size:22px;margin:4px 0 0} .sub{color:var(--mute);font-size:13.5px;margin-top:2px}
   .due{font-size:38px;font-weight:750;letter-spacing:-.02em;margin-top:4px}
   .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;font-weight:650;font-size:16px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--card);margin-top:10px}
+  .btn.sm{min-height:36px;font-size:14px;padding:0 14px;border-radius:10px;display:inline-flex} .lock{color:var(--mute)}
   .btn.pay{background:var(--accent);color:#fff;border-color:transparent}
   .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px} .row:first-of-type{border-top:0}
   .row small{display:block;color:var(--mute);font-size:12.5px} .late{color:var(--late)} .ok{color:var(--ok)}
@@ -37,12 +38,19 @@ const inr = (n) => '₹' + (Math.round((+n || 0) * 100) / 100).toLocaleString('e
 const fd = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const hrs = (h) => (h ? `${Math.round(h * 100) / 100}h · ` : '');
 const fail = (t) => { $('#app').innerHTML = `<div class="msg">${t}</div>`; };
-const tok = location.hash.slice(1).replace(/[^A-Za-z0-9]/g, '');
+const tok = location.hash.slice(1).replace(/-me$/, '').replace(/[^A-Za-z0-9]/g, '');
 if (!tok) fail('This link is incomplete — ask for a new one.');
 else fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/portal/${tok}?key=${KEY}`)
   .then((r) => { if (r.status === 404 || r.status === 403) throw new Error('gone'); if (!r.ok) throw new Error('net'); return r.json(); })
-  .then((j) => draw(JSON.parse(j.fields.data.stringValue)))
+  .then((j) => { draw(JSON.parse(j.fields.data.stringValue)); markSeen(+(j.fields.seenCount?.integerValue || 0)); })
   .catch((e) => fail(e.message === 'gone' ? 'This link has been turned off. Ask for a new one if you need it.' : 'Couldn’t load right now — check your connection and try again.'));
+// lets the sender see "Seen" in StudioLog; the owner's own preview (#token-me) doesn't count
+function markSeen(n) {
+  if (/-me$/.test(location.hash)) return;
+  try { if (sessionStorage.getItem('seen-' + tok)) return; sessionStorage.setItem('seen-' + tok, '1'); } catch {}
+  fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/portal/${tok}?key=${KEY}&updateMask.fieldPaths=seenAt&updateMask.fieldPaths=seenCount`,
+    { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { seenAt: { integerValue: String(Date.now()) }, seenCount: { integerValue: String(n + 1) } } }) }).catch(() => {});
+}
 function draw(D) {
   const b = D.biz || {}; const from = b.name || b.owner || 'Your account';
   document.title = `${from} · ${D.client}`;
@@ -55,6 +63,7 @@ function draw(D) {
     </div>
     ${D.invoices.length ? `<div class="card"><div class="lbl">Unpaid invoices</div>${D.invoices.map((x) => `<div class="row"><span>${esc(x.no)}<small>${esc(fd(x.date))}${x.late ? ` · <span class="late">${x.late} day${x.late === 1 ? '' : 's'} overdue</span>` : x.dueDate ? ` · due ${esc(fd(x.dueDate))}` : ''}</small></span><span class="num">${inr(x.out)}${x.out < x.total - 0.5 ? `<small>of ${inr(x.total)}</small>` : ''}</span></div>`).join('')}</div>` : ''}
     ${D.work.length ? `<div class="card"><div class="lbl">Work not invoiced yet</div>${D.work.map((x) => `<div class="row"><span>${esc(x.what)}<small>${esc(fd(x.date))}</small></span><span class="num">${hrs(x.hrs)}${inr(x.amt)}</span></div>`).join('')}${D.more ? `<div class="sub" style="margin-top:8px">…and ${D.more} more</div>` : ''}</div>` : ''}
+    ${(D.songs || []).map((P) => `<div class="card"><div class="lbl">${esc(P.project)} · songs</div>${P.songs.map((x) => `<div class="row"><span>${esc(x.name)}<small>${esc(x.stage)}${x.rev ? ` · revision ${x.rev}${x.incl != null ? ` of ${x.incl} included` : ''}` : ''}</small></span><span>${x.link ? `<a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener">Download</a>` : x.locked ? '<small class="lock">🔒 after payment</small>' : ''}</span></div>`).join('')}${P.songs.some((x) => x.locked) ? '<div class="sub" style="margin-top:8px">Final files unlock here as soon as the payment comes in.</div>' : ''}</div>`).join('')}
     ${D.paid?.length ? `<div class="card"><div class="lbl">Recently paid</div>${D.paid.map((x) => `<div class="row"><span>${esc(x.no)}<small>${esc(fd(x.date))}</small></span><span class="num ok">${inr(x.total)} ✓</span></div>`).join('')}</div>` : ''}
     ${b.payment && D.due > 0 ? `<div class="card"><div class="lbl">Bank details</div><pre>${esc(b.payment)}</pre></div>` : ''}
     ${b.phone || b.email ? `<div class="card"><div class="lbl">Questions?</div>${b.phone ? `<a class="btn" href="https://wa.me/${esc(String(b.phone).replace(/\D/g, '').replace(/^0/, '91').replace(/^(\d{10})$/, '91$1'))}">WhatsApp ${esc(b.owner || b.name || '')}</a>` : ''}${b.email ? `<a class="btn" href="mailto:${esc(b.email)}">Email</a>` : ''}</div>` : ''}
