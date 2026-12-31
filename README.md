@@ -5,7 +5,7 @@
 | | Version | Link |
 |---|---|---|
 | **Live app** | 2.28.2 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.28.2 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Test version** | 2.28.3 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -35,6 +35,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
+- **2.28.3** *(test version)* — History is tidier: date ranges (this month, last month, 6 months, FY, custom dates) moved into **Filters**, so the list starts higher; the chosen range shows as one chip you can tap ✕ to clear.
 - **2.28.2** — **Board is back** as the first tab and the home screen. Tabs: **Board · Log · Money · Clients · More**. On **Log**, the totals and search stay frozen at the top while the feed scrolls, and opening Log always jumps to the newest line.
 - **2.28.1** — **History** (was Ledger) reads like a bank statement: each line shows the day, client, project · task · time · hours, amount and status. Sort by newest, oldest, client, project, amount, hours or status, with totals (entries · hours · ₹) for every month, client or project group. Filters, search and Select stay as before.
 - **2.28.0** — **chat-style redesign**. The app opens on **Log**: one feed of everything, sorted by date like a chat — your work on the left, money in on the right, invoices in the middle, upcoming bookings at the bottom under *Coming up*. Type a line at the bottom and it appears there. Four tabs instead of six: **Log · Money · Clients · More**. **Money** puts *To invoice · Unpaid · Got this month* on top, then *Ready to invoice* by client, then invoices, quotations and credit notes. Board (now *Overview*), Ledger and Shortcuts moved to More; nothing was removed. The quick bar also understands form-style notes (`Date: … Artist: … Project: … Time: 10-2`), `10-2` time ranges and comma-separated lines.

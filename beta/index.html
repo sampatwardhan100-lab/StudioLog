@@ -558,7 +558,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.28.2';
+const APP_VERSION = '2.28.3';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -2043,8 +2043,11 @@ function stopTimer() {
 function openLedgerFilters() {
   const f = S.filters; const view = f.view || ''; const nOut = S.entries.filter((e) => !counts(e)).length;
   const clients = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
-  const w = openSheet(`${sheetHead('Filter the Ledger', 'Pick what to show')}
-    <label class="fl">Client</label><select class="inp" data-lf="client"><option value="">All clients</option>${clients.map((c) => `<option value="${c.id}" ${f.client === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+  const rng = [['all', 'All time'], ['month', 'This month'], ['last', 'Last month'], ['6m', '6 months'], ['fy', 'This FY'], ['custom', 'Custom dates']];
+  const w = openSheet(`${sheetHead('Filter History', 'Pick what to show')}
+    <label class="fl">When</label><div class="flex flex-wrap gap-1.5" id="lfRange">${rng.map(([v, l]) => `<button type="button" class="chip ${(f.range || 'all') === v ? 'on' : ''}" data-lr="${v}">${l}</button>`).join('')}</div>
+    <div class="grid grid-cols-2 gap-2 mt-2 ${f.range === 'custom' ? '' : 'hidden'}" id="lfDates"><input type="date" class="inp" data-lfd="from" value="${f.from || ''}"><input type="date" class="inp" data-lfd="to" value="${f.to || ''}"></div>
+    <label class="fl mt-3">Client</label><select class="inp" data-lf="client"><option value="">All clients</option>${clients.map((c) => `<option value="${c.id}" ${f.client === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
     <label class="fl mt-3">Kind of entry</label><select class="inp" data-lf="type"><option value="">Everything</option>${Object.entries(TYPE_LABEL).map(([v, l]) => `<option value="${v}" ${f.type === v ? 'selected' : ''}>${l}s</option>`).join('')}</select>
     <label class="fl mt-3">Counted on the Board?</label><select class="inp" data-lf="view">
       <option value="" ${!view ? 'selected' : ''}>All entries${nOut ? ` (${S.entries.length})` : ''}</option>
@@ -2053,8 +2056,9 @@ function openLedgerFilters() {
       ${packages().length ? `<option value="none" ${view === 'none' ? 'selected' : ''}>Not in any package</option>${packages().map((p) => `<option value="${p.id}" ${view === p.id ? 'selected' : ''}>Package: ${esc(p.name)}</option>`).join('')}` : ''}
     </select>
     <div class="flex gap-2 mt-4"><button class="btn flex-1" data-lfx="clear">Clear all</button><button class="btn btn-amber flex-1" data-close>Show entries</button></div>`);
-  w.addEventListener('change', (e) => { const k = e.target.dataset.lf; if (!k) return; S.filters[k] = e.target.value; render(true); });
-  $('[data-lfx=clear]', w).onclick = () => { S.filters.client = ''; S.filters.type = ''; S.filters.view = ''; render(true); closeSheet(w); };
+  w.addEventListener('change', (e) => { const d = e.target.dataset.lfd; if (d) { S.filters[d] = e.target.value; S.filters.range = 'custom'; render(true); return; } const k = e.target.dataset.lf; if (!k) return; S.filters[k] = e.target.value; render(true); });
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-lr]'); if (!b) return; ACTIONS.fRange({ v: b.dataset.lr }); w.querySelectorAll('#lfRange .chip').forEach((x) => x.classList.toggle('on', x === b)); $('#lfDates', w).classList.toggle('hidden', b.dataset.lr !== 'custom'); });
+  $('[data-lfx=clear]', w).onclick = () => { S.filters.client = ''; S.filters.type = ''; S.filters.view = ''; ACTIONS.fRange({ v: 'all' }); closeSheet(w); };
 }
 function openGoal() {
   const w = openSheet(`${sheetHead('Monthly goal', 'How much work you want to log each month')}
@@ -3696,13 +3700,12 @@ const VIEWS = {
         <div class="hscroll">${[['', 'All'], ...STATUSES.map((s) => [s, stL(s)])].map(([v, l]) => `<button class="chip ${f.status === v ? 'on' : ''}" data-act="fStatus" data-v="${v}">${l}</button>`).join('')}</div>
         <div class="flex flex-wrap gap-1.5 items-center">
           <button class="chip" data-act="ledFilters" style="gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filters${(f.client ? 1 : 0) + (f.type ? 1 : 0) + (view ? 1 : 0) ? ` · ${(f.client ? 1 : 0) + (f.type ? 1 : 0) + (view ? 1 : 0)}` : ''}</button>
+          ${f.range && f.range !== 'all' ? `<button class="chip on" data-act="fRange" data-v="all">${esc(f.range === 'custom' ? `${f.from ? fmtDate(f.from) : '…'} – ${f.to ? fmtDate(f.to) : '…'}` : (rng.find((r) => r[0] === f.range) || [, f.range])[1])} ✕</button>` : ''}
           ${f.client ? `<button class="chip on" data-act="ledClear" data-v="client">${esc(clientName(f.client))} ✕</button>` : ''}
           ${f.type ? `<button class="chip on" data-act="ledClear" data-v="type">${esc(TYPE_LABEL[f.type])} ✕</button>` : ''}
           ${view ? `<button class="chip on" data-act="ledClear" data-v="view">${esc(view === 'counted' ? 'Counted only' : view === 'hidden' ? 'Hidden & kept apart' : view === 'none' ? 'No package' : 'Package: ' + (packages().find((p) => p.id === view)?.name || ''))} ✕</button>` : ''}
         </div>
         ${f.project ? `<div class="flex"><button class="chip on" data-act="clearProject">Project: ${esc(projLabel(f.project))} ✕</button></div>` : ''}
-        <div class="hscroll">${rng.map(([v, l]) => `<button class="chip ${f.range === v ? 'on' : ''}" data-act="fRange" data-v="${v}">${l}</button>`).join('')}</div>
-        ${f.range === 'custom' ? `<div class="grid grid-cols-2 gap-2"><input type="date" class="inp" data-filter="from" value="${f.from}"><input type="date" class="inp" data-filter="to" value="${f.to}"></div>` : ''}
       </div>
       </div><div>
       <div class="flex items-center justify-between mt-4 mb-2 px-1 gap-2">
