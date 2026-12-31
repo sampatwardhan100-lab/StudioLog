@@ -282,7 +282,8 @@
   .lchip .lbl{font-size:10.5px}.lchip .num{font-size:15px;font-weight:700;white-space:nowrap}
   .lsearch{margin:10px 0 2px}.lsearch .inp{border-radius:999px;padding:9px 16px;font-size:14px}
   .lfeed{display:flex;flex-direction:column;gap:6px;padding-top:4px}
-  .ldate{position:sticky;top:calc(var(--safe-t) + 52px);z-index:2;display:flex;justify-content:center;margin:12px 0 2px;pointer-events:none}
+  .lhead{position:sticky;top:calc(var(--safe-t) + 52px);z-index:4;background:var(--bg);margin:0 -16px;padding:6px 16px 8px;box-shadow:0 6px 10px -10px rgba(0,0,0,.25)}
+  .ldate{display:flex;justify-content:center;margin:12px 0 2px;pointer-events:none}
   .ldate span{background:var(--surface-2);color:var(--ink-muted);font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
   .ldate.up span{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent-ink)}
   .lb{display:block;width:100%;text-align:left;padding:10px 13px;border-radius:16px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
@@ -517,10 +518,10 @@
         </button>
       </form>
       <nav id="nav" aria-label="Sections">
+        <button class="navb" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span><span class="navt">Board</span></button>
         <button class="navb" data-act="nav" data-v="log"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3h11A2.5 2.5 0 0120 5.5v8a2.5 2.5 0 01-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 014 14.5z"/><path d="M8 8h8M8 11.5h5"/></svg></span><span class="navt">Log</span></button>
                 <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span><span class="navt">Money</span></button>
         <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span><span class="navt">Clients</span></button>
-        <button class="navb rail-only" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span><span class="navt">Overview</span></button>
         <button class="navb rail-only" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="navt">History</span></button>
         <button class="navb rail-only" data-act="nav" data-v="files"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></span>Files</button>
         <button class="navb rail-only" data-act="nav" data-v="reports"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg></span>Reports</button>
@@ -557,7 +558,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.28.1';
+const APP_VERSION = '2.28.2';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1088,7 +1089,7 @@ const S = {
   synced: { clients: false, entries: false, invoices: false, settings: false },
   pending: false, unsubs: [],
   board: { range: localStorage.getItem('studiolog.boardRange') || 'month', by: 'client', all: false, from: '', to: '' }, sel: null,
-  view: ['log', 'dash', 'quick', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'log', dirty: false, scroll: {}, q: {}, anim: 'tab',
+  view: ['log', 'dash', 'quick', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
   filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' },
   invFilter: 'all'
 };
@@ -1431,8 +1432,8 @@ function rememberRateOps(ops, e, prev) {
 
 
 /* ============================ Mobile Core helpers ============================ */
-const VIEW_TITLES = { log: 'Log', dash: 'Overview', quick: 'Shortcuts', ledger: 'History', invoices: 'Money', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
-const MORE_VIEWS = ['dash', 'quick', 'ledger', 'files', 'reports', 'settings'];
+const VIEW_TITLES = { log: 'Log', dash: 'Board', quick: 'Shortcuts', ledger: 'History', invoices: 'Money', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
+const MORE_VIEWS = ['quick', 'ledger', 'files', 'reports', 'settings'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const LS_THEME = 'studiolog.theme', LS_SWIPED = 'studiolog.swipeHint';
 /* theme: system / light / dark */
@@ -1451,7 +1452,7 @@ applyTheme();
 /* hash routes: #dash #ledger #invoices #clients #reports #settings — Back works */
 let pendingGo = null;
 function go(v) {
-  if (!VIEW_TITLES[v]) v = 'log';
+  if (!VIEW_TITLES[v]) v = 'dash';
   if (popSkip || backCount) { pendingGo = v; return; } // a sheet is still closing — navigate once its history entry is gone
   if (location.hash.slice(1) !== v) { location.hash = v; return; }
   showView(v);
@@ -1459,7 +1460,7 @@ function go(v) {
 function showView(v) {
   if (v === S.view && $('#view').children.length) return;
   S.scroll[S.view] = scrollY; S.view = v; S.anim = 'tab'; if (S.sel) { S.sel = null; } render(true); renderSelBar();
-  if (v === 'log') { S.logStick = true; logToBottom(); } else scrollTo(0, S.scroll[v] || 0); onScroll();
+  if (v === 'log') { onScroll(); S.logStick = true; logToBottom(); } else { scrollTo(0, S.scroll[v] || 0); onScroll(); }
 }
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEW_TITLES[v]) { while ($('#sheets').lastElementChild) { const t = $('#sheets').lastElementChild; t._popped = true; closeSheet(t); } showView(v); } });
 
@@ -1468,7 +1469,6 @@ function openMore() {
   const item = (act, v, icon, label, sub) => `<button class="row" data-act="${act}" ${v ? `data-v="${v}"` : ''}><span class="tag" style="--tc:var(--accent)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span><span class="flex-1 min-w-0"><span class="block font-semibold">${label}</span><span class="block text-[14px] mute">${sub}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mute" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
   const w = openSheet(`${sheetHead('More')}
     <div class="card overflow-hidden">
-      ${item('go', 'dash', '<path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/>', 'Overview', 'Board: this month, backlog by client, bookings, to finish')}
       ${item('go', 'ledger', '<path d="M4 6h16M4 12h16M4 18h10"/>', 'History', 'Every entry like a bank statement — sort by date, client, project, amount; filter, select many')}
       ${item('go', 'quick', '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>', 'Shortcuts', 'Tiles, your clients, timer, what you can type')}
       ${item('go', 'files', '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', 'Files', 'Old PDFs, receipts and contracts — all in one place')}
@@ -2705,7 +2705,7 @@ function startDemo() {
     b.innerHTML = '<span><b>DEMO</b> · nothing is saved</span><button data-act="exitDemo">Create free account</button>';
     $('#appHeader').prepend(b);
   }
-  show('app'); go('log'); render(true);
+  show('app'); go('dash'); render(true);
   toast('Welcome! Try the bar below, e.g. <b>Today Asha 3h mix</b> — or tap around. Nothing here is saved.', { kind: 'info', timeout: 9000 });
 }
 function exitDemo() {
@@ -3494,7 +3494,7 @@ function quickQuote(rest) {
 /* ---------- links into the app: ?log= ?new=quote|invoice ?search= ---------- */
 const START_VIEW = location.hash.slice(1);
 function handleDeepLink() {
-  if (START_VIEW && START_VIEW !== 'log' && VIEW_TITLES[START_VIEW] && S.view !== START_VIEW) setTimeout(() => go(START_VIEW), 50);
+  if (START_VIEW && START_VIEW !== 'dash' && VIEW_TITLES[START_VIEW] && S.view !== START_VIEW) setTimeout(() => go(START_VIEW), 50);
   const u = new URL(location.href); const q = u.searchParams; if (![...q.keys()].length) return;
   const log = q.get('log'), nw = q.get('new'), sr = q.get('search') ?? q.get('q'), fill = q.get('fill');
   ['log', 'new', 'search', 'q', 'fill'].forEach((k) => q.delete(k)); history.replaceState(history.state, '', u.pathname + (q.toString() ? '?' + q : '') + u.hash);
@@ -3516,8 +3516,8 @@ function render(force) {
   if (!force && a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { S.dirty = true; return; }
   S.dirty = false;
   const v = $('#view'); v.classList.remove('mc-fade'); v.dataset.view = S.view;
-  const title = VIEW_TITLES[S.view] || 'Log';
-  v.innerHTML = `<h1 class="ltitle">${title}</h1>` + (isLoading() ? skeleton() : (VIEWS[S.view] || VIEWS.log)());
+  const title = VIEW_TITLES[S.view] || 'Board';
+  v.innerHTML = `<h1 class="ltitle">${title}</h1>` + (isLoading() ? skeleton() : (VIEWS[S.view] || VIEWS.dash)());
   $$('#nav .navb').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view || (b.dataset.v === 'more' && MORE_VIEWS.includes(S.view))));
   $$('#nav .navb').forEach((b) => b.classList.contains('on') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('#viewTitle').textContent = title;
@@ -5872,8 +5872,8 @@ VIEWS.log = function () {
   past.slice(cut).forEach((it) => { if (it.d !== lastD) { html += `<div class="ldate"><span>${esc(dayLabel(it.d))}</span></div>`; lastD = it.d; } html += logBubble(it); });
   if (!past.some((x) => x.d === t)) html += `<div class="ldate"><span>Today</span></div><div class="mute text-[13px] text-center py-1">Nothing logged today yet — type below.</div>`;
   const fut = future.length ? `<div class="ldate up"><span>Coming up</span></div>${future.slice(0, 12).map((it) => `<div class="lfut"><span class="mini">${esc(dayLabel(it.d))}</span>${logBubble(it)}</div>`).join('')}${future.length > 12 ? `<button class="btn btn-ghost btn-sm w-full" data-act="fStatusGo" data-v="Booked">All ${future.length} bookings →</button>` : ''}` : '';
-  return `${strip}
-    <div class="lsearch"><input class="inp" data-search="log" placeholder="Search the log — client, project, invoice no." value="${esc(S.q.log || '')}"></div>
+  return `<div class="lhead">${strip}
+    <div class="lsearch"><input class="inp" data-search="log" placeholder="Search the log — client, project, invoice no." value="${esc(S.q.log || '')}"></div></div>
     <div class="lfeed">${cut ? `<button class="btn btn-ghost btn-sm w-full" data-act="logMore">Show earlier (${cut})</button>` : ''}${html}${fut}<div data-nomatch class="hidden mute text-center py-6">Nothing matches.</div></div>
     <div class="text-[12px] mute text-center mt-3">Tap anything to open it · swipe work left for Paid · Invoice · Delete</div>`;
 };
@@ -6509,7 +6509,7 @@ async function loadDemo() {
   if (hasData && !(await confirmSheet('You already have data', `There are ${S.entries.length} entries here${S.mode === 'cloud' ? ' in Firestore' : ''}. Demo data would be mixed in (tagged, removable via “Remove demo data”). Add anyway?`, 'Add demo data'))) return;
   const demo = buildDemo();
   commit([...demo.clients.map((obj) => ({ col: 'clients', obj })), ...demo.entries.map((obj) => ({ col: 'entries', obj })), ...demo.invoices.map((obj) => ({ col: 'invoices', obj }))]);
-  toast('Demo data loaded.'); go('log');
+  toast('Demo data loaded.'); go('dash');
 }
 async function removeDemo() {
   if (!(await confirmSheet('Remove demo data?', 'Deletes every demo-tagged entry and invoice, and demo clients that have no real entries.', 'Remove', true))) return;
@@ -6756,7 +6756,7 @@ function saveProfiles(list) {
 }
 function switchProfile(pid, quiet) {
   if (pid === S.profile) return;
-  S.profile = pid; localStorage.setItem(LS_ACTIVE, pid); onboardShown = true; S.view = 'log'; S.anim = 'tab'; if (location.hash && location.hash !== '#dash') history.replaceState(history.state, '', '#dash');
+  S.profile = pid; localStorage.setItem(LS_ACTIVE, pid); onboardShown = true; S.view = 'dash'; S.anim = 'tab'; if (location.hash && location.hash !== '#dash') history.replaceState(history.state, '', '#dash');
   S.filters = { client: '', status: '', type: '', from: '', to: '', range: 'all' }; S.docType = 'invoice'; S.invFilter = 'all';
   $('#sheets').innerHTML = ''; document.body.classList.remove('noscroll');
   if (S.mode === 'cloud') startCloud(S.user); else startLocal();
