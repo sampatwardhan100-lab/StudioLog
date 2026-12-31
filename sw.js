@@ -1,6 +1,6 @@
 /* StudioLog service worker — app shell offline cache.
    Bump VERSION whenever you upload a new index.html so phones pick it up. */
-const VERSION = 'studiolog-v2.26.1';
+const VERSION = 'studiolog-v2.27.0';
 // The live app (/StudioLog/) and the test version (/StudioLog/beta/) each keep their own cache
 const SCOPE = new URL(self.registration.scope).pathname;
 const IS_BETA = SCOPE.endsWith('/beta/');
@@ -39,7 +39,7 @@ const SHELL = [
 const RUNTIME_HOSTS = ['cdn.tailwindcss.com', 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 // Never touch live Firebase traffic — Firestore keeps its own IndexedDB cache
 const BYPASS_HOSTS = ['firestore.googleapis.com', 'identitytoolkit.googleapis.com',
-  'securetoken.googleapis.com', 'www.googleapis.com', 'firebaseinstallations.googleapis.com'];
+  'securetoken.googleapis.com', 'www.googleapis.com', 'firebaseinstallations.googleapis.com', 'sheets.googleapis.com'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
