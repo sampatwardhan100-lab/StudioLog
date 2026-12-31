@@ -11,7 +11,7 @@ service cloud.firestore {
     function sharePath(owner, pid) { return /databases/$(database)/documents/shares/$(owner + '_' + pid + '_' + myEmail()); }
     function member(owner, pid) { return verified() && exists(sharePath(owner, pid)) && get(sharePath(owner, pid)).data.uid == request.auth.uid; }
     function editor(owner, pid) { return member(owner, pid) && get(sharePath(owner, pid)).data.role == 'edit'; }
-    function sharedCol(col) { return col in ['clients', 'entries', 'invoices', 'files', 'fileChunks']; }
+    function sharedCol(col) { return col in ['clients', 'entries', 'invoices', 'costs', 'files', 'fileChunks']; }
 
     // 1. Your own data — only you (unchanged from before)
     match /users/{uid}/{document=**} {

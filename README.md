@@ -5,7 +5,7 @@
 | | Version | Link |
 |---|---|---|
 | **Live app** | 2.29.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.29.0 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Test version** | 2.30.0 (testing) | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -35,6 +35,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
+- **2.30.0** (test) — **Expenses & profit**: type *spent 4500 Plugin Alliance*, *bought SM58 9000* or *Splice 899 own* in the quick bar and it's saved as a business expense, sorted into Gear, Plugins, Subscriptions, Rent, Travel and more. Money shows *Got · Spent · Profit* for the month, Reports has a profit table per month and for the year, the Log shows expenses as red bubbles, and Google Sheets gets an Expenses tab. Lines that name a client still go in as their reimbursement. **Hour packs**: sell a block of hours up front (e.g. 20h for ₹15,000) from a client's timeline; the payment is kept as their advance, sessions use it at the pack rate, the card shows hours left, and you get a heads-up when it's nearly used. **Booking link**: Settings → Booking link makes a page (book.html) showing your free slots (your booked and logged sessions are blocked out, client names stay hidden); clients pick a day and time and send the request on WhatsApp, with an optional UPI advance.
 - **2.29.0** — **Songs in every project**: add songs, set their stage (Recording → Editing → Mixing → Revisions → Approved → Mastered → Delivered), tap *+ Rev* for each revision; set how many revisions are included and the price of extras, then *Bill extra revisions* adds them to the next invoice. Mark a song Delivered with its files link (Drive, WeTransfer…) — the client link shows the song’s stage, and the **Download** button appears only once the project is paid. **Payment follow-ups**: a reminder ladder on the due date, +7 days and +14 days, each a firmer WhatsApp message that includes the client link; *To follow up* is now on Money with “2nd reminder due”, “reminded 3 days ago, next 7 Jan”, and **👁 seen 2h ago** when the client opened their link. Needs the updated `firestore.rules` (one new rule so a client link can record when it was opened).
 - **2.28.3** — History is tidier: date ranges (this month, last month, 6 months, FY, custom dates) moved into **Filters**, so the list starts higher; the chosen range shows as one chip you can tap ✕ to clear.
 - **2.28.2** — **Board is back** as the first tab and the home screen. Tabs: **Board · Log · Money · Clients · More**. On **Log**, the totals and search stay frozen at the top while the feed scrolls, and opening Log always jumps to the newest line.
