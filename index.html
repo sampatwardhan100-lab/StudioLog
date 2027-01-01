@@ -226,6 +226,7 @@
   .delta{font-size:12px;font-weight:700;padding:1px 6px;border-radius:var(--radius-pill)}
   .delta.up{color:var(--success);background:color-mix(in srgb,var(--success) 12%,transparent)}
   .delta.down{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+  .delta.flat{color:var(--ink-muted);background:color-mix(in srgb,currentColor 10%,transparent)}
   .mc-search{position:relative;display:block}
   .mc-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--ink-muted);pointer-events:none}
   .mc-search .inp{padding-left:42px;background:var(--surface-2);border-color:var(--border)}
@@ -289,6 +290,7 @@
   .lb{display:block;width:100%;text-align:left;padding:10px 13px;border-radius:16px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
   .lb-w{border-bottom-left-radius:6px;max-width:92%}
   .lb-m{align-self:flex-end;max-width:80%;width:auto;min-width:56%;border-bottom-right-radius:6px;background:color-mix(in srgb,var(--success) 13%,var(--surface));border-color:color-mix(in srgb,var(--success) 30%,var(--line))}
+  .lb-out{background:color-mix(in srgb,var(--danger) 9%,var(--surface));border-color:color-mix(in srgb,var(--danger) 25%,var(--line))}
   .lb-c{align-self:center;width:auto;max-width:96%;text-align:center;font-size:12.5px;padding:6px 12px;border-radius:12px;background:transparent;border-style:dashed;color:var(--ink-muted)}
   .lb-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
   .lb-who{font-weight:600;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -558,7 +560,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.29.0';
+const APP_VERSION = '2.31.3';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1085,8 +1087,8 @@ function extractRanges(line, segs, ownLine) {
 /* ------------------------------ state ------------------------------ */
 const S = {
   mode: null, uid: null, email: null,
-  clients: [], entries: [], invoices: [], settings: mergeSettings(),
-  synced: { clients: false, entries: false, invoices: false, settings: false },
+  clients: [], entries: [], invoices: [], costs: [], settings: mergeSettings(),
+  synced: { clients: false, entries: false, invoices: false, costs: false, settings: false },
   pending: false, unsubs: [],
   board: { range: localStorage.getItem('studiolog.boardRange') || 'month', by: 'client', all: false, from: '', to: '' }, sel: null,
   view: ['log', 'dash', 'quick', 'ledger', 'invoices', 'clients', 'files', 'reports', 'settings'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dash', dirty: false, scroll: {}, q: {}, anim: 'tab',
@@ -1110,7 +1112,7 @@ function commit(ops) {
   if (viewOnly()) { toast('View only — the owner of this profile hasn’t given you edit access.', { kind: 'warn' }); return; }
   const now = Date.now(); const team = S.mode === 'cloud' && (isShared() || sharesOf(S.profile).length);
   ops.forEach((op) => { if (op.obj) { op.obj.updatedAt = now; op.obj.createdAt = op.obj.createdAt || now; if (team) op.obj.by = S.email || ''; } });
-  portalTouch(ops);
+  portalTouch(ops); bookTouch(ops);
   const ding = moneyIn(ops);
   const credited = new Set(ops.filter((o) => o.col === 'invoices').map((o) => o.obj || S.invoices.find((x) => x.id === o.id)).filter((x) => x && x.docType === 'credit' && x.refId).map((x) => x.refId));
   applyOps(ops);                          // optimistic: UI updates instantly
@@ -1135,12 +1137,12 @@ function cloudWrite(ops) {
   }
 }
 function saveLocal() {
-  try { localStorage.setItem(localKey(), JSON.stringify({ clients: S.clients, entries: S.entries, invoices: S.invoices, settings: S.settings })); }
+  try { localStorage.setItem(localKey(), JSON.stringify({ clients: S.clients, entries: S.entries, invoices: S.invoices, costs: S.costs, settings: S.settings })); }
   catch (e) { toast('Local storage is full — export a backup.', { kind: 'err' }); }
 }
 function loadLocal() {
-  try { const d = JSON.parse(localStorage.getItem(localKey()) || '{}'); S.clients = d.clients || []; S.entries = d.entries || []; S.invoices = d.invoices || []; S.settings = mergeSettings(d.settings); }
-  catch { S.clients = []; S.entries = []; S.invoices = []; S.settings = mergeSettings(); }
+  try { const d = JSON.parse(localStorage.getItem(localKey()) || '{}'); S.clients = d.clients || []; S.entries = d.entries || []; S.invoices = d.invoices || []; S.costs = d.costs || []; S.settings = mergeSettings(d.settings); }
+  catch { S.clients = []; S.entries = []; S.invoices = []; S.costs = []; S.settings = mergeSettings(); }
 }
 const putSettings = (mut) => { const st = clean(S.settings); mut(st); commit([{ settings: st }]); };
 
@@ -1237,6 +1239,7 @@ function projectRate(project, clientId) {
 function resolveRate(c, task, project, typed) {
   if (typed != null && typed !== '' && +typed > 0) return { rate: +typed, src: 'typed' };
   const sv = serviceOf(task) || defaultService(); const own = svcOwnRate(sv);
+  { const pk = c && packInfo(c); if (pk && !pk.done && svcPerHour(sv)) return { rate: pk.rate, src: 'pack' }; }
   if (project) {
     const k = (S.settings.projectRates || {})[rateKey(project) + '|' + rateKey(sv.label)];
     if (k && +k.rate > 0 && (!k.clientId || !c || k.clientId === c.id)) return { rate: +k.rate, src: 'project' };
@@ -1407,7 +1410,7 @@ function parseLine(text) {
   if (p.type === 'session' && !p.task) p.task = defaultService().label;
   return p;
 }
-const RATE_SRC = { typed: 'as typed', project: 'saved for this project', client: 'client’s rate', service: 'rate card', default: 'default fee' };
+const RATE_SRC = { typed: 'as typed', project: 'saved for this project', client: 'client’s rate', service: 'rate card', default: 'default fee', pack: 'hour pack rate' };
 /* remember a rate the person chose, so the same project / client gets it next time */
 function rememberRateOps(ops, e, prev) {
   if (e.type !== 'session' || !(+e.rate > 0)) return '';
@@ -1471,6 +1474,7 @@ function openMore() {
     <div class="card overflow-hidden">
       ${item('go', 'ledger', '<path d="M4 6h16M4 12h16M4 18h10"/>', 'History', 'Every entry like a bank statement — sort by date, client, project, amount; filter, select many')}
       ${item('go', 'quick', '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>', 'Shortcuts', 'Tiles, your clients, timer, what you can type')}
+      ${item('costs', '', '<path d="M12 3v18M7 7h7a3 3 0 010 6H9a3 3 0 000 6h8"/>', 'Expenses & profit', 'What you spent on the business — gear, plugins, rent, travel — and what’s left')}
       ${item('go', 'files', '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', 'Files', 'Old PDFs, receipts and contracts — all in one place')}
       ${item('go', 'reports', '<path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>', 'Reports', 'Billed vs received, GST, TDS, CA pack')}
       ${item('go', 'settings', '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', 'Settings', 'Business details, invoice design, backup')}
@@ -1722,6 +1726,147 @@ async function songAction(key, act, sid, w, redraw) {
   }
 }
 
+/* ---------- your own business expenses (money out) → profit ---------- */
+const COST_CATS = [
+  ['Gear', /\b(sm ?\d+\w*|u ?87|tlm ?\d+|shure|rode|neumann|akg|sennheiser|focusrite|scarlett|apollo|yamaha|mic|microphone|interface|monitor|speaker|headphone|cable|stand|guitar|keyboard|synth|preamp|compressor|gear|hardware|laptop|mac|ssd|hard ?disk|drive|pedal|strings?)\b/i],
+  ['Plugins & software', /\b(plugin|plug-in|waves|fabfilter|izotope|ozone|neutron|uad|slate|native instruments|kontakt|serum|plugin alliance|software|daw|logic|pro tools|cubase|ableton|license|ilok|sample)/i],
+  ['Subscriptions', /\b(subscription|splice|adobe|google one|icloud|dropbox|spotify|apple music|netflix|youtube premium|chatgpt|claude|renewal|monthly plan)\b/i],
+  ['Studio rent', /\b(rent|studio hire|room hire|lease|maintenance|society)\b/i],
+  ['Travel', /\b(cab|taxi|uber|ola|rapido|auto|petrol|fuel|diesel|parking|toll|train|flight|bus|metro|travel)\b/i],
+  ['Food', /\b(food|lunch|dinner|tea|coffee|snacks|meal|swiggy|zomato)\b/i],
+  ['Bills', /\b(electricity|power|internet|wifi|broadband|phone bill|mobile bill|recharge|jio|airtel|bill)\b/i],
+  ['Repairs', /\b(repair|service|servicing|fix|fixed)\b/i],
+  ['Marketing', /\b(ads?|marketing|promotion|instagram|facebook|boost|print|cards?|website|domain|hosting)\b/i],
+  ['Fees & taxes', /\b(fee|fees|bank charges|gst paid|tax|ca fees|accountant|filing)\b/i]
+];
+const costCat = (t) => (COST_CATS.find(([, re]) => re.test(t)) || ['Other'])[0];
+// "spent 4500 on Plugin Alliance", "expense cab 300", "bought SM58 9000", "Splice 899 own", "paid rent 15000"
+function parseCost(text) {
+  const raw = String(text || '').trim();
+  const lead = /^(?:spent|expense|expenses|bought|purchased?|paid\s+(?:for\s+)?(?=rent|bill|subscription|internet|electricity)|cost|kharcha|खर्च|ख़र्च)\b\s*/i;
+  const own = /\s*(?:\(own\)|\bown\b|\bmy expense\b|\bbusiness expense\b|\bfor (?:me|studio|myself)\b)\s*$/i;
+  if (!lead.test(raw) && !own.test(raw)) return null;
+  // naming a client means it's their reimbursement, not your own expense (unless you add "own")
+  if (!own.test(raw)) { const low = ' ' + raw.toLowerCase() + ' '; if (S.clients.some((c) => [c.name, ...(c.aliases || [])].some((n) => n && n.length > 1 && new RegExp(`[^\\p{L}]${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^\\p{L}]`, 'u').test(low)))) return null; }
+  let t = raw.replace(lead, '').replace(own, '').trim();
+  const p = parseQuickCore(t, { clients: [], today: new Date() }) || {};
+  // amounts: standalone numbers (not "SM58", not times, dates or hours); a ₹/Rs one wins, else the biggest
+  const ms = [...t.matchAll(/(₹|rs\.?\s*|inr\s*)?(?<![A-Za-z\d.,])(\d[\d,]*(?:\.\d+)?)\s*(k)?\b(?!\s*(?:h|hrs?|hours?|min|am|pm|th|st|nd|rd|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b)(?![A-Za-z\d])/gi)].map((x) => ({ x, v: toNum(x[2]) * (x[3] ? 1000 : 1) }));
+  const pick = ms.find((y) => y.x[1]) || ms.sort((a, b) => b.v - a.v)[0]; if (!pick) return null;
+  const m = [pick.x[0], pick.x[2], pick.x[3]];
+  const amount = round2(toNum(m[1]) * (m[2] ? 1000 : 1)); if (!(amount > 0)) return null;
+  let note = t.replace(m[0], ' ').replace(/\b(on|for|from|at|by|via)\s*$/i, '').replace(/\b(today|yesterday|tomorrow|aaj|kal)\b/gi, ' ')
+    .replace(/\b\d{1,2}\s*(?:st|nd|rd|th)?\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/gi, ' ').replace(/\b(?:upi|cash|card|gpay|phonepe|paytm|bank|neft|imps)\b/gi, ' ')
+    .replace(/^\s*(?:on|for)\s+/i, '').replace(/\s+/g, ' ').trim().replace(/(?:\s+(?:on|for|from|at|by|via))+$/i, '').trim();
+  const mode = (t.match(/\b(upi|cash|card|gpay|phonepe|paytm|bank|neft|imps)\b/i) || [])[1] || '';
+  return { id: newId(), date: p.date || todayISO(), amount, category: costCat(t), note: note || costCat(t), mode: mode ? mode.toUpperCase() === 'UPI' ? 'UPI' : mode[0].toUpperCase() + mode.slice(1).toLowerCase() : '' };
+}
+function costTotals(from, to) { const cs = (S.costs || []).filter((c) => (!from || c.date >= from) && (!to || c.date <= to)); return { list: cs, total: round2(sum(cs, (c) => c.amount)) }; }
+function receivedIn(from, to) {
+  const live = allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status));
+  const pays = live.flatMap((d) => (d.payments || []).map((p) => ({ date: p.date || d.date, amount: +p.amount || 0 })));
+  S.entries.filter((e) => counts(e) && e.status === 'Settled' && !e.invoiceId && +e.amount > 0 && e.paidMode !== 'Advance').forEach((e) => pays.push({ date: e.settledAt || e.date, amount: +e.amount }));
+  S.clients.forEach((c) => (c.creditLog || []).forEach((x) => { if (x.amount > 0) pays.push({ date: x.date, amount: x.amount }); }));
+  return round2(sum(pays.filter((p) => p.date && (!from || p.date >= from) && (!to || p.date <= to)), (p) => p.amount));
+}
+function openCostForm(existing, preset) {
+  const c = existing || { id: newId(), date: todayISO(), amount: '', category: 'Other', note: '', mode: '', ...(preset || {}) };
+  const w = openSheet(`${sheetHead(existing ? 'Edit expense' : 'New expense', 'Money you spent on the business — not billed to a client')}
+    <form id="costF" class="space-y-3">
+      <div class="grid grid-cols-2 gap-2"><div><label class="fl">Amount ₹</label><input class="inp num" name="amount" type="number" inputmode="decimal" step="0.01" required value="${esc(c.amount)}"></div>
+        <div><label class="fl">Date</label><input class="inp" name="date" type="date" value="${esc(c.date)}"></div></div>
+      <div><label class="fl">What for</label><input class="inp" name="note" value="${esc(c.note)}" placeholder="e.g. Plugin Alliance bundle, cab to Andheri"></div>
+      <div class="grid grid-cols-2 gap-2"><div><label class="fl">Category</label><select class="inp" name="category">${[...COST_CATS.map((x) => x[0]), 'Other'].map((x) => `<option ${c.category === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+        <div><label class="fl">Paid by</label><select class="inp" name="mode">${['', 'UPI', 'Cash', 'Card', 'Bank'].map((x) => `<option value="${x}" ${c.mode === x ? 'selected' : ''}>${x || '—'}</option>`).join('')}</select></div></div>
+      <div><label class="fl">GST in this bill ₹ <span class="mute font-normal">· optional, for your CA</span></label><input class="inp num" name="gst" type="number" inputmode="decimal" step="0.01" value="${esc(c.gst || '')}"></div>
+      <div class="flex gap-2 pt-1">${existing ? '<button type="button" class="btn btn-danger" id="costDel">Delete</button>' : ''}<button type="submit" class="btn btn-amber flex-1">${existing ? 'Save' : 'Add expense'}</button></div>
+    </form>`);
+  $('#costF', w).onsubmit = (ev) => { ev.preventDefault(); const f = ev.target; const amt = round2(toNum(f.amount.value)); if (!(amt > 0)) return toast('Enter the amount.', { kind: 'warn' });
+    commit([{ col: 'costs', obj: { ...c, amount: amt, date: f.date.value || todayISO(), note: f.note.value.trim(), category: f.category.value, mode: f.mode.value, gst: round2(toNum(f.gst.value)) || 0 } }]); closeSheet(w); toast(`Expense saved · <b class="num">${inr(amt)}</b>`, { timeout: 2500 }); };
+  if ($('#costDel', w)) $('#costDel', w).onclick = () => { commit([{ col: 'costs', id: c.id, del: true }]); closeSheet(w); toast('Expense deleted.', { kind: 'info', actions: [{ label: 'Undo', fn: () => commit([{ col: 'costs', obj: c }]) }] }); };
+}
+function openCosts() {
+  const [mf, mt] = periodRange('month'); const cs = [...(S.costs || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const month = costTotals(mf, mt).total; const got = receivedIn(mf, mt);
+  const byCat = {}; costTotals(mf, mt).list.forEach((c) => { byCat[c.category] = (byCat[c.category] || 0) + c.amount; });
+  const groups = []; cs.forEach((c) => { const k = (c.date || '').slice(0, 7); const g = groups[groups.length - 1]; if (g && g.k === k) g.items.push(c); else groups.push({ k, items: [c] }); });
+  const w = openSheet(`${sheetHead('Expenses & profit', 'What the business spent, and what’s left')}
+    <div class="msum"><div class="mcell"><span class="lbl">Got this month</span><span class="num" style="color:var(--success)">${inr(got)}</span></div><div class="mcell"><span class="lbl">Spent</span><span class="num" style="color:var(--danger)">${inr(month)}</span></div><div class="mcell"><span class="lbl">Profit</span><span class="num">${inr(got - month)}</span></div></div>
+    ${Object.keys(byCat).length ? `<div class="flex flex-wrap gap-1.5 mt-3">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="mini">${esc(k)} · <b class="num">${inr(v)}</b></span>`).join('')}</div>` : ''}
+    <button class="btn btn-amber w-full mt-3" data-cx="new">+ Add expense</button>
+    <div class="text-[12px] mute mt-1.5">Or type it in the bar: “spent 4500 Plugin Alliance”, “bought SM58 9000”, “Splice 899 own”.</div>
+    ${groups.map((g) => `<div class="hgrp"><span>${esc(fromISO(g.k + '-01').toLocaleString('en-IN', { month: 'long', year: 'numeric' }))}</span><span class="num"><b>${inr(sum(g.items, (c) => c.amount))}</b></span></div>
+      <div class="card overflow-hidden">${g.items.map((c) => { const d = fromISO(c.date); return `<button class="hrow" data-cx="edit" data-id="${c.id}"><span class="hd"><b class="num">${d.getDate()}</b><span>${WD[d.getDay()]}</span></span><span class="hmid"><span class="hwho">${esc(c.note || c.category)}</span><span class="hwhat">${esc(c.category)}${c.mode ? ' · ' + esc(c.mode) : ''}${c.gst ? ` · GST ${inr(c.gst)}` : ''}</span></span><span class="hamt"><b class="num" style="color:var(--danger)">− ${inr(c.amount)}</b></span></button>`; }).join('')}</div>`).join('') || '<div class="mute text-[13px] text-center py-6">No expenses yet.</div>'}`, { tall: true });
+  w.addEventListener('click', (e) => { const b = e.target.closest('[data-cx]'); if (!b) return; closeSheet(w); setTimeout(() => b.dataset.cx === 'new' ? openCostForm() : openCostForm((S.costs || []).find((x) => x.id === b.dataset.id)), 60); });
+}
+
+/* ---------- hour packs: prepaid hours ("20 hours for ₹15,000") — sessions use them up at the pack rate ---------- */
+function packInfo(c) {
+  const p = c?.pack; if (!p || !(+p.hours > 0)) return null;
+  const used = round2(sum(S.entries.filter((e) => e.clientId === c.id && e.type === 'session' && (e.date || '') >= p.start && !['Booked', 'Later'].includes(e.status) && (e.createdAt || 0) >= (p.createdAt || 0) - 864e5 * 400), (e) => +e.hours || 0));
+  const left = round2(Math.max(0, p.hours - used)); return { ...p, used: Math.min(used, p.hours), left, rate: round2(p.price / p.hours), done: left <= 0.001, low: left > 0 && left <= Math.max(1, p.hours * 0.2) };
+}
+function packLine(c) { const k = packInfo(c); if (!k) return ''; return k.done ? `Hour pack used up (${hrs(k.hours)})` : `Hour pack: <b class="num">${hrs(k.left)}</b> left of ${hrs(k.hours)}`; }
+function openHourPack(cid) {
+  const c = client(cid); if (!c) return; const k = packInfo(c);
+  const w = openSheet(`${sheetHead('Hour pack', esc(c.name))}
+    ${k && !k.done ? `<div class="well px-3 py-2 mb-3 text-[14px]">${packLine(c)} · ${inr(k.rate)}/hr · since ${fmtDate(k.start)}</div>` : ''}
+    <div class="text-[13px] mute leading-relaxed mb-3">The client pays for a block of hours up front. The money is kept as their advance, and each session uses it up at the pack rate. You’ll see the hours left on their card and timeline.</div>
+    <div class="grid grid-cols-2 gap-2"><div><label class="fl">Hours</label><input class="inp num" id="hpH" type="number" inputmode="decimal" value="${k && !k.done ? '' : 20}"></div><div><label class="fl">Price ₹</label><input class="inp num" id="hpP" type="number" inputmode="decimal" placeholder="e.g. 15000"></div></div>
+    <div class="grid grid-cols-2 gap-2 mt-2"><div><label class="fl">Paid on</label><input class="inp" id="hpD" type="date" value="${todayISO()}"></div><div><label class="fl">Paid by</label><select class="inp" id="hpM">${['UPI', 'Bank Transfer', 'Cash', 'Cheque'].map((x) => `<option>${x}</option>`).join('')}</select></div></div>
+    <div class="text-[12.5px] mute mt-2" id="hpRate"></div>
+    <div class="flex gap-2 mt-4">${k ? '<button class="btn btn-ghost" id="hpEnd">End pack</button>' : ''}<button class="btn btn-amber flex-1" id="hpSave">${k && !k.done ? 'Start a new pack' : 'Start pack'}</button></div>`);
+  const rate = () => { const h = toNum($('#hpH', w).value), p = toNum($('#hpP', w).value); $('#hpRate', w).textContent = h > 0 && p > 0 ? `= ${inr(p / h)} per hour for this client while the pack lasts.` : ''; };
+  $('#hpH', w).oninput = rate; $('#hpP', w).oninput = rate;
+  $('#hpSave', w).onclick = () => {
+    const h = round2(toNum($('#hpH', w).value)), p = round2(toNum($('#hpP', w).value)); if (!(h > 0) || !(p > 0)) return toast('Enter the hours and the price.', { kind: 'warn' });
+    const ops = []; const obj = creditOp(ops, cid, p, `Hour pack · ${hrs(h)} · ${$('#hpM', w).value}`);
+    obj.creditLog[obj.creditLog.length - 1].date = $('#hpD', w).value || todayISO(); obj.creditLog[obj.creditLog.length - 1].mode = $('#hpM', w).value;
+    obj.pack = { id: newId(), hours: h, price: p, start: $('#hpD', w).value || todayISO(), createdAt: Date.now() };
+    commit(ops); closeSheet(w); toast(`Hour pack started · <b class="num">${hrs(h)}</b> for <b class="num">${inr(p)}</b> (${inr(p / h)}/hr). The payment is kept as ${esc(c.name)}’s advance.`, { timeout: 6000 });
+  };
+  if ($('#hpEnd', w)) $('#hpEnd', w).onclick = () => { const cc = client(cid); commit([{ col: 'clients', obj: { ...cc, pack: null } }]); closeSheet(w); toast('Hour pack ended. Sessions go back to normal rates; any advance left stays with the client.', { kind: 'info', timeout: 5000 }); };
+  rate();
+}
+
+/* ---------- booking link: a public page with your free slots; requests come on WhatsApp ---------- */
+function bookingData() {
+  const st = S.settings, bk = st.booking || {}, b = st.business || {}, t = todayISO();
+  const busy = S.entries.filter((e) => e.date >= t && e.start && e.end).map((e) => ({ date: e.date, start: e.start, end: e.end < e.start ? '23:59' : e.end }));
+  return { kind: 'booking', biz: { name: b.name || '', owner: b.owner || '', phone: b.phone || '', upi: upiOk(upiId()) ? upiId() : '' }, from: bk.from || '10:00', to: bk.to || '22:00', days: bk.days || [1, 2, 3, 4, 5, 6], lengths: bk.lengths || [2, 3, 4, 8], ahead: bk.ahead || 21, advance: +bk.advance || 0, note: bk.note || '', off: bk.off || [], busy, updatedAt: Date.now() };
+}
+const bookUrl = () => appLink() + 'book.html#' + (S.settings.booking?.tok || '');
+async function publishBooking(quiet) {
+  const tok = S.settings.booking?.tok; if (!tok || S.mode !== 'cloud' || viewOnly()) return false;
+  try { await fb.F.setDoc(fb.F.doc(fb.db, 'portal', tok), { ownerUid: S.uid, data: JSON.stringify(bookingData()), updatedAt: Date.now() }, { merge: true }); return true; }
+  catch (e) { if (!quiet) toast(e.code === 'permission-denied' ? 'Links aren’t switched on yet — publish the Firestore rules (see the README).' : 'Couldn’t update the booking page: ' + esc(e.code || e.message), { kind: 'err', timeout: 8000 }); return false; }
+}
+let bookT = 0; function bookTouch(ops) { if (!S.settings.booking?.tok || S.mode !== 'cloud') return; if (!ops.some((o) => o.col === 'entries' || o.settings)) return; clearTimeout(bookT); bookT = setTimeout(() => publishBooking(true), 5000); }
+function openBooking() {
+  const bk = S.settings.booking || {}; const on = !!bk.tok; const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const days = bk.days || [1, 2, 3, 4, 5, 6];
+  const w = openSheet(`${sheetHead('Booking link', 'Clients pick a free slot')}
+    <div class="text-[13px] mute leading-relaxed mb-3">A page you can put in your Instagram bio or WhatsApp status. It shows the times you’re free (your logged and booked sessions are blocked out), and the client sends you the request on WhatsApp — nothing is booked until you confirm. Your client names stay private.</div>
+    ${S.mode !== 'cloud' ? '<div class="well px-3 py-2 text-[13.5px]">Sign in to make a booking link.</div>' : `
+    <div class="grid grid-cols-2 gap-2"><div><label class="fl">Open from</label><input class="inp" type="time" id="bkF" value="${bk.from || '10:00'}"></div><div><label class="fl">Until</label><input class="inp" type="time" id="bkT" value="${bk.to || '22:00'}"></div></div>
+    <label class="fl mt-2">Days open</label><div class="flex gap-1.5 flex-wrap" id="bkD">${DAYS.map((d, i) => `<button type="button" class="chip ${days.includes(i) ? 'on' : ''}" data-d="${i}">${d}</button>`).join('')}</div>
+    <div class="grid grid-cols-2 gap-2 mt-2"><div><label class="fl">Session lengths (hours)</label><input class="inp num" id="bkL" value="${(bk.lengths || [2, 3, 4, 8]).join(', ')}"></div><div><label class="fl">Advance ₹ (0 = none)</label><input class="inp num" id="bkA" type="number" inputmode="decimal" value="${+bk.advance || 0}"></div></div>
+    <label class="fl mt-2">Note for clients</label><input class="inp" id="bkN" placeholder="e.g. Advance is adjusted in the final bill" value="${esc(bk.note || '')}">
+    ${(upiOk(upiId()) ? '' : '<div class="text-[12px] mute mt-1">Add your UPI ID in Business profile to collect the advance.</div>')}${(S.settings.business?.phone ? '' : '<div class="text-[12px] mt-1" style="color:var(--warning)">Add your phone number in Business profile so requests reach your WhatsApp.</div>')}
+    ${on ? `<div class="well px-3 py-2 mt-3 text-[13px] break-all num">${esc(bookUrl())}</div>` : ''}
+    <div class="flex gap-2 mt-4 flex-wrap">${on ? '<button class="btn btn-ghost" id="bkOff">Turn off</button><button class="btn btn-ghost" id="bkOpen">Open</button><button class="btn btn-ghost" id="bkCopy">Copy link</button>' : ''}<button class="btn btn-amber flex-1" id="bkSave">${on ? 'Save & update' : 'Make booking link'}</button></div>`}`);
+  if (S.mode !== 'cloud') return;
+  $('#bkD', w).onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) b.classList.toggle('on'); };
+  $('#bkSave', w).onclick = async () => {
+    const lengths = $('#bkL', w).value.split(/[,\s]+/).map(toNum).filter((x) => x > 0 && x <= 16);
+    const nb = { ...(S.settings.booking || {}), tok: S.settings.booking?.tok || newToken(), from: $('#bkF', w).value || '10:00', to: $('#bkT', w).value || '22:00', days: [...w.querySelectorAll('#bkD .on')].map((b) => +b.dataset.d), lengths: lengths.length ? lengths : [2, 3, 4], advance: round2(toNum($('#bkA', w).value)), note: $('#bkN', w).value.trim() };
+    putSettings((s) => { s.booking = nb; });
+    if (await publishBooking()) { closeSheet(w); toast('Booking link ready. It updates by itself when you log or book sessions.', { timeout: 6000, actions: [{ label: 'Copy link', fn: () => copyText(bookUrl()) }] }); }
+  };
+  if ($('#bkCopy', w)) $('#bkCopy', w).onclick = () => copyText(bookUrl());
+  if ($('#bkOpen', w)) $('#bkOpen', w).onclick = () => window.open(bookUrl(), '_blank');
+  if ($('#bkOff', w)) $('#bkOff', w).onclick = async () => { if (!(await confirmSheet('Turn off the booking link?', 'The page stops working straight away. A new link later gets a different address.', 'Turn off', true))) return; const tok = S.settings.booking.tok; try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'portal', tok)); } catch {} putSettings((s) => { s.booking = { ...s.booking, tok: '' }; }); closeSheet(w); toast('Booking link turned off.', { kind: 'info' }); };
+}
+
 /* ---------- one project ---------- */
 function openProject(key) {
   const w = openSheet(`<div id="pjBody"></div>`);
@@ -1898,6 +2043,10 @@ function portalData(cid) {
     invoices: invs.map((d) => ({ no: d.number, date: d.date, dueDate: d.dueDate || '', total: d.totals.total, out: d.totals.outstanding, late: d.dueDate && d.dueDate < today ? Math.round((fromISO(today) - fromISO(d.dueDate)) / 864e5) : 0 })),
     work: un.slice(0, 60).map((e) => ({ date: e.date, what: entryTitle(e), hrs: e.type === 'session' ? +e.hours || 0 : 0, amt: +e.amount || 0 })), more: Math.max(0, un.length - 60),
     paid: paid.map((d) => ({ no: d.number, date: d.date, total: d.totals.total })),
+    quotes: allDocs('quote').filter((d) => d.clientId === cid && ['sent', 'accepted', 'converted'].includes(docStatus(d))).sort((a, x) => (x.date || '').localeCompare(a.date || '')).slice(0, 8).map((d) => { const r = rawDoc(d.id) || {};
+      return { id: qKey(d.id), no: d.number, date: d.date, valid: d.dueDate || '', st: docStatus(d), total: d.totals.total, project: d.projectName || '', notes: String(d.notes || '').slice(0, 600),
+        lines: (d.lines || []).slice(0, 40).map((l) => ({ d: l.desc || l.title || l.name || '', q: +l.qty || 0, u: l.unit || '', r: +l.rate || 0, a: (l.kind === 'discount' ? -1 : 1) * Math.abs(l.amount != null ? +l.amount : round2((+l.qty || 0) * (+l.rate || 0))) })),
+        accepted: r.accepted ? { name: r.accepted.name, at: r.accepted.at } : null, resetAt: +r.resetAt || 0 }; }),
     songs: allProjectKeys().filter((g) => g.key.split('::')[0] === cid && songsOf(g.key).length).map((g) => { const open = projectPaidUp(g.key);
       return { project: projectStats(g.key).name, paid: open, songs: songsOf(g.key).map((x) => ({ name: x.name, stage: x.stage, rev: x.rev || 0, incl: revIncl(g.key), link: x.stage === 'Delivered' && x.link && open ? x.link : '', locked: x.stage === 'Delivered' && !!x.link && !open })) }; }) };
 }
@@ -1980,7 +2129,8 @@ function openClientThread(cid, more = 0) {
   let lastM = '';
   const body = items.slice(cut).map((it) => { const m = (it.d || '').slice(0, 7); const sep = m && m !== lastM ? `<div class="tdate">${fromISO(m + '-01').toLocaleString('en-IN', { month: 'long', year: 'numeric' })}</div>` : ''; lastM = m || lastM; return sep + threadBubble(it); }).join('');
   const w = openSheet(`${sheetHead(esc(c.name), `<span class="num">${D.total > 0 ? `${inr(D.total)} due` : 'Nothing due'}</span>${D.cr > 0.5 ? ` · <span style="color:var(--success)">advance <span class="num">${inr(D.cr)}</span></span>` : ''}`)}
-    <div class="hscroll mb-3" style="gap:8px"><button class="chip" data-th="log">+ Log</button>${owe ? '<button class="chip" data-th="paid">Received</button>' : ''}${un ? '<button class="chip" data-th="inv">Make invoice</button>' : ''}<button class="chip" data-th="stmt">Statement</button><button class="chip" data-th="edit">Edit client</button></div>
+    <div class="hscroll mb-3" style="gap:8px"><button class="chip" data-th="log">+ Log</button>${owe ? '<button class="chip" data-th="paid">Received</button>' : ''}${un ? '<button class="chip" data-th="inv">Make invoice</button>' : ''}<button class="chip" data-th="stmt">Statement</button><button class="chip" data-th="pack">Hour pack</button><button class="chip" data-th="edit">Edit client</button></div>
+    ${packLine(c) ? `<div class="well px-3 py-2 mb-3 text-[13.5px]">${packLine(c)}${packInfo(c).low ? ' · <b style="color:var(--warning)">running low</b>' : ''}</div>` : ''}
     <div class="thread" id="thBox">${cut ? `<button class="btn btn-ghost btn-sm w-full" data-th="more">Show earlier (${cut})</button>` : ''}${body || '<div class="mute text-[14px] p-4 text-center">Nothing yet — log their first session from the bar.</div>'}</div>
     <div class="text-[12px] mute mt-2 text-center">Work on the left · money in on the right · invoices in the middle. Tap any to open it.</div>`, { tall: true });
   const box = $('#thBox', w); requestAnimationFrame(() => { const sc = box.closest('.sheet-body, .sheet') || box.parentElement; try { box.lastElementChild?.scrollIntoView({ block: 'end' }); } catch {} });
@@ -1989,7 +2139,7 @@ function openClientThread(cid, more = 0) {
     if (a === 'more') { closeSheet(w); setTimeout(() => openClientThread(cid, more + 120), 30); return; }
     closeSheet(w);
     const nm = (c.aliases?.[0] || c.name).trim();
-    setTimeout(() => { if (a === 'log') fillQuick(`${nm} `); if (a === 'paid') fillQuick(`${nm} received `); if (a === 'inv') ACT.genInvoice({ id: cid }); if (a === 'stmt') openStatement(cid); if (a === 'edit') openClientModal(client(cid)); }, 60);
+    setTimeout(() => { if (a === 'log') fillQuick(`${nm} `); if (a === 'paid') fillQuick(`${nm} received `); if (a === 'inv') ACT.genInvoice({ id: cid }); if (a === 'stmt') openStatement(cid); if (a === 'pack') openHourPack(cid); if (a === 'edit') openClientModal(client(cid)); }, 60);
   });
 }
 /* ---------- pull down at the top of any screen to search ---------- */
@@ -2150,8 +2300,13 @@ function openGlossary() {
 function boardOverview(k) {
   const B = S.board; const r = periodRange(B.range, B.from, B.to);
   const T = periodTotals(counts, r, docCounts);
-  const pr = prevRange(B.range); const P = pr ? periodTotals(counts, pr, docCounts) : null;
-  const delta = P && P.value ? Math.round(((T.value - P.value) / P.value) * 100) : null;
+  // a period that's still running is compared with the same stretch of the last one (1–5 Jan vs 1–5 Dec), not the whole of it
+  const pr0 = prevRange(B.range); const today = todayISO(); const running = pr0 && r[0] && today >= r[0] && today <= r[1];
+  const pr = running ? (() => { const days = Math.round((new Date(today) - new Date(r[0])) / 864e5); const [y, m, d] = pr0[0].split('-').map(Number); const to = isoDate(new Date(y, m - 1, d + days)); return [pr0[0], to < pr0[1] ? to : pr0[1]]; })() : pr0;
+  const P = pr ? periodTotals(counts, pr, docCounts) : null;
+  const flat = running && !T.value; // nothing logged yet this period → start at 0%, not −100%
+  const fresh = P && !P.value && T.value > 0; // last period had nothing by this point
+  const delta = flat ? 0 : fresh ? 1 : P && P.value ? Math.round(((T.value - P.value) / P.value) * 100) : null;
   const out = S.entries.filter((e) => !counts(e) && e.status !== 'Later' && e.status !== 'Booked');
   // breakdown
   const rows = new Map();
@@ -2168,7 +2323,7 @@ function boardOverview(k) {
     <div class="hscroll" style="margin-top:-4px">${PERIODS.map(([v, l]) => `<button class="chip ${B.range === v ? 'on' : ''}" data-act="bRange" data-v="${v}">${l}</button>`).join('')}</div>
     ${B.range === 'custom' ? `<div class="grid grid-cols-2 gap-2 mt-2"><input type="date" class="inp" data-board="from" value="${B.from}" aria-label="From"><input type="date" class="inp" data-board="to" value="${B.to}" aria-label="To"></div>` : ''}
     <section class="card p-4 mt-2">
-      <div class="flex items-start justify-between gap-2"><div class="lbl">Work logged · ${esc(rangeLabel(B.range, r))}</div>${delta != null ? `<span class="delta ${delta >= 0 ? 'up' : 'down'}" title="Compared with ${esc(rangeLabel(B.range === 'month' ? 'last' : B.range, pr))}: ${inr(P.value)}">${delta >= 0 ? '↑' : '↓'} ${delta >= 200 ? (T.value / P.value).toFixed(1) + '×' : Math.abs(delta) + '%'} <span style="font-weight:500;opacity:.8">vs ${esc(prevShort(B.range, pr))}</span></span>` : ''}</div>
+      <div class="flex items-start justify-between gap-2"><div class="lbl">Work logged · ${esc(rangeLabel(B.range, r))}</div>${delta != null ? `<span class="delta ${flat || delta === 0 ? 'flat' : delta > 0 ? 'up' : 'down'}" title="Compared with ${esc(fmtDate(pr[0]))} – ${esc(fmtDate(pr[1]))}${P ? ': ' + inr(P.value) : ''}">${flat ? '0%' : fresh ? '↑ new' : `${delta > 0 ? '↑' : delta < 0 ? '↓' : ''} ${delta >= 200 ? (T.value / P.value).toFixed(1) + '×' : Math.abs(delta) + '%'}`} <span style="font-weight:500;opacity:.8">${flat ? 'so far' : `vs ${running ? 'same days, ' : ''}${esc(prevShort(B.range, pr0))}`}</span></span>` : ''}</div>
       <div class="kpi" style="padding:0;--c:transparent"><div class="num kv" style="font-size:32px;line-height:38px">${inr(T.value)}</div></div>
       <div class="text-[13px] mute">${T.count} entr${T.count === 1 ? 'y' : 'ies'} · <span class="num">${hrs(T.hours)}</span>${T.reimb ? ` · incl. <span class="num">${inr(T.reimb)}</span> reimbursements` : ''}</div>
       <div class="grid grid-cols-3 gap-2 mt-3">
@@ -2454,12 +2609,12 @@ if (IS_BETA) {
     document.body.prepend(b);
   });
 }
-/* quick-bar examples built from the user's own clients (neutral when there are none) */
+/* quick-bar examples built from the user's own clients (generic names when there are none) */
 function quickExamples() {
   const used = new Map(); S.entries.forEach((e) => used.set(e.clientId, (used.get(e.clientId) || 0) + 1));
   const top = [...S.clients].filter((c) => !c.hidden).sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0));
   const nm = (c) => (c?.aliases?.[0] || c?.name || '').trim();
-  const a = nm(top[0]) || 'Asha', b = nm(top[1]) || 'Blue Room', c = nm(top[2]) || a;
+  const a = nm(top[0]) || 'Riya', b = nm(top[1]) || 'The Band', c = nm(top[2]) || a;
   return [`Today ${a} 3h mix`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
 }
 /* ---------- screen language (Settings → Appearance) ---------- */
@@ -2576,7 +2731,7 @@ async function exportEverything() {
   const { F, db } = fb; const out = { app: 'StudioLog', version: APP_VERSION, exportedAt: new Date().toISOString(), profiles: [] };
   for (const p of await cloudPaths()) {
     const prof = { id: p.id, name: p.name };
-    for (const col of ['clients', 'entries', 'invoices']) prof[col] = (await F.getDocs(F.collection(db, ...p.base, col))).docs.map((d) => d.data());
+    for (const col of ['clients', 'entries', 'invoices', 'costs']) prof[col] = (await F.getDocs(F.collection(db, ...p.base, col))).docs.map((d) => d.data());
     const st = await F.getDoc(F.doc(db, ...p.base, 'meta', 'settings')); prof.settings = st.exists() ? st.data() : null;
     out.profiles.push(prof);
   }
@@ -2605,7 +2760,7 @@ async function deleteAccount() {
       else await A.reauthenticateWithPopup(user, new A.GoogleAuthProvider());
       const paths = await cloudPaths(); stopCloud();
       for (const p of paths) {
-        for (const col of ['clients', 'entries', 'invoices', 'files', 'fileChunks']) {
+        for (const col of ['clients', 'entries', 'invoices', 'costs', 'files', 'fileChunks']) {
           const docs = (await F.getDocs(F.collection(db, ...p.base, col))).docs;
           for (let i = 0; i < docs.length; i += 400) { const b = F.writeBatch(db); docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
         }
@@ -2636,13 +2791,23 @@ function remindPlan(d) {
   return { log, step, last, next, due: todayISO() >= next };
 }
 const SEEN = { at: {}, t: 0, busy: false };
+const qKey = (id) => 'q' + String(id).replace(/[^A-Za-z0-9]/g, '');
+/* a client accepted a quotation on their link → mark it Accepted here, once per signature */
+function applySignoffs(cid, signs) {
+  if (!signs || viewOnly()) return; const ops = []; const done = [];
+  allDocs('quote').filter((d) => d.clientId === cid).forEach((d) => { const g = signs[qKey(d.id)]; const r = rawDoc(d.id); if (!g || !r || !(+g.at > (+r.signAt || 0))) return;
+    const st = docStatus(d); ops.push({ col: 'invoices', obj: { ...r, signAt: +g.at, accepted: { name: String(g.name || '').slice(0, 80), at: +g.at, sig: String(g.sig || '').slice(0, 9000), via: 'link', total: +g.total || d.totals.total }, status: ['converted', 'cancelled'].includes(st) ? r.status : 'accepted' } }); done.push(d); });
+  if (!ops.length) return; commit(ops);
+  done.forEach((d) => toast(`<b>${esc(d.client.name)}</b> accepted quotation <b class="num">${esc(d.number)}</b> (${inr(d.totals.total)}).`, { timeout: 9000, actions: [{ label: 'Open', fn: () => openDocView(d.id) }] }));
+}
 async function loadSeen() {
   if (S.mode !== 'cloud' || SEEN.busy || Date.now() - SEEN.t < 10 * 60 * 1000) return; SEEN.busy = true;
   try {
-    const cs = S.clients.filter((c) => c.portal); await Promise.all(cs.map(async (c) => { try { const r = await fb.F.getDoc(fb.F.doc(fb.db, 'portal', c.portal)); const x = r.exists() ? r.data() : null; SEEN.at[c.id] = x?.seenAt ? { at: +x.seenAt, n: +x.seenCount || 1 } : null; } catch {} }));
+    const cs = S.clients.filter((c) => c.portal); await Promise.all(cs.map(async (c) => { try { const r = await fb.F.getDoc(fb.F.doc(fb.db, 'portal', c.portal)); const x = r.exists() ? r.data() : null; SEEN.at[c.id] = x?.seenAt ? { at: +x.seenAt, n: +x.seenCount || 1 } : null; if (x?.signoffs) applySignoffs(c.id, x.signoffs); } catch {} }));
     SEEN.t = Date.now(); scheduleRender();
   } finally { SEEN.busy = false; }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSeen(); }); setTimeout(() => loadSeen(), 6000); setTimeout(() => loadSeen(), 30000);
 function seenTxt(cid) { const x = SEEN.at[cid]; if (!x) return ''; const m = Math.round((Date.now() - x.at) / 60000); return `seen ${m < 60 ? `${Math.max(1, m)} min` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`} ago`; }
 function remindersDue() { return allDocs('invoice').filter((d) => !['draft', 'cancelled'].includes(d.status) && d.totals.outstanding > 0.5 && remindPlan(d).due).length; }
 function followUps() {
@@ -2791,7 +2956,7 @@ function startDemo() {
   stopCloud();
   Object.assign(S, { mode: 'demo', uid: null, email: null, profiles: [], profile: 'main', board: { ...S.board, range: 'month' }, filters: { client: '', status: '', type: '', from: '', to: '', range: 'all' } });
   S.settings = mergeSettings(DEMO_SETTINGS);
-  const d = buildDemoRich(); S.clients = d.clients; S.entries = d.entries; S.invoices = d.invoices;
+  const d = buildDemoRich(); S.clients = d.clients; S.entries = d.entries; S.invoices = d.invoices; S.costs = d.costs || [];
   if (!$('#demoBar')) {
     const b = document.createElement('div'); b.id = 'demoBar';
     b.innerHTML = '<span><b>DEMO</b> · nothing is saved</span><button data-act="exitDemo">Create free account</button>';
@@ -2802,7 +2967,7 @@ function startDemo() {
 }
 function exitDemo() {
   $('#demoBar')?.remove();
-  S.clients = []; S.entries = []; S.invoices = []; S.settings = mergeSettings();
+  S.clients = []; S.entries = []; S.invoices = []; S.costs = []; S.settings = mergeSettings();
   while ($('#sheets').lastElementChild) { const t = $('#sheets').lastElementChild; t._popped = true; closeSheet(t); }
   showAuth();
 }
@@ -3929,7 +4094,7 @@ function clientCard(g) {
     <button type="button" class="flex items-start justify-between gap-3 w-full text-left" data-act="bOpen" data-k="client" data-id="${g.clientId}" aria-label="Open ${esc(c?.name || 'client')}">
       <div class="min-w-0">
         <div class="font-semibold text-[15.5px] truncate">${esc(c?.name || 'Unknown client')} <span class="mute font-normal">›</span></div>
-        <div class="text-[12px] mute mt-0.5 num">${inr(rateFor(c) || 0)}/hr · last work ${fmtDate(g.last)}</div>
+        <div class="text-[12px] mute mt-0.5 num">${inr(rateFor(c) || 0)}/hr · last work ${fmtDate(g.last)}</div>${packLine(c) ? `<div class="text-[12px] mt-0.5" style="color:${packInfo(c).low || packInfo(c).done ? 'var(--warning)' : 'var(--success)'}">${packLine(c)}</div>` : ''}
       </div>
       <div class="text-right flex-none">
         <div class="num text-[19px] font-semibold leading-none" style="color:var(--amber)">${inr(g.total)}</div>
@@ -4196,6 +4361,8 @@ $('#quick').addEventListener('submit', (e) => {
     if (sm && !/\d/.test(sm[1] || '')) { const p = sm[1] ? parseLine(sm[1]) : {}; startTimer({ clientId: p.clientId || '', project: p.project || '' }); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); return; }
     if (/^\s*(?:stop|end|finish)(?:\s+(?:the\s+)?(?:timer|session|clock))?\s*$/i.test(text) && tmrGet()) { stopTimer(); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); return; } }
   if (viewOnly()) { toast('View only — you can’t log in this shared profile.', { kind: 'warn' }); return; }
+  { const cst = parseCost(text); if (cst) { commit([{ col: 'costs', obj: cst }]); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon');
+    toast(`Expense · <b class="num">${inr(cst.amount)}</b> · ${esc(cst.category)}${cst.note && cst.note !== cst.category ? ' · ' + esc(cst.note) : ''}${cst.date !== todayISO() ? ' · ' + fmtDate(cst.date) : ''}`, { timeout: 5000, actions: [{ label: 'Edit', fn: () => openCostForm((S.costs || []).find((x) => x.id === cst.id) || cst) }, { label: 'Undo', fn: () => commit([{ col: 'costs', id: cst.id, del: true }]) }] }); return; } }
   if (quickLog(text)) { learnShape(text); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); }
 });
 
@@ -4254,6 +4421,7 @@ function quickLog(text) {
   if (future) { bookedToast(e, created ? c : null); return true; }
   const what = e.type === 'session' ? (e.qty ? `<span class="num">${e.qty}×</span> ${esc(e.task)}${e.hours ? ` · ${hrs(e.hours)}` : ''}` : `<span class="num">${hrs(e.hours)}</span> ${esc(e.task)}`) : esc(e.description);
   S.logFlash = e.id;
+  { const pk = packInfo(client(e.clientId)); if (pk && (pk.low || pk.done)) setTimeout(() => toast(`${esc(client(e.clientId).name)}: ${pk.done ? 'hour pack used up' : `only <b class="num">${hrs(pk.left)}</b> left in the hour pack`}. Offer them a new pack?`, { kind: 'warn', timeout: 6000, actions: [{ label: 'New pack', fn: () => openHourPack(e.clientId) }] }), 1200); }
   if (S.view === 'log') toast(`Logged · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>`, { timeout: 4000, actions: [...(+e.amount > 0 && !e.inDeal && ['Unbilled', 'Settled'].includes(e.status) ? [{ label: 'Invoice', fn: () => ACTIONS.eInvQ({ id: e.id }) }] : []), { label: 'Undo', fn: () => { const o = [{ col: 'entries', id: e.id, del: true }, ...(cu?.undo || [])]; if (created) o.push({ col: 'clients', id: c.id, del: true }); commit(o); toast('Removed.', { kind: 'info', timeout: 2500 }); } }] });
   else toast(`Logged ${what} · ${esc(c.name)}${e.project ? ' · ' + esc(e.project) : ''} · <b class="num">${e.inDeal ? (e.inDeal === 'deal' ? 'in flat deal' : 'not billed') : inr(e.amount)}</b>${e.status === 'Settled' ? ` · <b style="color:var(--success)">paid</b>${e.paidMode ? ' (' + esc(e.paidMode) + ')' : ''}` : ''}${created ? `<br><span class="mute">New client added${c.rateAuto ? ' · uses your default fee' : ` @ ${inr(c.rate)}/hr`}</span>` : ''}${rateNote ? `<br><span class="mute">${rateNote}</span>` : ''}`, {
     timeout: 7000,
@@ -5605,6 +5773,9 @@ function openDocView(id) {
         ${type === 'invoice' && (doc.payments || []).length ? '<button class="btn btn-sm" data-x="unpay">Mark unpaid</button>' : ''}
         <button class="btn btn-sm btn-danger" data-x="delete">Delete</button>
       </div></details>`; })()}
+    ${type === 'quote' ? (() => { const r = rawDoc(doc.id) || {}; const a = r.accepted; const c = client(doc.clientId);
+      return a ? `<div class="well px-3 py-2 mt-3 text-[13.5px]" style="color:var(--success)">✓ Accepted by <b>${esc(a.name)}</b> on ${fmtDate(isoDate(new Date(a.at)), true)}${a.via === 'link' ? ' · on the client link' : ''}${a.total != null && Math.abs(+a.total - t.total) > 0.5 ? `<div style="color:var(--warning)">The total changed after they accepted (${inr(a.total)} → ${inr(t.total)}). Send it again for a fresh sign-off.</div><button class="btn btn-sm mt-2" data-x="resign">Ask to accept again</button>` : ''}${a.sig ? `<div style="color:var(--ink)"><svg viewBox="0 0 300 100" style="height:56px;max-width:100%"><path d="${esc(a.sig)}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` : ''}</div>`
+        : !['converted', 'cancelled', 'declined'].includes(st) && c ? `<button class="btn w-full mt-3" data-x="signoff">${c.portal ? 'Send for sign-off' : 'Get it signed online'}</button><div class="text-[12px] mute mt-1">The client opens their link, reads the quotation and taps Accept with their name and signature. It turns Accepted here by itself.</div>` : ''; })() : ''}
     ${type === 'quote' && !['converted', 'cancelled'].includes(st) ? `<div class="seg mt-3">${['draft', 'sent', 'accepted', 'declined'].map((s) => `<button class="${st === s ? 'on' : ''}" data-qs="${s}">${STATUS_LABEL[s]}</button>`).join('')}</div>` : ''}
     ${type === 'invoice' && (doc.payments.length || credits.length) ? `<div class="lbl mt-4 mb-2">Payments & credits</div><div class="card overflow-hidden">
       ${doc.payments.map((p) => `<div class="row"><span class="flex-1"><span class="block text-[13.5px] font-semibold">${inr(p.amount)} · ${esc(p.mode)}</span><span class="block text-[12px] mute">${fmtDate(p.date, true)}${p.ref ? ' · ' + esc(p.ref) : ''}</span></span><button class="btn btn-sm btn-danger" data-delpay="${p.id}">Remove</button></div>`).join('')}
@@ -5642,6 +5813,13 @@ function openDocView(id) {
     if (b.dataset.delpay) { if (!(await confirmSheet('Remove payment?', 'Its amount goes back to outstanding.', 'Remove', true))) return; const nd = clean(cur); nd.payments = nd.payments.filter((p) => p.id !== b.dataset.delpay); saveDocRaw(nd); closeSheet(w); openDocView(id); }
     if (b.dataset.opencn) { closeSheet(w); openDocView(b.dataset.opencn); }
     if (x === 'more') openDocMore(cur, w);
+    if (x === 'resign') { const r0 = rawDoc(cur.id); commit([{ col: 'invoices', obj: { ...r0, accepted: null, status: 'sent', resetAt: Date.now() } }]); closeSheet(w); openDocView(cur.id); toast('Back to Sent — use Send for sign-off to share it again.', { kind: 'info' }); return; }
+    if (x === 'signoff') { const c = client(cur.clientId); if (S.mode !== 'cloud') return toast('Sign in to send quotations for sign-off.', { kind: 'warn' });
+      const r0 = rawDoc(cur.id); const ops = []; let cc = c; if (!c.portal) { cc = { ...c, portal: newToken() }; ops.push({ col: 'clients', obj: cc }); }
+      if (docStatus(cur) === 'draft') ops.push({ col: 'invoices', obj: { ...r0, status: 'sent' } }); if (ops.length) commit(ops);
+      if (!(await publishPortal(cc.id))) return; SEEN.t = 0;
+      const b0 = S.settings.business || {}; const tx = `Hi ${cc.name.split(' ')[0]}, here's quotation ${cur.number} for ${inr(cur.totals.total)}${cur.projectName ? ` (${cur.projectName})` : ''}. You can read it and accept it here:\n${portalUrl(cc.portal)}\n\n— ${b0.owner || b0.name || ''}`.trim();
+      closeSheet(w); window.open(waLink({ client: cc, clientId: cc.id }, tx), '_blank'); toast('Sent. You’ll see it turn Accepted when they sign.', { timeout: 5000 }); return; }
     if (x === 'delete') await deleteDocFull(cur, [w]);
   });
 }
@@ -5898,6 +6076,7 @@ VIEWS.invoices = function () {
       <div class="mcell"><span class="lbl">Unpaid</span><span class="num" style="color:var(--info)">${inr(k.pending)}</span><span class="mute text-[12px]">${k.pendingCount} invoice${k.pendingCount === 1 ? '' : 's'}${k.overdue ? ` · <span style="color:var(--danger)">${k.overdue} overdue</span>` : ''}${remindersDue() ? ` · <b style="color:var(--accent-ink)">${remindersDue()} to remind</b>` : ''}</span></div>
       <div class="mcell"><span class="lbl">Got this month</span><span class="num" style="color:var(--success)">${inr(k.settledMonth)}</span><button class="mute text-[12px] underline" data-act="nav" data-v="reports">Reports &amp; GST →</button></div>
     </div>
+    ${(() => { const [mf, mt] = periodRange('month'); const sp = costTotals(mf, mt).total; const got = receivedIn(mf, mt); return `<button class="card w-full text-left mt-2 flex items-center justify-between gap-3" style="padding:12px 16px" data-act="costs"><span><span class="lbl">This month</span><span class="block text-[14px] mt-0.5">Got <b class="num" style="color:var(--success)">${inr(got)}</b> · spent <b class="num" style="color:var(--danger)">${inr(sp)}</b></span></span><span class="text-right"><span class="lbl">Profit</span><span class="block num text-[17px] font-bold">${inr(got - sp)}</span></span></button>`; })()}
     ${followUps()}
     ${groups.length ? `<div class="lbl mt-5 mb-2">Ready to invoice</div>${groups.slice(0, S.moneyAll ? 99 : 3).map(clientCard).join('')}${groups.length > 3 && !S.moneyAll ? `<button class="btn btn-ghost btn-sm w-full" data-act="moneyAll">All ${groups.length} clients →</button>` : ''}<div class="lbl mt-6 mb-2">Invoices &amp; quotations</div>` : '<div class="mt-4"></div>'}` : '';
   return `${toInv}
@@ -5935,6 +6114,7 @@ function logItems() {
     if ((d.docType || 'invoice') === 'invoice') (d.payments || []).forEach((p, i) => out.push({ k: 'pay', d: p.date || d.date, t: (d.createdAt || 0) + 10 + i, doc: d, p }));
   });
   S.clients.forEach((c) => (c.creditLog || []).forEach((x) => { if (x.amount > 0) out.push({ k: 'advIn', d: x.date, t: 0, x, c }); }));
+  (S.costs || []).forEach((x) => out.push({ k: 'cost', d: x.date, t: x.createdAt || 0, x }));
   return out.filter((x) => x.d).sort((a, b) => a.d.localeCompare(b.d) || a.t - b.t);
 }
 function logBubble(it) {
@@ -5952,6 +6132,7 @@ function logBubble(it) {
   }
   if (it.k === 'paidDirect') return `<button class="lb lb-m" data-act="editEntry" data-id="${it.e.id}" data-s="${S2(clientName(it.e.clientId), 'paid')}"><span class="lb-top"><span class="lb-who">${esc(clientName(it.e.clientId))} paid</span><span class="num lb-amt">+ ${inr(it.e.amount)}</span></span><span class="lb-sub">${esc(it.e.paidMode || 'Paid')} · no invoice · ${esc(entryTitle(it.e))}</span></button>`;
   if (it.k === 'pay') return `<button class="lb lb-m" data-act="viewDocId" data-id="${it.doc.id}" data-s="${S2(it.doc.client?.name || clientName(it.doc.clientId), it.doc.number, 'paid')}"><span class="lb-top"><span class="lb-who">${esc(it.doc.client?.name || clientName(it.doc.clientId))} paid</span><span class="num lb-amt">+ ${inr(it.p.amount)}</span></span><span class="lb-sub">${esc(it.p.mode || 'Payment')} · ${esc(it.doc.number || 'invoice')}${it.p.note ? ' · ' + esc(it.p.note) : ''}</span></button>`;
+  if (it.k === 'cost') return `<button class="lb lb-m lb-out" data-act="editCost" data-id="${it.x.id}" data-s="${S2(it.x.note, it.x.category, 'expense spent')}"><span class="lb-top"><span class="lb-who">${esc(it.x.note || it.x.category)}</span><span class="num lb-amt">− ${inr(it.x.amount)}</span></span><span class="lb-sub">Spent · ${esc(it.x.category)}${it.x.mode ? ' · ' + esc(it.x.mode) : ''}</span></button>`;
   if (it.k === 'advIn') return `<button class="lb lb-m" data-act="cThread" data-id="${it.c.id}" data-s="${S2(it.c.name, 'advance')}"><span class="lb-top"><span class="lb-who">${esc(it.c.name)} · advance</span><span class="num lb-amt">+ ${inr(it.x.amount)}</span></span><span class="lb-sub">${esc(it.x.note || 'Kept for their next work')}</span></button>`;
   const d = it.doc; const kind = it.k === 'quote' ? 'Quotation' : it.k === 'credit' ? 'Credit note' : 'Invoice';
   const due = it.k === 'inv' && canSwipePay(d) ? ` · <span class="num">${inr(d.totals.outstanding)}</span> due` : '';
@@ -6080,6 +6261,11 @@ VIEWS.reports = function () {
       ${kpi('TDS · GST', `<span class="text-[17px]">${inr(tds)} · ${inr(gst)}</span>`, 'deducted · collected', 'var(--violet)')}
     </section>
     <div class="card p-4 mt-3"><div class="flex items-center justify-between mb-2"><div class="lbl">Billed vs received</div><div class="flex gap-3 text-[12px] mute"><span class="flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:${C1}"></span>Billed</span><span class="flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:${C2}"></span>Received</span></div></div>${chart}</div>
+    ${(() => { const ms = []; for (let d = new Date(y1, 3, 1); d <= new Date(y1 + 1, 2, 1); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) { const a = isoDate(d), b = isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0)); if (a > todayISO()) break; ms.push([d.toLocaleString('en-IN', { month: 'short', year: '2-digit' }), receivedIn(a, b), costTotals(a, b).total]); }
+      const ct = costTotals(from, to); const cats = {}; ct.list.forEach((c) => { cats[c.category] = (cats[c.category] || 0) + c.amount; }); const got = receivedIn(from, to);
+      return `<div class="lbl mt-5 mb-2 flex justify-between"><span>Profit · money in minus money out</span><button class="mute underline" style="text-transform:none" data-act="costs">Expenses →</button></div>
+      ${tbl(['Month', 'Got', 'Spent', 'Profit'], [...ms.map(([m, g, sp]) => [m, inr(g), sp ? inr(sp) : '—', `<b>${inr(g - sp)}</b>`]), ['<b>FY total</b>', `<b>${inr(got)}</b>`, `<b>${inr(ct.total)}</b>`, `<b>${inr(got - ct.total)}</b>`]])}
+      ${Object.keys(cats).length ? `<div class="flex flex-wrap gap-1.5 mt-2">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="mini">${esc(k)} · <b class="num">${inr(v)}</b></span>`).join('')}${sum(ct.list, (c) => c.gst || 0) ? `<span class="mini">GST you paid · <b class="num">${inr(sum(ct.list, (c) => c.gst || 0))}</b></span>` : ''}</div>` : '<div class="text-[12.5px] mute mt-1">Add your expenses (type “spent 4500 Plugin Alliance”) to see real profit.</div>'}`; })()}
     <div class="lbl mt-5 mb-2">By client</div>
     ${tbl(['Client', 'Invoices', 'Hours', 'Billed', 'TDS', 'Due'], clientsRows.map(([k, g]) => [esc(k), g.n, hrs(g.hours), inr(g.billed), g.tds ? inr(g.tds) : '—', g.out > 0.5 ? `<span style="color:var(--amber)">${inr(g.out)}</span>` : '—']))}
     <div class="lbl mt-5 mb-2">Outstanding by age (days past due)</div>
@@ -6392,6 +6578,7 @@ VIEWS.settings = function () {
         : S.mode === 'demo' ? `<div class="text-sm"><b>You’re exploring the demo.</b> Changes aren’t saved — try anything.</div><div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm btn-amber" data-act="exitDemo">Create free account</button><button class="btn btn-sm" data-act="exitDemo">Exit demo</button></div>`
         : `<div class="text-sm"><b>Not signed in</b> — your data stays on this device only.</div><div class="text-[13px] mute mt-1">Create an account to sync across devices and keep it safe. Your guest data comes with you.</div>${FB_READY ? `<button class="btn btn-sm btn-amber mt-3" data-act="goSignIn">Create account or sign in</button>` : ''}`}
     </section>
+    <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Booking link</div><div class="text-[13.5px]">${S.settings.booking?.tok ? 'On — clients can pick a free slot' : 'Let clients pick a free slot and request it on WhatsApp'}</div></div><button class="btn btn-sm btn-ghost" data-act="booking">${S.settings.booking?.tok ? 'Edit' : 'Set up'}</button></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Packages</div><div class="text-[14px]">${packages().length ? packages().map((p) => esc(p.name)).join(', ') : 'None yet'}</div><div class="text-[12px] mute mt-0.5">Group entries (e.g. old data) and keep them out of Board totals</div></div><button class="btn btn-sm" data-act="packages">Manage</button></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Profile</div><div class="flex items-center gap-2 font-semibold"><span style="width:10px;height:10px;border-radius:50%;background:${activeProfile().color}"></span>${esc(activeProfile().name)}</div><div class="text-[12px] mute mt-0.5">${profilesList().length} profile${profilesList().length === 1 ? '' : 's'} · everything below is for this profile only</div></div><button class="btn btn-sm" data-act="profiles">Manage</button></div></section>
     <button class="btn btn-amber w-full mt-3" data-act="templates">Invoice templates — choose, edit, import</button>
@@ -6432,7 +6619,7 @@ VIEWS.settings = function () {
 async function wipeAll() {
   if (!(await confirmSheet('Delete ALL data?', `Removes every client, entry and document${S.mode === 'cloud' ? ' from your cloud account' : ' on this device'}. Export a backup first. This can’t be undone.`, 'Delete everything', true))) return;
   const typed = prompt('Type DELETE to confirm'); if (typed !== 'DELETE') { toast('Cancelled.', { kind: 'info' }); return; }
-  commit([...S.entries.map((e) => ({ col: 'entries', id: e.id, del: true })), ...S.invoices.map((i) => ({ col: 'invoices', id: i.id, del: true })), ...S.clients.map((c) => ({ col: 'clients', id: c.id, del: true }))]);
+  commit([...(S.costs || []).map((e) => ({ col: 'costs', id: e.id, del: true })), ...S.entries.map((e) => ({ col: 'entries', id: e.id, del: true })), ...S.invoices.map((i) => ({ col: 'invoices', id: i.id, del: true })), ...S.clients.map((c) => ({ col: 'clients', id: c.id, del: true }))]);
   toast('All data deleted.', { kind: 'info' });
 }
 
@@ -6487,8 +6674,10 @@ function financeTables() {
   S.entries.filter((e) => counts(e) && e.date && !['Booked', 'Later'].includes(e.status)).forEach((e) => { const x = m(e.date.slice(0, 7)); x.work += +e.amount || 0; if (e.type === 'session') x.hours += +e.hours || 0; });
   live.forEach((d) => { if (d.date) m(d.date.slice(0, 7)).invoiced += +d.totals.total || 0; });
   pays.forEach((p) => { if (p[2] !== 'Advance' && p[0]) m(String(p[0]).slice(0, 7)).received += +p[3] || 0; });
-  const monthly = [['Month', 'Work logged (₹)', 'Hours', 'Invoiced (₹)', 'Received (₹)'],
-    ...Object.keys(months).sort().map((k) => [k, round2(months[k].work), round2(months[k].hours), round2(months[k].invoiced), round2(months[k].received)])];
+  (S.costs || []).forEach((c) => { if (c.date) { const x = m(c.date.slice(0, 7)); x.spent = (x.spent || 0) + (+c.amount || 0); } });
+  const monthly = [['Month', 'Work logged (₹)', 'Hours', 'Invoiced (₹)', 'Received (₹)', 'Spent (₹)', 'Profit (₹)'],
+    ...Object.keys(months).sort().map((k) => [k, round2(months[k].work), round2(months[k].hours), round2(months[k].invoiced), round2(months[k].received), round2(months[k].spent || 0), round2(months[k].received - (months[k].spent || 0))])];
+  const expenses = [['Date', 'What for', 'Category', 'Amount (₹)', 'GST in bill (₹)', 'Paid by'], ...[...(S.costs || [])].sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((c) => [c.date, c.note || '', c.category, round2(c.amount), round2(c.gst || 0), c.mode || ''])];
   const clients = [['Client', 'Short codes', 'Rate / hr', 'Phone', 'Not invoiced yet', 'Invoices unpaid', 'Advance held', 'Received (all time)'],
     ...[...S.clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => { const es = S.entries.filter((e) => e.clientId === c.id && counts(e));
       return [c.name, (c.aliases || []).join(', '), round2(c.rate || 0), c.phone || '', round2(sum(es.filter((e) => e.status === 'Unbilled'), (e) => e.amount)), round2(sum(live.filter((d) => d.clientId === c.id), (d) => d.totals.outstanding)), round2(creditOf(c)), round2(sum(pays.filter((p) => p[1] === c.name), (p) => p[3]))]; })];
@@ -6496,7 +6685,7 @@ function financeTables() {
   const summary = [['StudioLog — money at a glance', ''], ['Business', S.settings.business?.name || S.settings.business?.brand || ''], ['Updated', new Date().toLocaleString('en-IN')], ['', ''],
     ['Not invoiced yet (₹)', round2(k.unAmt)], ['Invoices unpaid (₹)', round2(k.pending)], ['Unpaid invoices', k.pendingCount], ['Overdue invoices', k.overdue], ['Received this month (₹)', round2(k.settledMonth)], ['', ''],
     ['Tabs', 'Ledger = every entry · Invoices · Payments = all money in · Monthly · Clients'], ['Note', 'This sheet is rewritten by StudioLog each time it updates. Add your own formulas or charts on a new tab so they stay.']];
-  const T = { Summary: summary, Ledger: ledger, Invoices: invoices, Payments: payments, Monthly: monthly, Clients: clients };
+  const T = { Summary: summary, Ledger: ledger, Invoices: invoices, Payments: payments, Expenses: expenses, Monthly: monthly, Clients: clients };
   Object.values(T).forEach((rows) => rows.forEach((r, i) => r.forEach((c, j) => { r[j] = safe(val(c)); })));
   return T;
 }
@@ -6551,7 +6740,7 @@ function saveFile(name, text, mime) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function exportJSON() {
-  const data = { app: 'StudioLog', brand: S.settings.business?.name || '', version: APP_VERSION, exportedAt: new Date().toISOString(), clients: S.clients, entries: S.entries, invoices: S.invoices, settings: S.settings };
+  const data = { app: 'StudioLog', brand: S.settings.business?.name || '', version: APP_VERSION, exportedAt: new Date().toISOString(), clients: S.clients, entries: S.entries, invoices: S.invoices, costs: S.costs, settings: S.settings };
   saveFile(`studiolog-backup-${activeProfile().name.replace(/[^\w-]+/g, '-')}-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
   localStorage.setItem(bkKey('last'), todayISO());
 }
@@ -6568,7 +6757,7 @@ async function importJSON(file) {
   const inv = Array.isArray(d.invoices) ? d.invoices : [];
   const where = S.mode === 'cloud' ? `your cloud account (<b>${esc(S.email)}</b>)` : 'this device';
   if (!(await confirmSheet('Import backup?', `Add/update <b>${d.clients.length}</b> clients, <b>${d.entries.length}</b> entries and <b>${inv.length}</b> invoices in ${where}. Items with the same ID are overwritten; nothing is deleted.`, 'Import'))) return;
-  const ops = [...d.clients.map((obj) => ({ col: 'clients', obj })), ...d.entries.map((obj) => ({ col: 'entries', obj })), ...inv.map((obj) => ({ col: 'invoices', obj }))].filter((o) => o.obj && o.obj.id);
+  const ops = [...d.clients.map((obj) => ({ col: 'clients', obj })), ...d.entries.map((obj) => ({ col: 'entries', obj })), ...inv.map((obj) => ({ col: 'invoices', obj })), ...(Array.isArray(d.costs) ? d.costs : []).map((obj) => ({ col: 'costs', obj }))].filter((o) => o.obj && o.obj.id);
   if (d.settings) {
     const st = mergeSettings({ ...S.settings, ...d.settings, business: { ...S.settings.business, ...(d.settings.business || {}) } });
     const seq = { ...S.settings.invoiceSeq }; Object.entries(d.settings.invoiceSeq || {}).forEach(([k, v]) => { seq[k] = Math.max(+seq[k] || 0, +v || 0); }); st.invoiceSeq = seq;
@@ -6684,6 +6873,8 @@ const ACTIONS = {
   deleteAccount: () => deleteAccount(),
   more: () => openMore(),
   ledSort: (d) => { S.filters.sort = d.v; render(true); },
+  costs: () => openCosts(), booking: () => openBooking(),
+  editCost: (d) => openCostForm((S.costs || []).find((x) => x.id === d.id)),
   logMore: () => { S.logMore = (S.logMore || 0) + 150; S.logKeep = true; render(true); },
   moneyAll: () => { S.moneyAll = true; render(true); },
   newEntry: () => openEntryModal(),
@@ -6921,7 +7112,7 @@ function openProfileForm(pr) {
     const nextList = [...list.map((x) => (x.id === S.profile && !x.prefix ? { ...x, prefix: curPrefix } : x)), { id, name, color, prefix }];
     try {
       if (S.mode === 'cloud') await Promise.race([fb.F.setDoc(fb.F.doc(fb.db, ...basePath(id), 'meta', 'settings'), clean(st)), new Promise((r) => setTimeout(r, 1500))]);
-      else localStorage.setItem(localKey(id), JSON.stringify({ clients: [], entries: [], invoices: [], settings: st }));
+      else localStorage.setItem(localKey(id), JSON.stringify({ clients: [], entries: [], invoices: [], costs: [], settings: st }));
     } catch (e) { toast('Couldn’t create the profile: ' + esc(e.code || e.message), { kind: 'err' }); return; }
     saveProfiles(nextList); closeSheet(w); switchProfile(id);
   };
@@ -7014,7 +7205,7 @@ function stopCloud() { S.unsubs.forEach((u) => { try { u(); } catch {} }); S.uns
 function startCloud(user) {
   stopCloud();
   // Cloud is the single source of truth: start empty, fill ONLY from Firestore snapshots.
-  Object.assign(S, { mode: 'cloud', user, uid: user.uid, email: user.email, clients: [], entries: [], invoices: [], settings: mergeSettings(), synced: { clients: false, entries: false, invoices: false, settings: false }, pending: false, role: isShared() ? 'view' : 'owner', sharesLoaded: false });
+  Object.assign(S, { mode: 'cloud', user, uid: user.uid, email: user.email, clients: [], entries: [], invoices: [], costs: [], settings: mergeSettings(), synced: { clients: false, entries: false, invoices: false, settings: false }, pending: false, role: isShared() ? 'view' : 'owner', sharesLoaded: false });
   const { F, db } = fb; const pend = {};
   const em = String(user.email || '').toLowerCase();
   if (em && F.query) S.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'shares'), F.where('email', '==', em)), (snap) => {
@@ -7031,7 +7222,7 @@ function startCloud(user) {
     if (!snap.metadata.fromCache && S.profile !== 'main' && !isShared() && !S.profiles.some((x) => x.id === S.profile)) { switchProfile('main'); return; }
     scheduleRender();
   }, (err) => console.warn(err)));
-  ['clients', 'entries', 'invoices'].forEach((col) => {
+  ['clients', 'entries', 'invoices', 'costs'].forEach((col) => {
     S.unsubs.push(F.onSnapshot(F.collection(db, ...basePath(), col), { includeMetadataChanges: true }, (snap) => {
       S[col] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       if (!snap.metadata.fromCache) S.synced[col] = true;
@@ -7083,7 +7274,7 @@ async function boot() {
   fb.A.onAuthStateChanged(fb.auth, (user) => { if (user) startCloud(user); else showAuth(); });
 }
 // test hook, local development only
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { remindPlan, reminderText, songsOf, projectPaidUp, allProjectKeys, financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { applySignoffs, qKey, newDocDraft, saveDocRaw, rawDoc, packInfo, parseCost, costTotals, receivedIn, bookingData, openHourPack, openCosts, openBooking, exportJSON, remindPlan, reminderText, songsOf, projectPaidUp, allProjectKeys, financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
 startTranslate();
 boot();
 </script>
