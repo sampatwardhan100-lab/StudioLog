@@ -5,7 +5,7 @@
 | | Version | Link |
 |---|---|---|
 | **Live app** | 2.29.0 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.31.1 (testing) | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Test version** | 2.31.2 (testing) | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -35,6 +35,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
+- **2.31.2** (test) — The quick bar's example hint now always uses generic names (*Today Riya 3h mix*) instead of one of your clients, so no real name shows on screen.
 - **2.31.1** (test) — The Board's *vs last month* badge no longer shows −100% at the start of a month: it starts at **0% so far**, and while the month is running it compares with the **same days** of last month (1–5 Jan vs 1–5 Dec), so the number is fair from day one.
 - **2.31.0** (test) — **Quotation sign-off**: open a quotation and tap *Get it signed online*. The client gets their link on WhatsApp, reads the quotation (items, total, valid-until, terms) and taps *Accept* with their name and an optional finger-drawn signature, or *Ask for changes*. StudioLog marks it Accepted by itself, shows who signed, when, and the signature, and lets you convert it to an invoice. Expired quotations can't be accepted; if you change the total after they've signed, you're told and can ask them to accept again. Needs the updated Firestore rules (one extra rule lets the link save only the acceptance).
 - **2.30.0** (test) — **Expenses & profit**: type *spent 4500 Plugin Alliance*, *bought SM58 9000* or *Splice 899 own* in the quick bar and it's saved as a business expense, sorted into Gear, Plugins, Subscriptions, Rent, Travel and more. Money shows *Got · Spent · Profit* for the month, Reports has a profit table per month and for the year, the Log shows expenses as red bubbles, and Google Sheets gets an Expenses tab. Lines that name a client still go in as their reimbursement. **Hour packs**: sell a block of hours up front (e.g. 20h for ₹15,000) from a client's timeline; the payment is kept as their advance, sessions use it at the pack rate, the card shows hours left, and you get a heads-up when it's nearly used. **Booking link**: Settings → Booking link makes a page (book.html) showing your free slots (your booked and logged sessions are blocked out, client names stay hidden); clients pick a day and time and send the request on WhatsApp, with an optional UPI advance.
