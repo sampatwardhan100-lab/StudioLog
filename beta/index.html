@@ -560,7 +560,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.31.3';
+const APP_VERSION = '2.31.4';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -6698,7 +6698,7 @@ async function gsSync({ interactive = true, quiet = false } = {}) {
     if (id) { try { meta = await gsApi(`/${id}?fields=sheets.properties`); } catch (e) { if (e.code === 404 || e.code === 403) { id = null; } else throw e; } }
     if (!id) {
       const title = `StudioLog · ${S.settings.business?.name || 'my studio'} · money`;
-      const made = await gsApi('', { method: 'POST', body: { properties: { title, locale: 'en_IN', timeZone: 'Asia/Kolkata' }, sheets: names.map((n, i) => ({ properties: { title: n, index: i, gridProperties: { frozenRowCount: n === 'Summary' ? 0 : 1 } } })) } });
+      const made = await gsApi('', { method: 'POST', body: { properties: { title, locale: 'en_GB', timeZone: 'Asia/Kolkata' }, sheets: names.map((n, i) => ({ properties: { title: n, index: i, gridProperties: { frozenRowCount: n === 'Summary' ? 0 : 1 } } })) } });
       id = made.spreadsheetId; meta = made;
       const reqs = (made.sheets || []).filter((x) => x.properties.title !== 'Summary').map((x) => ({ repeatCell: { range: { sheetId: x.properties.sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true }, backgroundColor: { red: 0.99, green: 0.94, blue: 0.86 } } }, fields: 'userEnteredFormat(textFormat,backgroundColor)' } }));
       const sum1 = (made.sheets || []).find((x) => x.properties.title === 'Summary'); if (sum1) reqs.push({ repeatCell: { range: { sheetId: sum1.properties.sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 13 } } }, fields: 'userEnteredFormat.textFormat' } });
