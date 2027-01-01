@@ -35,6 +35,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
+- **2.31.3** (test) — Quick bar hint goes back to using your own most-used client (it's only ever shown to you, from your own data); new accounts with no clients see generic examples.
 - **2.31.2** (test) — The quick bar's example hint now always uses generic names (*Today Riya 3h mix*) instead of one of your clients, so no real name shows on screen.
 - **2.31.1** (test) — The Board's *vs last month* badge no longer shows −100% at the start of a month: it starts at **0% so far**, and while the month is running it compares with the **same days** of last month (1–5 Jan vs 1–5 Dec), so the number is fair from day one.
 - **2.31.0** (test) — **Quotation sign-off**: open a quotation and tap *Get it signed online*. The client gets their link on WhatsApp, reads the quotation (items, total, valid-until, terms) and taps *Accept* with their name and an optional finger-drawn signature, or *Ask for changes*. StudioLog marks it Accepted by itself, shows who signed, when, and the signature, and lets you convert it to an invoice. Expired quotations can't be accepted; if you change the total after they've signed, you're told and can ask them to accept again. Needs the updated Firestore rules (one extra rule lets the link save only the acceptance).
