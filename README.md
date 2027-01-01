@@ -4,8 +4,8 @@
 
 | | Version | Link |
 |---|---|---|
-| **Live app** | 2.31.3 | https://sampatwardhan100-lab.github.io/StudioLog/ |
-| **Test version** | 2.31.4 (testing) | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
+| **Live app** | 2.31.4 | https://sampatwardhan100-lab.github.io/StudioLog/ |
+| **Test version** | 2.31.4 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -35,7 +35,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
-- **2.31.4** (test) — Fix: *Create my Google Sheet* failed with “Unsupported locale: en_IN”. The sheet is now made with the UK English locale (day/month/year dates, India time zone); amounts keep the Indian ₹ format.
+- **2.31.4** — Fix: *Create my Google Sheet* failed with “Unsupported locale: en_IN”. The sheet is now made with the UK English locale (day/month/year dates, India time zone); amounts keep the Indian ₹ format.
 - **2.31.3** — Quick bar hint goes back to using your own most-used client (it's only ever shown to you, from your own data); new accounts with no clients see generic examples.
 - **2.31.2** — The quick bar's example hint now always uses generic names (*Today Riya 3h mix*) instead of one of your clients, so no real name shows on screen.
 - **2.31.1** — The Board's *vs last month* badge no longer shows −100% at the start of a month: it starts at **0% so far**, and while the month is running it compares with the **same days** of last month (1–5 Jan vs 1–5 Dec), so the number is fair from day one.
