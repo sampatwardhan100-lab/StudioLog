@@ -560,7 +560,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.31.2';
+const APP_VERSION = '2.31.3';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -2609,9 +2609,12 @@ if (IS_BETA) {
     document.body.prepend(b);
   });
 }
-/* quick-bar examples: always generic names — never a real client's (the hint is on screen for anyone to see) */
+/* quick-bar examples built from the user's own clients (generic names when there are none) */
 function quickExamples() {
-  const a = 'Riya', b = 'The Band', c = 'Riya';
+  const used = new Map(); S.entries.forEach((e) => used.set(e.clientId, (used.get(e.clientId) || 0) + 1));
+  const top = [...S.clients].filter((c) => !c.hidden).sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0));
+  const nm = (c) => (c?.aliases?.[0] || c?.name || '').trim();
+  const a = nm(top[0]) || 'Riya', b = nm(top[1]) || 'The Band', c = nm(top[2]) || a;
   return [`Today ${a} 3h mix`, `Yesterday ${b} 2.5h mix`, `Add ₹900 cab reimbursement to ${c}`, `${a} 8 hours at Rs 800 on 25th Nov`];
 }
 /* ---------- screen language (Settings → Appearance) ---------- */
