@@ -226,6 +226,7 @@
   .delta{font-size:12px;font-weight:700;padding:1px 6px;border-radius:var(--radius-pill)}
   .delta.up{color:var(--success);background:color-mix(in srgb,var(--success) 12%,transparent)}
   .delta.down{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+  .delta.flat{color:var(--ink-muted);background:color-mix(in srgb,currentColor 10%,transparent)}
   .mc-search{position:relative;display:block}
   .mc-search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--ink-muted);pointer-events:none}
   .mc-search .inp{padding-left:42px;background:var(--surface-2);border-color:var(--border)}
@@ -559,7 +560,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.31.0';
+const APP_VERSION = '2.31.1';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -2299,8 +2300,13 @@ function openGlossary() {
 function boardOverview(k) {
   const B = S.board; const r = periodRange(B.range, B.from, B.to);
   const T = periodTotals(counts, r, docCounts);
-  const pr = prevRange(B.range); const P = pr ? periodTotals(counts, pr, docCounts) : null;
-  const delta = P && P.value ? Math.round(((T.value - P.value) / P.value) * 100) : null;
+  // a period that's still running is compared with the same stretch of the last one (1–5 Jan vs 1–5 Dec), not the whole of it
+  const pr0 = prevRange(B.range); const today = todayISO(); const running = pr0 && r[0] && today >= r[0] && today <= r[1];
+  const pr = running ? (() => { const days = Math.round((new Date(today) - new Date(r[0])) / 864e5); const [y, m, d] = pr0[0].split('-').map(Number); const to = isoDate(new Date(y, m - 1, d + days)); return [pr0[0], to < pr0[1] ? to : pr0[1]]; })() : pr0;
+  const P = pr ? periodTotals(counts, pr, docCounts) : null;
+  const flat = running && !T.value; // nothing logged yet this period → start at 0%, not −100%
+  const fresh = P && !P.value && T.value > 0; // last period had nothing by this point
+  const delta = flat ? 0 : fresh ? 1 : P && P.value ? Math.round(((T.value - P.value) / P.value) * 100) : null;
   const out = S.entries.filter((e) => !counts(e) && e.status !== 'Later' && e.status !== 'Booked');
   // breakdown
   const rows = new Map();
@@ -2317,7 +2323,7 @@ function boardOverview(k) {
     <div class="hscroll" style="margin-top:-4px">${PERIODS.map(([v, l]) => `<button class="chip ${B.range === v ? 'on' : ''}" data-act="bRange" data-v="${v}">${l}</button>`).join('')}</div>
     ${B.range === 'custom' ? `<div class="grid grid-cols-2 gap-2 mt-2"><input type="date" class="inp" data-board="from" value="${B.from}" aria-label="From"><input type="date" class="inp" data-board="to" value="${B.to}" aria-label="To"></div>` : ''}
     <section class="card p-4 mt-2">
-      <div class="flex items-start justify-between gap-2"><div class="lbl">Work logged · ${esc(rangeLabel(B.range, r))}</div>${delta != null ? `<span class="delta ${delta >= 0 ? 'up' : 'down'}" title="Compared with ${esc(rangeLabel(B.range === 'month' ? 'last' : B.range, pr))}: ${inr(P.value)}">${delta >= 0 ? '↑' : '↓'} ${delta >= 200 ? (T.value / P.value).toFixed(1) + '×' : Math.abs(delta) + '%'} <span style="font-weight:500;opacity:.8">vs ${esc(prevShort(B.range, pr))}</span></span>` : ''}</div>
+      <div class="flex items-start justify-between gap-2"><div class="lbl">Work logged · ${esc(rangeLabel(B.range, r))}</div>${delta != null ? `<span class="delta ${flat || delta === 0 ? 'flat' : delta > 0 ? 'up' : 'down'}" title="Compared with ${esc(fmtDate(pr[0]))} – ${esc(fmtDate(pr[1]))}${P ? ': ' + inr(P.value) : ''}">${flat ? '0%' : fresh ? '↑ new' : `${delta > 0 ? '↑' : delta < 0 ? '↓' : ''} ${delta >= 200 ? (T.value / P.value).toFixed(1) + '×' : Math.abs(delta) + '%'}`} <span style="font-weight:500;opacity:.8">${flat ? 'so far' : `vs ${running ? 'same days, ' : ''}${esc(prevShort(B.range, pr0))}`}</span></span>` : ''}</div>
       <div class="kpi" style="padding:0;--c:transparent"><div class="num kv" style="font-size:32px;line-height:38px">${inr(T.value)}</div></div>
       <div class="text-[13px] mute">${T.count} entr${T.count === 1 ? 'y' : 'ies'} · <span class="num">${hrs(T.hours)}</span>${T.reimb ? ` · incl. <span class="num">${inr(T.reimb)}</span> reimbursements` : ''}</div>
       <div class="grid grid-cols-3 gap-2 mt-3">
