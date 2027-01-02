@@ -522,9 +522,10 @@
       </form>
       <nav id="nav" aria-label="Sections">
         <button class="navb" data-act="nav" data-v="dash"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></span><span class="navt">Board</span></button>
+        <button class="navb" data-act="nav" data-v="live"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/></svg></span><span class="navt">Live</span></button>
         <button class="navb" data-act="nav" data-v="log"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3h11A2.5 2.5 0 0120 5.5v8a2.5 2.5 0 01-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 014 14.5z"/><path d="M8 8h8M8 11.5h5"/></svg></span><span class="navt">Log</span></button>
                 <button class="navb" data-act="nav" data-v="invoices"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg></span><span class="navt">Money</span></button>
-        <button class="navb" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span><span class="navt">Clients</span></button>
+        <button class="navb rail-only" data-act="nav" data-v="clients"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg></span><span class="navt">Clients</span></button>
         <button class="navb rail-only" data-act="nav" data-v="ledger"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="navt">History</span></button>
         <button class="navb rail-only" data-act="nav" data-v="files"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></span>Files</button>
         <button class="navb rail-only" data-act="nav" data-v="reports"><span class="navp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg></span>Reports</button>
@@ -567,7 +568,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.31.4-lab.1';
+const APP_VERSION = '2.31.4-lab.2';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -1442,7 +1443,7 @@ function rememberRateOps(ops, e, prev) {
 
 
 /* ============================ Mobile Core helpers ============================ */
-const VIEW_TITLES = { log: 'Log', dash: 'Board', quick: 'Shortcuts', ledger: 'History', invoices: 'Money', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
+const VIEW_TITLES = { live: 'Live', log: 'Log', dash: 'Board', quick: 'Shortcuts', ledger: 'History', invoices: 'Money', clients: 'Clients', files: 'Files', reports: 'Reports', settings: 'Settings' };
 const MORE_VIEWS = ['quick', 'ledger', 'files', 'reports', 'settings'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const LS_THEME = 'studiolog.theme', LS_SWIPED = 'studiolog.swipeHint';
@@ -1479,6 +1480,7 @@ function openMore() {
   const item = (act, v, icon, label, sub) => `<button class="row" data-act="${act}" ${v ? `data-v="${v}"` : ''}><span class="tag" style="--tc:var(--accent)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span><span class="flex-1 min-w-0"><span class="block font-semibold">${label}</span><span class="block text-[14px] mute">${sub}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mute" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
   const w = openSheet(`${sheetHead('More')}
     <div class="card overflow-hidden">
+      ${item('go', 'clients', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/>', 'Clients', 'Everyone you work for — balances, timelines, statements')}
       ${item('go', 'ledger', '<path d="M4 6h16M4 12h16M4 18h10"/>', 'History', 'Every entry like a bank statement — sort by date, client, project, amount; filter, select many')}
       ${item('go', 'quick', '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>', 'Shortcuts', 'Tiles, your clients, timer, what you can type')}
       ${item('costs', '', '<path d="M12 3v18M7 7h7a3 3 0 010 6H9a3 3 0 000 6h8"/>', 'Expenses & profit', 'What you spent on the business — gear, plugins, rent, travel — and what’s left')}
@@ -2237,6 +2239,7 @@ const tmrSet = (t) => {
   if (S.mode === 'cloud') { S.timer = t || null; fb.F.setDoc(fb.F.doc(fb.db, 'users', S.uid, 'meta', 'timer'), { t: t || null, at: Date.now() }).catch((e) => console.warn('timer', e)); }
   else if (t) localStorage.setItem(tmrKey(), JSON.stringify(t)); else localStorage.removeItem(tmrKey());
   renderTimer();
+  if (S.view === 'live') scheduleRender();
 };
 const tmrElapsed = (t) => Math.max(0, (t.pausedAt || Date.now()) - t.start - (t.pausedMs || 0));
 const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -2270,7 +2273,7 @@ function tmrBudget(t) {
 const tmrLevel = (g) => !g ? '' : g.used >= g.budget ? 'over' : g.used >= g.budget * 0.8 ? 'near' : '';
 function renderTimer() {
   const box = $('#tmr'); if (!box) return; const t = tmrGet(); clearInterval(tmrTick);
-  if (!t) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+  if (!t || (S.view === 'live' && !S.tmrSheet?.isConnected)) { box.innerHTML = ''; box.classList.add('hidden'); if (t && !t.pausedAt) tmrTick = setInterval(() => { const lt = $('#liveT'); if (lt) lt.textContent = clock(tmrElapsed(tmrGet() || t)); }, 1000); return; }
   const c = t.clientId && t.pid === S.profile ? client(t.clientId) : null; const other = t.pid && t.pid !== S.profile;
   const long = !t.pausedAt && tmrElapsed(t) > tmrRemindH() * 3600e3 && Date.now() > (t.snooze || 0);
   const g = other ? null : tmrBudget(t); const lv = tmrLevel(g);
@@ -2278,11 +2281,12 @@ function renderTimer() {
   box.innerHTML = `<div class="tmr ${t.pausedAt ? 'paused' : ''} ${lv}" role="button" tabindex="0" data-act="tmrOpen" aria-label="Open the timer">
     <span class="tdot" aria-hidden="true"></span><span class="tico">${tIco(taskIcon(t.task), 17)}</span><span class="min-w-0 flex-1"><b class="num" id="tmrT">${clock(tmrElapsed(t))}</b><span class="block text-[11.5px] mute truncate">${t.pausedAt ? 'Paused · ' : ''}${esc(t.song || t.project || (c ? c.name : 'Session'))}${t.task ? ' · ' + esc(t.task) : ''}${other ? ' · in ' + esc(t.pname || 'another profile') : ''}${long ? ' · still going?' : lv === 'over' ? ' · over budget' : lv === 'near' ? ' · budget nearly used' : ''}</span></span>
     <button class="btn btn-sm" data-act="tmrPause" aria-label="${t.pausedAt ? 'Resume' : 'Pause'}">${tIco(t.pausedAt ? 'play' : 'pause', 15)}</button><button class="btn btn-sm btn-amber" data-act="tmrStop">${tIco('stop', 14)} Stop</button></div>`;
-  if (!t.pausedAt) tmrTick = setInterval(() => { const el = $('#tmrT'); if (el) el.textContent = clock(tmrElapsed(tmrGet() || t)); const r = $('#tmrRingT'); if (r) r.textContent = clock(tmrElapsed(tmrGet() || t)); }, 1000);
+  if (!t.pausedAt) tmrTick = setInterval(() => { const el = $('#tmrT'); if (el) el.textContent = clock(tmrElapsed(tmrGet() || t)); const r = $('#tmrRingT'); if (r) r.textContent = clock(tmrElapsed(tmrGet() || t)); const lt = $('#liveT'); if (lt) lt.textContent = clock(tmrElapsed(tmrGet() || t)); }, 1000);
   if (S.tmrSheet?.isConnected) S.tmrSheet._draw?.();
 }
-function startTimer(o = {}) {
+async function startTimer(o = {}) {
   if (tmrGet()) { toast('A timer is already running — stop it first.', { kind: 'warn' }); return; }
+  if (o.clientId && !o.project && !o.noAsk && ongoingProjects(o.clientId).length) { const r = await askProject(o.clientId); if (!r) return; o = { ...o, ...r, task: o.task || r.task, noAsk: true }; if (r.songId) { const sg = songsOf(projKey(o.clientId, r.project)).find((x) => x.id === r.songId); o.song = sg?.name || ''; } }
   const c = o.clientId ? client(o.clientId) : null;
   tmrSet({ start: Date.now(), clientId: o.clientId || '', project: o.project || '', songId: o.songId || '', song: o.song || '', task: o.task || '', pausedMs: 0, pid: S.profile, pname: activeProfile().name });
   toast(`Timer started${c ? ` · <b>${esc(c.name)}</b>` : ''}${o.song ? ` · ${esc(o.song)}` : o.project ? ` · ${esc(o.project)}` : ''}${o.task ? ` · ${esc(o.task)}` : ''}. Tap the timer bar to switch task or stop.`, { timeout: 4500 });
@@ -2312,7 +2316,7 @@ function openTimerStart(pre = {}) {
     if (pj) { sel.project = pj.dataset.pj; sel.songId = ''; draw(); } else if (sg) { sel.songId = sg.dataset.sg; draw(); } else if (tk) { sel.task = sel.task === tk.dataset.tk ? '' : tk.dataset.tk; draw(); }
     else if (e.target.closest('#tsGo')) { const key = sel.clientId && sel.project ? projKey(sel.clientId, sel.project) : ''; const s = key && sel.songId ? songsOf(key).find((x) => x.id === sel.songId) : null;
       const pn = key ? (projectStats(key).name || sel.project.trim()) : sel.project.trim();
-      closeSheet(w); startTimer({ clientId: sel.clientId, project: pn, songId: s?.id || '', song: s?.name || '', task: sel.task }); }
+      closeSheet(w); startTimer({ clientId: sel.clientId, project: pn, songId: s?.id || '', song: s?.name || '', task: sel.task, noAsk: true }); }
   });
   draw();
 }
@@ -2350,9 +2354,11 @@ function openTimerSheet() {
       ${lv ? `<div class="well px-3 py-2 mb-3 text-[13.5px] flex gap-2" style="color:${col}">${tIco('alert', 17)}<span>${lv === 'over' ? `Over the ${hrs(g.budget)} ${g.of} budget by <b class="num">${hrs(round2(g.used - g.budget))}</b>. Let ${esc(c?.name || 'the client')} know before you carry on.` : `<b class="num">${hrs(round2(g.budget - g.used))}</b> left of the ${hrs(g.budget)} ${g.of} budget.`}</span></div>` : ''}
       ${long ? `<div class="well px-3 py-2 mb-3 text-[13.5px]"><div class="flex gap-2">${tIco('bell', 17)}<span>Still going? This timer has run <b class="num">${hrs(round2(el / 3600e3))}</b>.</span></div>
         <div class="flex gap-1.5 flex-wrap mt-2"><button class="btn btn-sm" data-x="snooze">Still working</button><button class="btn btn-sm" data-x="back" data-h="1">Stopped 1h ago</button><button class="btn btn-sm" data-x="back" data-h="2">Stopped 2h ago</button></div></div>` : ''}
+      ${longPause(t) ? `<div class="well px-3 py-2 mb-3 text-[13.5px]">Paused for ${Math.round((Date.now() - t.pausedAt) / 60000)} min. End the session when you paused?<div class="flex gap-2 mt-2"><button class="btn btn-sm btn-amber" data-x="stop">End it there</button><button class="btn btn-sm" data-x="pause">Resume</button></div></div>` : ''}
       <div class="lbl mb-2">Task · tap to switch (the time so far is logged)</div>
       <div class="flex flex-wrap gap-1.5">${tmrTasks().map((k) => `<button class="chip ${t.task === k ? 'on' : ''}" data-tk="${esc(k)}" style="display:inline-flex;gap:6px;align-items:center">${tIco(taskIcon(k), 16)}${esc(k)}</button>`).join('')}</div>
       <div class="flex gap-2 mt-5"><button class="btn flex-1" data-x="pause">${tIco(t.pausedAt ? 'play' : 'pause', 15)} ${t.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn btn-amber flex-1" data-x="stop">${tIco('stop', 14)} Stop & log</button></div>
+      <button class="btn btn-sm w-full mt-2" data-x="proj">Change project · ${esc(t.project || 'none')}</button>
       <div class="flex gap-2 mt-2"><button class="btn btn-ghost btn-sm flex-1" data-x="remind">${tIco('bell', 14)} Check on me after ${tmrRemindH()}h</button><button class="btn btn-ghost btn-sm flex-1" data-x="discard">Discard timer</button></div>`;
   };
   w.addEventListener('click', async (e) => {
@@ -2360,6 +2366,7 @@ function openTimerSheet() {
     if (tk) { tmrSwitch(tk.dataset.tk); return; }
     if (x === 'pause') ACTIONS.tmrPause();
     if (x === 'stop') { closeSheet(w); stopTimer(); }
+    if (x === 'proj') { closeSheet(w); tmrChangeProject(); return; }
     if (x === 'remind') { const v = prompt('Ask “still going?” after how many hours?', tmrRemindH()); if (v !== null && toNum(v) >= 1) { putSettings((st) => { st.timerRemindH = Math.min(24, Math.round(toNum(v))); }); setTimeout(() => w._draw(), 50); } return; }
     if (x === 'snooze') tmrSet({ ...t, snooze: Date.now() + 3600e3 });
     if (x === 'back') { const h = +e.target.closest('[data-h]').dataset.h; closeSheet(w); tmrSet({ ...t, pausedAt: Math.max(t.start + 60000, Date.now() - h * 3600e3) }); stopTimer(); }
@@ -2374,8 +2381,10 @@ function stopTimer() {
   const end = t.pausedAt || Date.now(); const st = new Date(t.start), en = new Date(end);
   const workMs = tmrElapsed({ ...t, pausedAt: end }); const brk = Math.round((t.pausedMs || 0) / 60000);
   if (workMs < 60000) { tmrSet(null); toast('Timer stopped — under a minute, nothing logged.', { kind: 'info' }); return; }
+  const wasPaused = !!t.pausedAt;
   if (!t.pausedAt) tmrSet({ ...t, pausedAt: end }); // keep it (paused) until the entry is saved
   const c = t.clientId ? client(t.clientId) : null;
+  if (c) { openStopSheet({ ...t, pausedAt: end, _wasPaused: wasPaused }); return; }
   openEntryModal({ type: 'session', source: 'timer', songId: t.songId || undefined, song: t.song || undefined, description: t.song || '', date: isoDate(st), clientId: t.clientId || '', project: t.project || '', task: t.task || (c ? '' : '') || 'Sound Engineering', start: hhmm(st), end: hhmm(en), breakMin: brk || undefined, hours: round2(workMs / 3600e3) || 0.02, status: 'Unbilled' },
     { onSave: () => { tmrSet(null); } });
   toast('Check the times and save — the timer clears when you do.', { kind: 'info', timeout: 3500 });
@@ -6230,6 +6239,117 @@ VIEWS.invoices = function () {
 
 /* ---------- Reports tab ---------- */
 VIEWS.files = filesView;
+/* ---------- LAB: billing rounding — minimum hour, then steps, with a little grace just past a step ---------- */
+const rnd = () => ({ min: +(S.settings.roundMin ?? 60), step: +(S.settings.roundStep ?? 30), grace: +(S.settings.roundGrace ?? 10) });
+function roundOptions(mins) {
+  const { min, step, grace } = rnd(); const m = Math.max(1, Math.round(mins)); const opt = []; const add = (v, why) => { if (!opt.some((o) => o.min === v)) opt.push({ min: v, why }); };
+  let sug;
+  if (m <= min) { sug = min; add(min, `${hrs(min / 60)} minimum`); }
+  else { const down = min + Math.floor((m - min) / step) * step; const up = m === down ? down : down + step; sug = m - down <= grace ? down : up; add(sug, sug === down ? `within ${grace} min of ${hrs(down / 60)}` : `rounded up to the next ${step} min`); if (down !== sug) add(down, 'rounded down'); if (up !== sug) add(up, 'rounded up'); }
+  add(m, 'exact time');
+  return { sug, opt: opt.map((o) => ({ ...o, h: round2(o.min / 60), sug: o.min === sug })).sort((a, b) => a.min - b.min) };
+}
+// Stop: pick how long to charge, then it's logged straight away (Edit opens the full form)
+function openStopSheet(t) {
+  const end = t.pausedAt || Date.now(); const mins = tmrElapsed({ ...t, pausedAt: end }) / 60000; const c = client(t.clientId);
+  const base = timerEntry(t, end); const sv = serviceOf(base.task) || defaultService(); const R = roundOptions(mins);
+  const w = openSheet(`${sheetHead('How long to charge?', `${esc(c?.name || '')}${t.project ? ' · ' + esc(t.project) : ''}${t.song ? ' · ' + esc(t.song) : ''}`)}
+    <div class="well px-3 py-2 mb-3 text-[13.5px] flex gap-2 items-center">${tIco(taskIcon(base.task), 17)}<span>${esc(base.task)} · <span class="num">${base.start}–${base.end}</span>${base.breakMin ? ` · ${base.breakMin} min break` : ''} · worked <b class="num">${Math.floor(mins / 60)}h ${String(Math.round(mins % 60)).padStart(2, '0')}m</b></span></div>
+    <div class="grid gap-2">${R.opt.map((o) => `<button class="row card" data-min="${o.min}" style="min-height:64px;gap:12px;${o.sug ? 'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset' : ''}">
+      <span class="flex-1 text-left"><b class="num text-[18px]">${hrs(o.h)}</b>${o.sug ? ' <span class="chip on" style="font-size:11px;padding:2px 8px;min-height:0">Suggested</span>' : ''}<span class="block text-[12.5px] mute">${esc(o.why)}</span></span>
+      <span class="num font-semibold">${base.rate ? inr(entryFee(sv, o.h, base.rate, 1, 0)) : ''}</span></button>`).join('')}</div>
+    <div class="text-[12px] mute mt-2">Rule: at least ${hrs(rnd().min / 60)}, then ${rnd().step}-min steps; up to ${rnd().grace} min over a step rounds down. The real start and end times stay on the entry.</div>
+    <div class="flex gap-2 mt-4"><button class="btn flex-1" data-x="edit">Edit details…</button><button class="btn flex-1" data-x="resume">${tIco('play', 14)} Keep going</button></div>`);
+  let chosen = false;
+  w.addEventListener('sheetclose', () => { const cur = tmrGet(); if (!chosen && cur && cur.pausedAt && !t._wasPaused) tmrSet({ ...cur, pausedMs: (cur.pausedMs || 0) + (Date.now() - cur.pausedAt), pausedAt: null }); });
+  w.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-min]'); const x = e.target.closest('[data-x]')?.dataset.x; if (b || x === 'edit') chosen = true;
+    if (x === 'resume') { closeSheet(w); return; }
+    const h = b ? round2(+b.dataset.min / 60) : R.opt.find((o) => o.sug).h;
+    if (x === 'edit' || (b && !c)) { closeSheet(w); openEntryModal({ ...base, hours: h, actualMin: Math.round(mins), id: undefined }, { onSave: () => tmrSet(null) }); return; }
+    if (!b) return;
+    const ent = { ...base, hours: h, amount: entryFee(sv, h, base.rate, 1, 0), actualMin: Math.round(mins), rounded: h * 60 !== Math.round(mins) || undefined }; dealAdjust(ent);
+    const prev = { ...t, pausedAt: t._wasPaused ? t.pausedAt : t.pausedAt }; commit([{ col: 'entries', obj: ent }]); tmrSet(null); closeSheet(w);
+    toast(`Logged <b class="num">${hrs(h)}</b> · ${esc(ent.task)}${ent.amount ? ` · <b class="num">${inr(ent.amount)}</b>` : ''}${t.project ? ` on ${esc(t.project)}` : ''}.`, { timeout: 7000, actions: [{ label: 'Undo', fn: () => { commit([{ col: 'entries', id: ent.id, del: true }]); tmrSet(prev); } }, { label: 'Edit', fn: () => openEntryModal(S.entries.find((x) => x.id === ent.id) || ent) }] });
+  });
+}
+// the client's projects that are still going (not marked done), newest first
+function ongoingProjects(cid) {
+  const cut = isoDate(addDays(new Date(), -120));
+  return allProjectKeys().filter((g) => (!cid || g.key.startsWith(cid + '::')) && !projCfg(g.key)?.done && (projCfg(g.key) || g.last >= cut)).map((g) => ({ ...g, st: projectStats(g.key), cfg: projCfg(g.key) || {} })).filter((r) => r.st.name && r.st.clientId);
+}
+function lastTimerBits(key) { const e = projectEntries(key).filter((x) => x.type === 'session').sort((a, b) => (b.date + (b.end || '')).localeCompare(a.date + (a.end || '')))[0]; return e ? { songId: e.songId || '', song: e.song || '', task: e.task || '' } : {}; }
+// "start Riya": continue one of her projects, or begin a new one
+async function askProject(cid, title) {
+  const list = ongoingProjects(cid).slice(0, 6); if (!list.length) return { project: '' };
+  const items = list.map((r) => { const b = lastTimerBits(r.key); return ['k:' + r.key, `Continue ${r.st.name}${b.song || b.task ? ` (${[b.song, b.task].filter(Boolean).join(' · ')})` : ''}`]; });
+  const ch = await choiceSheet(title || `${clientName(cid)} · which project?`, [...items, ['new', 'Start a new project'], ['none', 'No project']]);
+  if (!ch) return null; if (ch === 'none') return { project: '' };
+  if (ch === 'new') { const n = prompt('New project name', ''); if (!n || !n.trim()) return null; const key = projKey(cid, n.trim()); putProject(key, (p) => { p.name = n.trim(); }); return { project: n.trim() }; }
+  const key = ch.slice(2); return { project: projectStats(key).name, ...lastTimerBits(key) };
+}
+async function tmrChangeProject() {
+  const t = tmrGet(); if (!t || !t.clientId) return toast('Pick the client first — stop the timer and choose one.', { kind: 'warn' });
+  const r = await askProject(t.clientId, 'Move the timer to…'); if (!r) return;
+  const now = t.pausedAt || Date.now(); const part = tmrElapsed({ ...t, pausedAt: now });
+  if (part >= 60000) commit([{ col: 'entries', obj: timerEntry(t, now) }]);
+  const s = r.songId ? songsOf(projKey(t.clientId, r.project)).find((x) => x.id === r.songId) : null;
+  tmrSet({ ...t, project: r.project, songId: s?.id || '', song: s?.name || '', task: r.task || t.task, start: now, pausedMs: 0, pausedAt: t.pausedAt ? now : null });
+  toast(`${part >= 60000 ? `Logged ${hrs(round2(part / 3600e3))} on the old project. ` : ''}Timer now on <b>${esc(r.project || 'no project')}</b>.`, { timeout: 5000 });
+}
+const longPause = (t) => t?.pausedAt && Date.now() - t.pausedAt > 30 * 60000;
+// new project: client, name, how it's billed, hours planned
+function openNewProject(pre = {}) {
+  const clients = [...S.clients].filter((c) => !c.hidden).sort((a, b) => a.name.localeCompare(b.name));
+  const w = openSheet(`${sheetHead('New project', 'It shows on the Live tab until you mark it done')}
+    <label class="fl">Client</label><select class="inp" id="npC"><option value="">Choose…</option>${clients.map((c) => `<option value="${c.id}" ${c.id === pre.clientId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="+">+ New client…</option></select>
+    <label class="fl mt-3">Project name</label><input class="inp" id="npN" placeholder="e.g. Monsoon EP">
+    <label class="fl mt-3">How it’s billed</label><div class="seg" id="npM">${Object.entries(PJ_MODES).map(([k, l], i) => `<button type="button" class="${i ? '' : 'on'}" data-m="${k}">${l}</button>`).join('')}</div>
+    <div class="grid grid-cols-2 gap-2 mt-3"><div id="npPw" class="hidden"><label class="fl">Deal price ₹</label><input class="inp num" id="npP" type="number" inputmode="decimal"></div><div><label class="fl">Hours planned</label><input class="inp num" id="npB" type="number" inputmode="decimal" placeholder="optional"></div></div>
+    <label class="fl mt-3">Songs <span class="mute font-normal">· optional, one per line or comma</span></label><textarea class="inp" id="npS" rows="2" placeholder="Rain Song, Paper Boats"></textarea>
+    <div class="flex gap-2 mt-4"><button class="btn flex-1" id="npSave">Create</button><button class="btn btn-amber flex-1" id="npGo">${tIco('play', 14)} Create & start</button></div>`);
+  let mode = Object.keys(PJ_MODES)[0];
+  $('#npM', w).onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; w.querySelectorAll('#npM button').forEach((x) => x.classList.toggle('on', x === b)); $('#npPw', w).classList.toggle('hidden', mode !== 'deal'); };
+  const save = (go) => {
+    let cid = $('#npC', w).value; const name = $('#npN', w).value.trim(); if (!name) return toast('Give the project a name.', { kind: 'warn' });
+    if (cid === '+') { const n = prompt('Client name', ''); if (!n || !n.trim()) return; const c = { id: newId(), name: n.trim(), aliases: [], rate: defaultFee(), rateAuto: true, phone: '', billing: '', notes: '' }; commit([{ col: 'clients', obj: c }]); cid = c.id; }
+    if (!cid) return toast('Choose the client.', { kind: 'warn' });
+    const key = projKey(cid, name); const songs = $('#npS', w).value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean).map((n) => ({ id: newId(), name: n, stage: 'Recording', rev: 0, at: Date.now() }));
+    putProject(key, (p) => { p.name = name; p.mode = mode; if (mode === 'deal' && toNum($('#npP', w).value) > 0) p.price = round2(toNum($('#npP', w).value)); if (toNum($('#npB', w).value) > 0) p.budget = round2(toNum($('#npB', w).value)); if (songs.length) p.songs = [...(p.songs || []), ...songs]; p.createdAt = p.createdAt || Date.now(); });
+    closeSheet(w); if (go) openTimerStart({ clientId: cid, project: name }); else toast(`Project <b>${esc(name)}</b> added to Live.`, { timeout: 3000 });
+  };
+  $('#npSave', w).onclick = () => save(false); $('#npGo', w).onclick = () => save(true);
+}
+// the Live tab: what's running now, then the projects still going
+VIEWS.live = function () {
+  const t = tmrGet(); const list = ongoingProjects(); const runKey = t && t.clientId && t.project ? projKey(t.clientId, t.project) : '';
+  list.sort((a, b) => (b.key === runKey) - (a.key === runKey) || b.last.localeCompare(a.last));
+  let top;
+  if (t) {
+    const c = t.clientId ? client(t.clientId) : null; const g = tmrBudget(t); const lv = tmrLevel(g); const Rr = 60, C = 2 * Math.PI * Rr, f = g ? Math.min(1, g.used / g.budget) : 0; const col = lv === 'over' ? 'var(--rose)' : lv === 'near' ? 'var(--warning)' : 'var(--success)';
+    top = `<section class="card p-4 mb-4"><div class="flex gap-4 items-center">
+      <button data-act="tmrOpen" aria-label="Open the timer" style="position:relative;width:132px;height:132px;flex:none;background:none;border:0;padding:0">
+        <svg viewBox="0 0 140 140" style="width:100%;height:100%;transform:rotate(-90deg)" aria-hidden="true"><circle cx="70" cy="70" r="${Rr}" fill="none" stroke="var(--surface-2)" stroke-width="9"/>${g ? `<circle cx="70" cy="70" r="${Rr}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/>` : ''}</svg>
+        <span style="position:absolute;inset:0;display:grid;place-content:center;text-align:center"><b class="num" id="liveT" style="font-size:23px;${t.pausedAt ? 'opacity:.55' : ''}">${clock(tmrElapsed(t))}</b><span class="text-[11px] mute num">${g ? `${hrs(g.used)} / ${hrs(g.budget)}` : t.pausedAt ? 'paused' : 'running'}</span></span></button>
+      <div class="min-w-0 flex-1"><div class="lbl" style="color:${t.pausedAt ? 'var(--ink-muted)' : 'var(--rose)'}">${t.pausedAt ? 'Paused' : '● Live now'}</div>
+        <div class="font-semibold text-[18px] truncate">${esc(t.song || t.project || (c ? c.name : 'Session'))}</div>
+        <div class="text-[13px] mute truncate">${esc(c?.name || 'No client yet')}${t.song && t.project ? ' · ' + esc(t.project) : ''}</div>
+        <div class="text-[13px] mt-1 flex gap-1.5 items-center">${tIco(taskIcon(t.task), 15)}${esc(t.task || 'No task')} · since ${hhmm(new Date(t.start))}</div></div></div>
+      ${longPause(t) ? `<div class="well px-3 py-2 mt-3 text-[13.5px]">Paused for ${Math.round((Date.now() - t.pausedAt) / 60000)} min. End the session when you paused?<div class="flex gap-2 mt-2"><button class="btn btn-sm btn-amber" data-act="tmrStop">End it there</button><button class="btn btn-sm" data-act="tmrPause">Resume</button></div></div>` : lv ? `<div class="text-[13px] mt-3" style="color:${col}">${lv === 'over' ? `Over the ${g.of} budget by ${hrs(round2(g.used - g.budget))}` : `${hrs(round2(g.budget - g.used))} left of the ${g.of} budget`}</div>` : ''}
+      <div class="flex gap-2 mt-3"><button class="btn flex-1" data-act="tmrPause">${tIco(t.pausedAt ? 'play' : 'pause', 15)} ${t.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn flex-1" data-act="tmrOpen">Switch…</button><button class="btn btn-amber flex-1" data-act="tmrStop">${tIco('stop', 14)} Stop</button></div></section>`;
+  } else top = `<section class="card p-5 mb-4 text-center"><div class="mute mb-1" style="display:flex;justify-content:center">${tIco('clock', 30)}</div><div class="font-semibold">Nothing running</div><div class="text-[13px] mute mb-3">Tap ▶ on a project when you start working.</div><button class="btn btn-amber" data-act="tmrStart">${tIco('play', 14)} Start the timer</button></section>`;
+  const rows = list.map((r) => { if (r.key === runKey) r.st = { ...r.st, hours: round2(r.st.hours + tmrElapsed(t) / 3600e3) }; const b = +r.cfg.budget || 0; const pct = b ? Math.min(100, Math.round((r.st.hours / b) * 100)) : 0; const run = r.key === runKey; const col = b && r.st.hours >= b ? 'var(--rose)' : b && r.st.hours >= b * 0.8 ? 'var(--warning)' : 'var(--success)';
+    return `<div class="row" style="gap:12px;min-height:72px;align-items:center">
+      <button class="btn ${run ? '' : 'btn-amber'}" data-act="${run ? 'tmrOpen' : 'liveStart'}" data-k="${esc(r.key)}" aria-label="${run ? 'Open the timer' : 'Start the timer on ' + esc(r.st.name)}" style="width:46px;min-width:46px;height:46px;border-radius:50%;padding:0;justify-content:center">${tIco(run ? 'clock' : 'play', 17)}</button>
+      <button class="flex-1 min-w-0 text-left" data-act="openProject" data-k="${esc(r.key)}" style="background:none;border:0;padding:0;color:inherit">
+        <span class="flex justify-between gap-2"><b class="truncate">${esc(r.st.name)}</b>${run ? '<span class="text-[11px] font-bold" style="color:var(--rose)">● LIVE</span>' : r.st.unbilled ? `<span class="num text-[13px]" style="color:var(--amber)">${inr(r.st.unbilled)}</span>` : ''}</span>
+        <span class="block text-[12.5px] mute truncate">${esc(clientName(r.st.clientId))} · <span class="num">${hrs(r.st.hours)}${b ? ` of ${hrs(b)}` : ''}</span>${(r.cfg.songs || []).length ? ` · ${r.cfg.songs.length} song${r.cfg.songs.length === 1 ? '' : 's'}` : ''}${r.last ? ` · ${fmtDate(r.last)}` : ''}</span>
+        ${b ? `<span class="bar" style="display:block"><i style="width:${pct}%;background:${col}"></i></span>` : ''}</button></div>`; }).join('');
+  return `${top}<div class="flex justify-between items-center mb-2"><div class="lbl">Ongoing projects · ${list.length}</div><button class="btn btn-sm" data-act="liveNew">+ New project</button></div>
+    ${list.length ? `<div class="card overflow-hidden">${rows}</div>` : '<div class="card p-4 text-[13.5px] mute">No ongoing projects. Add one, or log work with a project name and it shows up here.</div>'}
+    <div class="text-[12px] mute mt-3">Mark a project done from its page to move it off this list.</div>`;
+};
+
 /* ---------- Log: one chat-style feed of everything, by date (work left, money right, invoices in the middle) ---------- */
 function dayLabel(iso) {
   const t = todayISO(); if (iso === t) return 'Today';
@@ -6710,8 +6830,12 @@ VIEWS.settings = function () {
       <div class="lbl mb-3">Account</div>
       ${S.mode === 'cloud' ? `<div class="text-sm"><span class="mute">Signed in as</span> <b>${esc(S.email)}</b></div>${fb?.auth?.currentUser && !fb.auth.currentUser.emailVerified ? `<div class="flex items-center justify-between gap-2 mt-2 text-[13px]"><span style="color:var(--warning)">Email not confirmed yet</span><button class="btn btn-sm" data-act="resendVerify">Resend link</button></div>` : ''}<div class="text-[12px] mute mt-1">Cloud is the source of truth · offline cache ${persistNote ? esc(persistNote) : 'on'}.</div>${signInMethods()}<div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm" data-act="signOut">Sign out</button><button class="btn btn-sm" data-act="onboard">Run setup again</button><button class="btn btn-sm btn-danger" data-act="deleteAccount">Delete account</button></div>`
         : S.mode === 'demo' ? `<div class="text-sm"><b>You’re exploring the demo.</b> Changes aren’t saved — try anything.</div><div class="flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm btn-amber" data-act="exitDemo">Create free account</button><button class="btn btn-sm" data-act="exitDemo">Exit demo</button></div>`
+        : IS_LAB ? `<div class="text-sm"><b>Lab</b> — a copy of ${esc(localStorage.getItem('studiolog.lab.email') || 'your')} data, made ${fmtDate(isoDate(new Date(+localStorage.getItem('studiolog.lab.copied') || Date.now())), true)}.</div><div class="text-[13px] mute mt-1">Changes here stay in this browser and never reach your real account. Client links, booking and Google Sheets are off in the Lab.</div><button class="btn btn-sm btn-amber mt-3" data-act="labRefresh">Refresh copy from my account</button>`
         : `<div class="text-sm"><b>Not signed in</b> — your data stays on this device only.</div><div class="text-[13px] mute mt-1">Create an account to sync across devices and keep it safe. Your guest data comes with you.</div>${FB_READY ? `<button class="btn btn-sm btn-amber mt-3" data-act="goSignIn">Create account or sign in</button>` : ''}`}
     </section>
+    <section class="card p-4 mt-3"><div class="lbl mb-1">Timer · billing rounding</div><div class="text-[13px] mute mb-3">When you stop the timer it suggests a rounded time and always asks. E.g. 45 min → ${hrs(roundOptions(45).sug / 60)}, 1h 08m → ${hrs(roundOptions(68).sug / 60)}, 1h 15m → ${hrs(roundOptions(75).sug / 60)}.</div>
+      <div class="grid grid-cols-3 gap-2"><div><label class="fl">Minimum (min)</label><input class="inp num" type="number" inputmode="numeric" data-setting="roundMin" value="${rnd().min}"></div><div><label class="fl">Step (min)</label><input class="inp num" type="number" inputmode="numeric" data-setting="roundStep" value="${rnd().step}"></div><div><label class="fl">Grace (min)</label><input class="inp num" type="number" inputmode="numeric" data-setting="roundGrace" value="${rnd().grace}"></div></div>
+      <div class="grid grid-cols-3 gap-2 mt-2"><div><label class="fl">Check after (h)</label><input class="inp num" type="number" inputmode="numeric" data-setting="timerRemindH" value="${tmrRemindH()}"></div></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Booking link</div><div class="text-[13.5px]">${S.settings.booking?.tok ? 'On — clients can pick a free slot' : 'Let clients pick a free slot and request it on WhatsApp'}</div></div><button class="btn btn-sm btn-ghost" data-act="booking">${S.settings.booking?.tok ? 'Edit' : 'Set up'}</button></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Packages</div><div class="text-[14px]">${packages().length ? packages().map((p) => esc(p.name)).join(', ') : 'None yet'}</div><div class="text-[12px] mute mt-0.5">Group entries (e.g. old data) and keep them out of Board totals</div></div><button class="btn btn-sm" data-act="packages">Manage</button></div></section>
     <section class="card p-4 mt-3"><div class="flex items-center justify-between gap-3"><div><div class="lbl mb-1">Profile</div><div class="flex items-center gap-2 font-semibold"><span style="width:10px;height:10px;border-radius:50%;background:${activeProfile().color}"></span>${esc(activeProfile().name)}</div><div class="text-[12px] mute mt-0.5">${profilesList().length} profile${profilesList().length === 1 ? '' : 's'} · everything below is for this profile only</div></div><button class="btn btn-sm" data-act="profiles">Manage</button></div></section>
@@ -6978,7 +7102,8 @@ const ACTIONS = {
   shAccept: (d) => shareRespond(d.id, true),
   shDecline: (d) => shareRespond(d.id, false),
   shLeave: async (d) => { const x = (S.shareIn || []).find((y) => y._id === d.id); if (x && (await confirmSheet('Leave this profile?', `You’ll stop seeing “${esc(x.profileName)}”. The owner can share it again.`, 'Leave', true))) { $$('#sheets .sheet').forEach((w) => closeSheet(w)); shareRespond(d.id, null); } },
-  tmrStart: () => openTimerStart(), tmrOpen: () => openTimerSheet(),
+  tmrStart: () => openTimerStart(), tmrOpen: () => openTimerSheet(), liveNew: () => openNewProject(),
+  liveStart: (d) => { const st = projectStats(d.k); openTimerStart({ clientId: st.clientId, project: st.name, ...lastTimerBits(d.k) }); },
   tmrStop: () => stopTimer(),
   tmrPause: () => { const t = tmrGet(); if (!t) return; if (t.pausedAt) tmrSet({ ...t, pausedMs: (t.pausedMs || 0) + (Date.now() - t.pausedAt), pausedAt: null }); else tmrSet({ ...t, pausedAt: Date.now() }); },
   ledFilters: () => openLedgerFilters(),
@@ -7450,7 +7575,7 @@ async function boot() {
   fb.A.onAuthStateChanged(fb.auth, (user) => { if (user) startCloud(user); else showAuth(); });
 }
 // test hook, local development only
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { tmrGet, tmrSet, tmrSwitch, openTimerSheet, openTimerStart, openProject, putProject, projKey, songsOf, labTest: (fake, user) => { fb = fake; labReadOnly(); return labCopy(user); }, labFb: () => fb, applySignoffs, qKey, newDocDraft, saveDocRaw, rawDoc, packInfo, parseCost, costTotals, receivedIn, bookingData, openHourPack, openCosts, openBooking, exportJSON, remindPlan, reminderText, songsOf, projectPaidUp, allProjectKeys, financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__t = { roundOptions, openStopSheet, ongoingProjects, openNewProject, askProject, stopTimer, tmrGet, tmrSet, tmrSwitch, openTimerSheet, openTimerStart, openProject, putProject, projKey, songsOf, labTest: (fake, user) => { fb = fake; labReadOnly(); return labCopy(user); }, labFb: () => fb, applySignoffs, qKey, newDocDraft, saveDocRaw, rawDoc, packInfo, parseCost, costTotals, receivedIn, bookingData, openHourPack, openCosts, openBooking, exportJSON, remindPlan, reminderText, songsOf, projectPaidUp, allProjectKeys, financeTables, gsSync, gsFake: (x) => { fb = x; S.mode = 'cloud'; }, ACTIONS, S, putSettings, openEntryModal, newDocDraft, saveDocRaw, parseQuick, resolveRate, openDesigner, openDocEditor, commit, markPaidSheet, openPayment, openDocView, deleteDocFull, kpis, periodTotals, allDocs, docStatus, computeTotals, statementText, portalData, paymentPlan, parseLine, creditOf, normalizeDoc, rawDoc, todayISO };
 startTranslate();
 boot();
 </script>

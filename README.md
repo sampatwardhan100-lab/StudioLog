@@ -6,7 +6,7 @@
 |---|---|---|
 | **Live app** | 2.31.4 | https://sampatwardhan100-lab.github.io/StudioLog/ |
 | **Test version** | 2.31.4 | https://sampatwardhan100-lab.github.io/StudioLog/beta/ |
-| **Lab** | 2.31.4-lab.1 | https://sampatwardhan100-lab.github.io/StudioLog/lab/ — sandbox for bigger ideas (now: project timer). Works on a read-only copy of your data, kept in that browser; never writes to your account. |
+| **Lab** | 2.31.4-lab.2 | https://sampatwardhan100-lab.github.io/StudioLog/lab/ — sandbox for bigger ideas (now: project timer). Works on a read-only copy of your data, kept in that browser; never writes to your account. |
 
 Log sessions in plain words, track client hours, bookings and balances, and issue GST-ready invoices, quotations and credit notes. Works offline as an installable app (PWA) with Firebase sync. Each person's data is private to their own login.
 
@@ -36,6 +36,7 @@ Log sessions in plain words, track client hours, bookings and balances, and issu
 - **Links into the app** — `?log=Today TML 4h edit` fills the quick bar, `?new=quote` or `?new=invoice` starts one, `?search=rajan` searches. Works with the iPhone Shortcuts app for a one-tap Home Screen icon.
 
 ## What's new
+- **Lab 2.31.4-lab.2** — **Live tab** (Board · Live · Log · Money · More; Clients moved into More): the running timer with its budget ring, Pause / Switch / Stop, and your ongoing projects with ▶ on each; **+ New project** (client, billing, hours planned, songs; *Create & start*). **Stop asks how long to charge**: exact, rounded down or up, with a suggestion from your rule (at least 1h, then 30-min steps, up to 10 min over a step rounds down — all in Settings) and logs it straight to the project, client and invoices, keeping the real times. Starting a timer for a client asks *Continue <project> or start a new one*; the timer can move to another project; a pause over 30 min asks whether to end the session there.
 - **Lab 2.31.4-lab.1** — New sandbox at /lab/ with the **project timer**: start from a project, a song (▶ on each song) or *start Riya Monsoon EP Paper Boats mixing* in the quick bar; task icons; tap the timer bar for the full timer with a budget ring (song budget or the project's planned hours), warning at 80% and when over; switching task logs the time so far at that task's rate and carries on; *Still going?* after 6h (adjustable) with *Stopped 1h/2h ago*; song time budgets; hours per song.
 - **2.31.4** — Fix: *Create my Google Sheet* failed with “Unsupported locale: en_IN”. The sheet is now made with the UK English locale (day/month/year dates, India time zone); amounts keep the Indian ₹ format.
 - **2.31.3** — Quick bar hint goes back to using your own most-used client (it's only ever shown to you, from your own data); new accounts with no clients see generic examples.
