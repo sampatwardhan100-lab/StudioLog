@@ -568,7 +568,7 @@ const FIREBASE_CONFIG = {
 };
 const FB_READY = !/^PASTE/.test(FIREBASE_CONFIG.apiKey);
 const FB_VER = '10.12.2';
-const APP_VERSION = '2.31.4-lab.2';
+const APP_VERSION = '2.31.4-lab.3';
 const LS = { local: 'studiolog.local.v1', mode: 'studiolog.mode', email: 'studiolog.email', remember: 'studiolog.remember' };
 
 /* ------------------------------ utils ------------------------------ */
@@ -2288,14 +2288,14 @@ async function startTimer(o = {}) {
   if (tmrGet()) { toast('A timer is already running — stop it first.', { kind: 'warn' }); return; }
   if (o.clientId && !o.project && !o.noAsk && ongoingProjects(o.clientId).length) { const r = await askProject(o.clientId); if (!r) return; o = { ...o, ...r, task: o.task || r.task, noAsk: true }; if (r.songId) { const sg = songsOf(projKey(o.clientId, r.project)).find((x) => x.id === r.songId); o.song = sg?.name || ''; } }
   const c = o.clientId ? client(o.clientId) : null;
-  tmrSet({ start: Date.now(), clientId: o.clientId || '', project: o.project || '', songId: o.songId || '', song: o.song || '', task: o.task || '', pausedMs: 0, pid: S.profile, pname: activeProfile().name });
-  toast(`Timer started${c ? ` · <b>${esc(c.name)}</b>` : ''}${o.song ? ` · ${esc(o.song)}` : o.project ? ` · ${esc(o.project)}` : ''}${o.task ? ` · ${esc(o.task)}` : ''}. Tap the timer bar to switch task or stop.`, { timeout: 4500 });
+  tmrSet({ start: o.start || Date.now(), clientId: o.clientId || '', project: o.project || '', songId: o.songId || '', song: o.song || '', task: o.task || '', pausedMs: 0, pid: S.profile, pname: activeProfile().name });
+  toast(`Timer started${o.start && Date.now() - o.start > 60000 ? ` from <b>${hhmm(new Date(o.start))}</b>` : ''}${c ? ` · <b>${esc(c.name)}</b>` : ''}${o.song ? ` · ${esc(o.song)}` : o.project ? ` · ${esc(o.project)}` : ''}${o.task ? ` · ${esc(o.task)}` : ''}. Tap the timer bar to switch task or stop.`, { timeout: 4500 });
 }
 // start sheet: client → project → song → task, each a tap; opened from a project or song it comes pre-filled
 function openTimerStart(pre = {}) {
   if (tmrGet()) return openTimerSheet();
   const clients = [...S.clients].filter((c) => !c.hidden).sort((a, b) => a.name.localeCompare(b.name));
-  let sel = { clientId: pre.clientId || '', project: pre.project || '', songId: pre.songId || '', task: pre.task || '' };
+  let sel = { clientId: pre.clientId || '', project: pre.project || '', songId: pre.songId || '', task: pre.task || '', ago: 0, at: '' };
   const w = openSheet(`<div id="tsBody"></div>`);
   const draw = () => {
     const projs = sel.clientId ? allProjectKeys().filter((g) => g.key.startsWith(sel.clientId + '::')).map((g) => projectStats(g.key).name).filter(Boolean).slice(0, 12) : [];
@@ -2307,20 +2307,30 @@ function openTimerStart(pre = {}) {
         <input class="inp mt-2" id="tsP" placeholder="…or type a new project" value="${projs.some((p) => p.toLowerCase() === sel.project.toLowerCase()) ? '' : esc(sel.project)}">` : ''}
       ${songs.length ? `<label class="fl mt-3">Song</label><div class="flex flex-wrap gap-1.5">${chip(!sel.songId, 'data-sg=""', 'Whole project')}${songs.map((s) => chip(sel.songId === s.id, `data-sg="${s.id}"`, s.name, 'music')).join('')}</div>` : ''}
       <label class="fl mt-3">Task</label><div class="flex flex-wrap gap-1.5">${tmrTasks().map((k) => chip(sel.task === k, `data-tk="${esc(k)}"`, k, taskIcon(k))).join('')}</div>
-      <div class="flex gap-2 mt-5"><button class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1" id="tsGo">${tIco('play', 15)} Start now</button></div>`;
+      <label class="fl mt-3">Started</label><div class="flex flex-wrap gap-1.5 items-center">${[[0, 'Now'], [15, '15 min ago'], [30, '30 min ago'], [60, '1 h ago']].map(([m, l]) => chip(!sel.at && sel.ago === m, `data-ago="${m}"`, l)).join('')}<input class="inp" type="time" id="tsAt" value="${esc(sel.at)}" aria-label="Started at a set time" style="width:auto;height:40px"></div>
+      <div class="flex gap-2 mt-5"><button class="btn flex-1" data-close>Cancel</button><button class="btn btn-amber flex-1" id="tsGo">${tIco('play', 15)} ${sel.at ? `Start from ${esc(sel.at)}` : sel.ago ? `Start from ${hhmm(new Date(Date.now() - sel.ago * 60000))}` : 'Start now'}</button></div>`;
     $('#tsC', w).onchange = (e) => { sel = { ...sel, clientId: e.target.value, project: '', songId: '' }; draw(); };
     const tp = $('#tsP', w); if (tp) tp.oninput = (e) => { sel.project = e.target.value; sel.songId = ''; };
+    $('#tsAt', w).onchange = (e) => { sel.at = e.target.value; draw(); };
   };
   w.addEventListener('click', (e) => {
-    const pj = e.target.closest('[data-pj]'), sg = e.target.closest('[data-sg]'), tk = e.target.closest('[data-tk]');
+    const pj = e.target.closest('[data-pj]'), sg = e.target.closest('[data-sg]'), tk = e.target.closest('[data-tk]'), ag = e.target.closest('[data-ago]');
+    if (ag) { sel.ago = +ag.dataset.ago; sel.at = ''; draw(); return; }
     if (pj) { sel.project = pj.dataset.pj; sel.songId = ''; draw(); } else if (sg) { sel.songId = sg.dataset.sg; draw(); } else if (tk) { sel.task = sel.task === tk.dataset.tk ? '' : tk.dataset.tk; draw(); }
     else if (e.target.closest('#tsGo')) { const key = sel.clientId && sel.project ? projKey(sel.clientId, sel.project) : ''; const s = key && sel.songId ? songsOf(key).find((x) => x.id === sel.songId) : null;
       const pn = key ? (projectStats(key).name || sel.project.trim()) : sel.project.trim();
-      closeSheet(w); startTimer({ clientId: sel.clientId, project: pn, songId: s?.id || '', song: s?.name || '', task: sel.task, noAsk: true }); }
+      const start = sel.at ? tmrAt(sel.at) : sel.ago ? Date.now() - sel.ago * 60000 : 0; if (start === null) return;
+      closeSheet(w); startTimer({ clientId: sel.clientId, project: pn, songId: s?.id || '', song: s?.name || '', task: sel.task, noAsk: true, start }); }
   });
   draw();
 }
 // one session entry from a stretch of timer time (used when switching task, and by "stopped earlier")
+function tmrAt(hm) {
+  const [h, m] = String(hm).split(':').map(Number); if (isNaN(h)) return 0; const d = new Date(); d.setHours(h, m || 0, 0, 0);
+  if (d.getTime() > Date.now() + 60000) d.setDate(d.getDate() - 1); // 11pm picked just after midnight = last night
+  if (Date.now() - d.getTime() > 16 * 3600e3) { toast('That’s more than 16 hours ago — log it as a normal entry instead.', { kind: 'warn' }); return null; }
+  return d.getTime();
+}
 function timerEntry(t, end) {
   const st = new Date(t.start), en = new Date(end); const ms = tmrElapsed({ ...t, pausedAt: end }); const h = round2(ms / 3600e3);
   const c = client(t.clientId); const sv = serviceOf(t.task) || defaultService(); const { rate } = resolveRate(c, t.task || sv.label, t.project);
@@ -2358,9 +2368,11 @@ function openTimerSheet() {
       <div class="lbl mb-2">Task · tap to switch (the time so far is logged)</div>
       <div class="flex flex-wrap gap-1.5">${tmrTasks().map((k) => `<button class="chip ${t.task === k ? 'on' : ''}" data-tk="${esc(k)}" style="display:inline-flex;gap:6px;align-items:center">${tIco(taskIcon(k), 16)}${esc(k)}</button>`).join('')}</div>
       <div class="flex gap-2 mt-5"><button class="btn flex-1" data-x="pause">${tIco(t.pausedAt ? 'play' : 'pause', 15)} ${t.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn btn-amber flex-1" data-x="stop">${tIco('stop', 14)} Stop & log</button></div>
-      <button class="btn btn-sm w-full mt-2" data-x="proj">Change project · ${esc(t.project || 'none')}</button>
+      <div class="flex gap-2 mt-2"><button class="btn btn-sm flex-1" data-x="proj">Project · ${esc(t.project || 'none')}</button><label class="btn btn-sm flex-1" style="gap:6px">Started <input type="time" id="tmStart" value="${hhmm(new Date(t.start))}" style="background:none;border:0;color:inherit;font:inherit;width:auto"></label></div>
       <div class="flex gap-2 mt-2"><button class="btn btn-ghost btn-sm flex-1" data-x="remind">${tIco('bell', 14)} Check on me after ${tmrRemindH()}h</button><button class="btn btn-ghost btn-sm flex-1" data-x="discard">Discard timer</button></div>`;
   };
+  w.addEventListener('change', (e) => { if (e.target.id !== 'tmStart') return; const t = tmrGet(); const v = tmrAt(e.target.value); if (!t || v === null || !v) return;
+    tmrSet({ ...t, start: v }); toast(`Start moved to <b>${hhmm(new Date(v))}</b>.`, { timeout: 2500 }); });
   w.addEventListener('click', async (e) => {
     const tk = e.target.closest('[data-tk]'); const x = e.target.closest('[data-x]')?.dataset.x; const t = tmrGet(); if (!t) return;
     if (tk) { tmrSwitch(tk.dataset.tk); return; }
@@ -4500,8 +4512,16 @@ $('#quick').addEventListener('submit', (e) => {
   S.logStick = true; // sending a line jumps the log to the newest, like a chat
   e.preventDefault();
   const inp = $('#qInput'); const text = inp.value.trim(); if (!text) return;
-  { const sm = text.match(/^\s*(?:start|begin)(?:\s+(?:a\s+)?(?:timer|session|clock))?(?:\s+(?:for|with))?\s*(.*)$/i);
-    if (sm && !/\d/.test(sm[1] || '')) { const p = sm[1] ? parseLine(sm[1]) : {}; { const low = ' ' + sm[1].toLowerCase() + ' '; if (p.clientId && !p.project) { const nm = allProjectKeys().filter((g) => g.key.startsWith(p.clientId + '::')).map((g) => projectStats(g.key).name).filter(Boolean).sort((a, b) => b.length - a.length).find((n) => low.includes(' ' + n.toLowerCase() + ' ')); if (nm) p.project = nm; } const key = p.clientId && p.project ? projKey(p.clientId, p.project) : ''; const sg = key ? songsOf(key).find((x) => low.includes(' ' + x.name.toLowerCase() + ' ')) : null; const tk = tmrTasks().find((k) => new RegExp('\\b' + k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split(/\s+/)[0] + '\\b').test(low)); startTimer({ clientId: p.clientId || '', project: p.project || '', songId: sg?.id || '', song: sg?.name || '', task: tk || '' }); } inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); return; }
+  { const sm = text.match(/^\s*(?:start|started|begin)(?:\s+(?:a\s+)?(?:timer|session|clock))?(?:\s+(?:for|with))?\s*(.*)$/i);
+    // "start Asha from 12" · "at 12:30pm" · "since 11" · "30 min ago" · "1 hour ago"
+    let tStart = 0;
+    if (sm && sm[1]) { const ag = sm[1].match(/\s*(\d+(?:\.\d+)?)\s*(m|min|mins|minutes?|h|hr|hrs|hours?)\s+ago\b/i); const at = sm[1].match(/\s*\b(?:from|at|since)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b/i);
+      if (ag) { tStart = Date.now() - toNum(ag[1]) * (/^h/i.test(ag[2]) ? 3600e3 : 60000); sm[1] = sm[1].replace(ag[0], ' '); }
+      else if (at) { let h = +at[1]; const m = +(at[2] || 0); const ap = (at[3] || '').toLowerCase(); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+        if (!ap && h < 12) { const now = new Date().getHours(); if (h + 12 <= now) h += 12; } // "from 2" in the afternoon = 2pm
+        const v = tmrAt(`${h}:${String(m).padStart(2, '0')}`); if (v === null) { return; } tStart = v; sm[1] = sm[1].replace(at[0], ' '); }
+      sm[1] = sm[1].replace(/\s+/g, ' ').trim(); }
+    if (sm && !/\d/.test(sm[1] || '')) { const p = sm[1] ? parseLine(sm[1]) : {}; { const low = ' ' + sm[1].toLowerCase() + ' '; if (p.clientId && !p.project) { const nm = allProjectKeys().filter((g) => g.key.startsWith(p.clientId + '::')).map((g) => projectStats(g.key).name).filter(Boolean).sort((a, b) => b.length - a.length).find((n) => low.includes(' ' + n.toLowerCase() + ' ')); if (nm) p.project = nm; } const key = p.clientId && p.project ? projKey(p.clientId, p.project) : ''; const sg = key ? songsOf(key).find((x) => low.includes(' ' + x.name.toLowerCase() + ' ')) : null; const tk = tmrTasks().find((k) => new RegExp('\\b' + k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split(/\s+/)[0] + '\\b').test(low)); startTimer({ clientId: p.clientId || '', project: p.project || '', songId: sg?.id || '', song: sg?.name || '', task: tk || '', start: tStart }); } inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); return; }
     if (/^\s*(?:stop|end|finish)(?:\s+(?:the\s+)?(?:timer|session|clock))?\s*$/i.test(text) && tmrGet()) { stopTimer(); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon'); return; } }
   if (viewOnly()) { toast('View only — you can’t log in this shared profile.', { kind: 'warn' }); return; }
   { const cst = parseCost(text); if (cst) { commit([{ col: 'costs', obj: cst }]); inp.value = ''; qGrow(); $('#preview').innerHTML = ''; $('#preview').classList.remove('pvon');
