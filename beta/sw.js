@@ -3,9 +3,9 @@
 const VERSION = 'studiolog-v2.31.4';
 // The live app (/StudioLog/) and the test version (/StudioLog/beta/) each keep their own cache
 const SCOPE = new URL(self.registration.scope).pathname;
-const IS_BETA = SCOPE.endsWith('/beta/');
+const IS_BETA = SCOPE.endsWith('/beta/') || SCOPE.endsWith('/lab/'); // a sub-version (test or lab)
 const CACHE = `${VERSION}@${SCOPE}`;
-const mine = (url) => url.origin !== self.location.origin || (url.pathname.startsWith(SCOPE) && url.pathname.includes('/beta/') === IS_BETA);
+const mine = (url) => url.origin !== self.location.origin || (url.pathname.startsWith(SCOPE) && (IS_BETA || !/\/(beta|lab)\//.test(url.pathname)));
 const SHELL = [
   './',
   './index.html',

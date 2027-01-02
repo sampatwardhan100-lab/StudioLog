@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your account</title>
+<style>
+  :root{--bg:#f6f5f2;--card:#fff;--ink:#1c1b19;--mute:#6b6862;--line:#e4e1da;--accent:#b4530a;--ok:#15803d;--late:#b91c1c;color-scheme:light dark}
+  @media (prefers-color-scheme:dark){:root{--bg:#121212;--card:#1d1d1c;--ink:#f1efe9;--mute:#a3a09a;--line:#2f2e2b;--accent:#f59e0b;--ok:#4ade80;--late:#f87171}}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  main{max-width:560px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 16px 40px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
+  .lbl{font-size:11.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+  .num{font-variant-numeric:tabular-nums}
+  h1{font-size:22px;margin:4px 0 0} .sub{color:var(--mute);font-size:13.5px;margin-top:2px}
+  .due{font-size:38px;font-weight:750;letter-spacing:-.02em;margin-top:4px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;font-weight:650;font-size:16px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--card);margin-top:10px}
+  .btn.sm{min-height:36px;font-size:14px;padding:0 14px;border-radius:10px;display:inline-flex} .lock{color:var(--mute)}
+  .btn.pay{background:var(--accent);color:#fff;border-color:transparent}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px} .row:first-of-type{border-top:0}
+  .row small{display:block;color:var(--mute);font-size:12.5px} .late{color:var(--late)} .ok{color:var(--ok)}
+  .qr{display:flex;gap:16px;align-items:center;margin-top:14px} .qr canvas{background:#fff;border-radius:10px;padding:6px;flex:none}
+  pre{white-space:pre-wrap;font:inherit;font-size:14px;margin:6px 0 0;color:var(--ink)}
+  footer{color:var(--mute);font-size:12px;text-align:center;margin-top:22px}
+  .msg{text-align:center;color:var(--mute);margin-top:30vh}
+  .sign label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px} .sign input[type=text],.sign input:not([type]){width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);box-sizing:border-box}
+  .pad{width:100%;height:110px;border:1px dashed var(--line);border-radius:12px;touch-action:none;background:var(--card);display:block}
+  .link{background:none;border:0;color:var(--mute);text-decoration:underline;font:inherit;font-size:13px;padding:4px 0;cursor:pointer}
+  .chk{display:flex!important;gap:8px;align-items:center;color:var(--ink)!important;font-size:14.5px!important;margin:12px 0!important} .chk.need{color:var(--late,#c0392b)!important}
+  .okbox{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(30,140,80,.1);color:var(--ok,#1e8c50);font-size:14.5px}
+</style>
+</head>
+<body>
+<main id="app"><div class="msg">Loading…</div></main>
+<script type="module">
+import { qrMatrix, upiLink } from './js/qr.js';
+const PROJECT = 'studiolog-2c96f', KEY = 'AIzaSyDfosvOffkQqvUWIE8BuYeb3FXp2FkyKpk';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const inr = (n) => '₹' + (Math.round((+n || 0) * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const fd = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const hrs = (h) => (h ? `${Math.round(h * 100) / 100}h · ` : '');
+const fail = (t) => { $('#app').innerHTML = `<div class="msg">${t}</div>`; };
+const tok = location.hash.slice(1).replace(/-me$/, '').replace(/[^A-Za-z0-9]/g, '');
+if (!tok) fail('This link is incomplete — ask for a new one.');
+else fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/portal/${tok}?key=${KEY}`)
+  .then((r) => { if (r.status === 404 || r.status === 403) throw new Error('gone'); if (!r.ok) throw new Error('net'); return r.json(); })
+  .then((j) => { SIGNED = readSigns(j.fields.signoffs); draw(JSON.parse(j.fields.data.stringValue)); markSeen(+(j.fields.seenCount?.integerValue || 0)); })
+  .catch((e) => fail(e.message === 'gone' ? 'This link has been turned off. Ask for a new one if you need it.' : 'Couldn’t load right now — check your connection and try again.'));
+// lets the sender see "Seen" in StudioLog; the owner's own preview (#token-me) doesn't count
+function markSeen(n) {
+  if (/-me$/.test(location.hash)) return;
+  try { if (sessionStorage.getItem('seen-' + tok)) return; sessionStorage.setItem('seen-' + tok, '1'); } catch {}
+  fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/portal/${tok}?key=${KEY}&updateMask.fieldPaths=seenAt&updateMask.fieldPaths=seenCount`,
+    { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { seenAt: { integerValue: String(Date.now()) }, seenCount: { integerValue: String(n + 1) } } }) }).catch(() => {});
+}
+// quotation sign-off: the client accepts with their name (and an optional signature); only this one field can be written
+let SIGNED = {}, DATA = null;
+function readSigns(f) { const out = {}; const m = f?.mapValue?.fields || {}; Object.entries(m).forEach(([k, v]) => { const x = v.mapValue?.fields || {}; out[k] = { name: x.name?.stringValue || '', at: +(x.at?.integerValue || 0), sig: x.sig?.stringValue || '' }; }); return out; }
+const sigSvg = (p, h = 60) => p ? `<svg viewBox="0 0 300 100" style="height:${h}px;max-width:100%" aria-label="Signature"><path d="${esc(p)}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
+function quoteCard(q, b) {
+  const sg = (SIGNED[q.id] && SIGNED[q.id].at > (q.resetAt || 0) ? SIGNED[q.id] : null) || (q.accepted ? { name: q.accepted.name, at: q.accepted.at } : null);
+  const today = new Date().toISOString().slice(0, 10); const expired = !sg && q.valid && q.valid < today && q.st === 'sent';
+  const lines = q.lines.map((l) => `<div class="row"><span>${esc(l.d)}<small>${l.q && l.r ? `${l.q}${l.u ? ' ' + esc(l.u) : ''} × ${inr(l.r)}` : ''}</small></span><span class="num">${inr(l.a)}</span></div>`).join('');
+  return `<div class="card" id="q-${q.id}"><div class="lbl">Quotation ${esc(q.no)}${q.project ? ' · ' + esc(q.project) : ''}</div>
+    <div class="sub" style="margin-top:0">${esc(fd(q.date))}${q.valid ? ` · valid until ${esc(fd(q.valid))}` : ''}</div>${lines}
+    <div class="row"><b>Total</b><b class="num">${inr(q.total)}</b></div>${q.notes ? `<pre style="margin-top:10px">${esc(q.notes)}</pre>` : ''}
+    ${sg ? `<div class="okbox">✓ Accepted by <b>${esc(sg.name)}</b>${sg.at ? ` on ${new Date(sg.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}${sg.sig ? `<div>${sigSvg(sg.sig)}</div>` : ''}</div>`
+      : q.st !== 'sent' ? '' : expired ? `<div class="sub late">This quotation expired on ${esc(fd(q.valid))}. Ask ${esc(b.owner || b.name || 'us')} for a fresh one.</div>`
+      : `<div class="sign"><label for="sn-${q.id}">Your name</label><input id="sn-${q.id}" autocomplete="name" placeholder="Full name">
+        <label>Sign here <small>(optional)</small></label><canvas class="pad" id="sp-${q.id}" width="600" height="200"></canvas><button class="link" data-clear="${q.id}">Clear</button>
+        <label class="chk"><input type="checkbox" id="sa-${q.id}"> I accept this quotation and its terms</label>
+        <button class="btn pay" data-accept="${q.id}">Accept quotation</button>
+        ${b.phone ? `<a class="btn" href="https://wa.me/${esc(String(b.phone).replace(/\D/g, '').replace(/^0/, '91').replace(/^(\d{10})$/, '91$1'))}?text=${encodeURIComponent(`Hi, about quotation ${q.no} — could we change something?`)}">Ask for changes</a>` : ''}</div>`}
+  </div>`;
+}
+const PADS = {};
+function setupPads() {
+  document.querySelectorAll('canvas.pad').forEach((c) => {
+    const id = c.id.slice(3); const x = c.getContext('2d'); x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = getComputedStyle(document.body).color;
+    const P = PADS[id] = { strokes: [] }; let cur = null;
+    const pt = (e) => { const r = c.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * 300), Math.round(((e.clientY - r.top) / r.height) * 100)]; };
+    c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); cur = [pt(e)]; P.strokes.push(cur); e.preventDefault(); });
+    c.addEventListener('pointermove', (e) => { if (!cur) return; const q = pt(e); const l = cur[cur.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) < 2) return; cur.push(q); x.beginPath(); x.moveTo(l[0] * 2, l[1] * 2); x.lineTo(q[0] * 2, q[1] * 2); x.stroke(); });
+    const end = () => { cur = null; }; c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  });
+}
+const padPath = (id) => { const P = PADS[id]; if (!P) return ''; const s = P.strokes.filter((k) => k.length > 1).map((k) => 'M' + k.map((p) => p.join(' ')).join('L')).join(''); return s.length > 9000 ? '' : s; };
+document.addEventListener('click', async (e) => {
+  const cl = e.target.closest('[data-clear]'); if (cl) { const id = cl.dataset.clear; const c = $('#sp-' + id); c.getContext('2d').clearRect(0, 0, c.width, c.height); PADS[id].strokes = []; return; }
+  const a = e.target.closest('[data-accept]'); if (!a) return; const id = a.dataset.accept; const nm = $('#sn-' + id).value.trim();
+  if (nm.length < 2) { $('#sn-' + id).focus(); return; } if (!$('#sa-' + id).checked) { $('#sa-' + id).parentElement.classList.add('need'); return; }
+  if (/-me$/.test(location.hash)) { alert('This is your own preview — the client accepts from their link.'); return; }
+  a.disabled = true; a.textContent = 'Saving…'; const at = Date.now(); const sig = padPath(id); const q = DATA.quotes.find((x) => x.id === id);
+  const body = { fields: { signoffs: { mapValue: { fields: { [id]: { mapValue: { fields: { name: { stringValue: nm.slice(0, 80) }, at: { integerValue: String(at) }, no: { stringValue: q?.no || '' }, total: { doubleValue: +q?.total || 0 }, sig: { stringValue: sig } } } } } } } } };
+  try { const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/portal/${tok}?key=${KEY}&updateMask.fieldPaths=${encodeURIComponent('signoffs.' + id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status); SIGNED[id] = { name: nm, at, sig }; draw(DATA); $('#q-' + id)?.scrollIntoView({ block: 'center' }); }
+  catch { a.disabled = false; a.textContent = 'Accept quotation'; alert('Couldn’t save just now — check your connection and try again.'); }
+});
+function draw(D) {
+  DATA = D;
+  const b = D.biz || {}; const from = b.name || b.owner || 'Your account';
+  document.title = `${from} · ${D.client}`;
+  const upi = b.upi && D.due > 0 ? upiLink({ pa: b.upi, pn: b.name || b.owner || '', am: D.due, tn: `Payment from ${D.client}` }) : '';
+  $('#app').innerHTML = `
+    <div class="lbl">${esc(from)}</div><h1>${esc(D.client)}</h1><div class="sub">Updated ${esc(fd(D.asOf))}</div>
+    <div class="card"><div class="lbl">${D.due > 0 ? 'Total due' : 'All settled'}</div><div class="due num ${D.due > 0 ? '' : 'ok'}">${D.due > 0 ? inr(D.due) : 'Nothing due ✓'}</div>
+      ${D.credit > 0.5 ? `<div class="sub">Includes your advance of ${inr(D.credit)}</div>` : ''}
+      ${upi ? `<a class="btn pay" href="${esc(upi)}">Pay ${inr(D.due)} by UPI</a><div class="qr"><canvas id="qr" width="148" height="148" aria-label="UPI QR code"></canvas><div class="sub">On a computer? Scan this with any UPI app (GPay, PhonePe, Paytm…).<br>UPI ID: <b>${esc(b.upi)}</b></div></div>` : ''}
+    </div>
+    ${D.invoices.length ? `<div class="card"><div class="lbl">Unpaid invoices</div>${D.invoices.map((x) => `<div class="row"><span>${esc(x.no)}<small>${esc(fd(x.date))}${x.late ? ` · <span class="late">${x.late} day${x.late === 1 ? '' : 's'} overdue</span>` : x.dueDate ? ` · due ${esc(fd(x.dueDate))}` : ''}</small></span><span class="num">${inr(x.out)}${x.out < x.total - 0.5 ? `<small>of ${inr(x.total)}</small>` : ''}</span></div>`).join('')}</div>` : ''}
+    ${D.work.length ? `<div class="card"><div class="lbl">Work not invoiced yet</div>${D.work.map((x) => `<div class="row"><span>${esc(x.what)}<small>${esc(fd(x.date))}</small></span><span class="num">${hrs(x.hrs)}${inr(x.amt)}</span></div>`).join('')}${D.more ? `<div class="sub" style="margin-top:8px">…and ${D.more} more</div>` : ''}</div>` : ''}
+    ${(D.songs || []).map((P) => `<div class="card"><div class="lbl">${esc(P.project)} · songs</div>${P.songs.map((x) => `<div class="row"><span>${esc(x.name)}<small>${esc(x.stage)}${x.rev ? ` · revision ${x.rev}${x.incl != null ? ` of ${x.incl} included` : ''}` : ''}</small></span><span>${x.link ? `<a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener">Download</a>` : x.locked ? '<small class="lock">🔒 after payment</small>' : ''}</span></div>`).join('')}${P.songs.some((x) => x.locked) ? '<div class="sub" style="margin-top:8px">Final files unlock here as soon as the payment comes in.</div>' : ''}</div>`).join('')}
+    ${(D.quotes || []).map((q) => quoteCard(q, b)).join('')}
+    ${D.paid?.length ? `<div class="card"><div class="lbl">Recently paid</div>${D.paid.map((x) => `<div class="row"><span>${esc(x.no)}<small>${esc(fd(x.date))}</small></span><span class="num ok">${inr(x.total)} ✓</span></div>`).join('')}</div>` : ''}
+    ${b.payment && D.due > 0 ? `<div class="card"><div class="lbl">Bank details</div><pre>${esc(b.payment)}</pre></div>` : ''}
+    ${b.phone || b.email ? `<div class="card"><div class="lbl">Questions?</div>${b.phone ? `<a class="btn" href="https://wa.me/${esc(String(b.phone).replace(/\D/g, '').replace(/^0/, '91').replace(/^(\d{10})$/, '91$1'))}">WhatsApp ${esc(b.owner || b.name || '')}</a>` : ''}${b.email ? `<a class="btn" href="mailto:${esc(b.email)}">Email</a>` : ''}</div>` : ''}
+    <footer>Private page — only people with this link can see it.<br>Made with StudioLog</footer>`;
+  setupPads();
+  if (upi) { const q = qrMatrix(upi); const c = $('#qr'); const x = c.getContext('2d'); const n = q.size + 2, m = c.width / n; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000'; for (let r = 0; r < q.size; r++) for (let k = 0; k < q.size; k++) if (q.dark(k, r)) x.fillRect(Math.floor((k + 1) * m), Math.floor((r + 1) * m), Math.ceil(m), Math.ceil(m)); }
+}
+</script>
+</body>
+</html>
